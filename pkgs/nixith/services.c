@@ -45,6 +45,7 @@ static int *view; /* indices into units that pass the filter */
 static int nview;
 static char name_filter[64];
 static int state_mode; /* 0 all, 1 active, 2 failed, 3 inactive */
+static int doctor_mode;
 static const char *mode_name[] = {"all", "active", "failed", "inactive"};
 
 static void load_units(void)
@@ -147,6 +148,8 @@ static void run_text(const char *cmd)
 /* text at (y, x), at most `cols` columns, cut on a character */
 static void put(int y, int x, const char *s, int cols)
 {
+    if (cols <= 0)
+        return;
     wchar_t w[512];
     size_t n = mbstowcs(w, s, 511);
     if (n == (size_t)-1) {
@@ -309,10 +312,81 @@ static void draw(int sel, int top, int editing)
         mvprintw(h - 1, 1, "%.*s", w - 2, message);
     else if (editing)
         mvprintw(h - 1, 1, "type the filter; Enter keeps it, Esc clears it");
+    else if (doctor_mode)
+        put(h - 1, 1, "Enter status  / filter  f show  s/x/r control  D doctor  q back", w - 2);
     else
         mvprintw(h - 1, 1, "Enter status  / filter  f show  s start  x stop  r restart  R reread  q quit");
     attroff(A_REVERSE);
     refresh();
+}
+
+static int doctor_dashboard(void)
+{
+    const char *titles[] = { "nixtui — System health", "nixtui — Generations", "nixtui — Nix Delta" };
+    char compare[128] = "nixith compare 2>&1";
+    const char *commands[] = { "nixith doctor --plain 2>&1", "nixith generations 2>&1", compare };
+    int page = 0, top = 0, reload = 1;
+    for (;;) {
+        int h, w;
+        getmaxyx(stdscr, h, w);
+        int rows = h > 2 ? h - 2 : 1;
+        if (reload) {
+            run_text(commands[page]);
+            reload = 0;
+        }
+        int last = nlines > rows ? nlines - rows : 0;
+        if (top < 0)
+            top = 0;
+        if (top > last)
+            top = last;
+        erase();
+        attron(A_REVERSE);
+        mvhline(0, 0, ' ', w);
+        put(0, 1, titles[page], w - 2);
+        attroff(A_REVERSE);
+        for (int i = 0; i < rows && top + i < nlines; i++)
+            put(i + 1, 1, lines[top + i], w - 2);
+        attron(A_REVERSE);
+        mvhline(h - 1, 0, ' ', w);
+        put(h - 1, 1, page == 2 ? "1 health  2 generations  3 services  c choose two generations  q quit"
+                                : "1 health  2 generations  3 failed services  4 compare  r refresh  q quit", w - 2);
+        attroff(A_REVERSE);
+        refresh();
+
+        switch (getch()) {
+        case '1': page = 0; top = 0; reload = 1; break;
+        case '2': page = 1; top = 0; reload = 1; break;
+        case '3': free_lines(); return 1;
+        case '4': page = 2; top = 0; reload = 1; break;
+        case 'c':
+            if (page == 2) {
+                char input[64];
+                mvhline(h - 1, 0, ' ', w);
+                mvaddstr(h - 1, 1, "From and to (two generation numbers): ");
+                echo();
+                curs_set(1);
+                timeout(-1);
+                int ok = getnstr(input, sizeof input - 1);
+                timeout(1000);
+                curs_set(0);
+                noecho();
+                if (ok != ERR && strspn(input, "0123456789 ") == strlen(input)) {
+                    snprintf(compare, sizeof compare, "nixith compare %s 2>&1", input);
+                    top = 0;
+                    reload = 1;
+                }
+            }
+            break;
+        case 'r': reload = 1; break;
+        case KEY_UP: case 'k': top--; break;
+        case KEY_DOWN: case 'j': top++; break;
+        case KEY_PPAGE: top -= rows; break;
+        case KEY_NPAGE: top += rows; break;
+        case KEY_HOME: top = 0; break;
+        case KEY_END: top = last; break;
+        case 'q': case 27: free_lines(); return 0;
+        }
+    }
 }
 
 static void tui(void)
@@ -335,6 +409,17 @@ static void tui(void)
         init_pair(4, COLOR_BLUE, -1);
     }
     timeout(1000);
+
+dashboard:
+    if (doctor_mode) {
+        if (!doctor_dashboard()) {
+            endwin();
+            return;
+        }
+        state_mode = 2;
+        name_filter[0] = keep[0] = 0;
+        sel = top = editing = last = 0;
+    }
 
     for (;;) {
         int h, w, c;
@@ -387,7 +472,15 @@ static void tui(void)
             continue;
         }
         switch (c) {
-        case 'q': case 27: endwin(); return;
+        case 'D':
+            if (doctor_mode)
+                goto dashboard;
+            break;
+        case 'q': case 27:
+            if (doctor_mode)
+                goto dashboard;
+            endwin();
+            return;
         case KEY_UP: case 'k': sel--; break;
         case KEY_DOWN: case 'j': sel++; break;
         case KEY_PPAGE: sel -= h - 3; break;
@@ -425,6 +518,8 @@ int main(int argc, char **argv)
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--list") || !strcmp(argv[i], "-l"))
             plain = 1;
+        else if (!strcmp(argv[i], "--doctor"))
+            doctor_mode = 1;
         else if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) {
             puts("Usage: nixith services [--list] [FILTER]\n"
                  "The units of the running system: / filter, Enter status and log,\n"

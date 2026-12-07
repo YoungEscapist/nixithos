@@ -2,7 +2,9 @@
 
 [English](../status.md) · **Русский**
 
-Проверено тестами в QEMU (`nix-build -A tests.<имя>`), nixpkgs `nixos-26.05`.
+Приведённые ниже результаты QEMU получены на nixpkgs `nixos-26.05`.
+Текущая сборка использует 26.11. Для проверки новой ревизии запустите
+`nix-build -A tests.<имя>`.
 Основные проверки доступны как `tests.*` для s6, `dinit.*`, `runit.*` и
 `openrc.*`: boot, units, switch, login, user-services, elogind, sandbox и
 timesync. Дополнительные тесты проверяют подключение модуля, защиту служб,

@@ -1,6 +1,6 @@
 # A nixpkgs revision, from a file that names it:
 #
-#   { "branch": "nixos-26.05", "rev": "…", "sha256": "sha256-…" }
+#   { "branch": "nixos-26.11", "rev": "…", "sha256": "sha256-…" }
 #
 # ./nixpkgs.json is the release this tree is developed and tested against,
 # ./nixpkgs-unstable.json the revision of nixos-unstable it is also tested

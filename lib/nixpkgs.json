@@ -1,6 +1,6 @@
 {
-  "branch": "nixos-26.05",
-  "release": "26.05",
-  "rev": "7dcdd87373d72e7a2173e4db02e20d3d7f495cfd",
-  "sha256": "sha256-tItrb9M8eYA6WhFgmT9tpGKueri3+wRuVA952o/2xSU="
+  "branch": "nixos-26.11",
+  "release": "26.11",
+  "rev": "dd3cfcafd3168dacca0c76edcb40f60247041ade",
+  "sha256": "sha256-T8KUB70oTLD9fjeCP0yS2gNVD4FiVTParnFUtZy42oI="
 }

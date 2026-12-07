@@ -61,8 +61,13 @@ The running system:
                     signal), what the service manager says, the end of its log
   services          a console list of the units: filter (/), Enter for status
                     and log, s start, x stop, r restart (as root, to change)
+  doctor            open nixtui for system health, services and generation comparison
+                    --plain prints the health report
+  compare [FROM TO] compare two saved generation numbers or system store paths
+                    without arguments, compare the two newest saved generations
 
 The rest:
+  manual [en|ru]    open the offline NixithOS handbook
   parts             what the running system was built from, part by part
   channel           the nixpkgs the system is built from: `nixith channel`
                     shows it, `nixith channel unstable` (or `stable`) changes
@@ -510,15 +515,33 @@ generations() {
     done | sort -n | awk -F'\t' '{ printf "%4s   %s\n", $1, $2 }'
 }
 
+nixpkgs_revision() {
+    local hash pin snapshot
+    if [ -s "$nixpkgs/.git-revision" ]; then
+        cat "$nixpkgs/.git-revision"
+        return
+    fi
+    hash=$(nix-store --query --hash "$nixpkgs") || return
+    hash=$(nix --extra-experimental-features nix-command hash convert --to sri "$hash") || return
+    snapshot=$(jq -r '.base.config // empty' /run/current-system/nixith/source.json 2>/dev/null) || snapshot=
+    for pin in "$snapshot/nixpkgs.json" "$tree/lib/nixpkgs.json" "$tree/lib/nixpkgs-unstable.json"; do
+        [ -r "$pin" ] || continue
+        if jq -er --arg hash "$hash" 'select(.sha256 == $hash) | .rev // empty' "$pin"; then
+            return 0
+        fi
+    done
+    return 1
+}
+
 version() {
     local sys=/run/current-system
     case ${1:-} in
         --json)
-            jq -n --arg v "$(cat $sys/nixos-version)" --arg r "$(cat "$nixpkgs/.git-revision" 2> /dev/null)" \
+            jq -n --arg v "$(cat $sys/nixos-version)" --arg r "$(nixpkgs_revision 2>/dev/null || true)" \
                 '{nixithVersion: $v} + (if $r == "" then {} else {nixpkgsRevision: $r} end)'
             ;;
         --revision)
-            cat "$nixpkgs/.git-revision" 2> /dev/null || die "the nixpkgs of this system has no revision"
+            nixpkgs_revision 2>/dev/null || die "the nixpkgs of this system has no revision"
             ;;
         --configuration-revision)
             cat $sys/configuration-revision 2> /dev/null || true
@@ -528,6 +551,31 @@ version() {
             echo "${VERSION:-$(cat $sys/nixos-version)}"
             ;;
     esac
+}
+
+doctor_report() {
+    local init revision active booted selected failed
+    IFS= read -r init < /proc/1/comm || init=unknown
+    revision=$(version --revision 2>/dev/null) || revision=unknown
+    active=$(readlink /run/current-system) || active=unknown
+    booted=$(readlink /run/booted-system) || booted=unknown
+    selected=$(readlink "$profiles/system") || selected=none
+    printf 'Host: %s\nNixithOS: %s\nInit (PID 1): %s\nNixpkgs revision: %s\n' \
+        "$(host_name)" "$(version)" "$init" "$revision"
+    printf '\nSelected profile: %s\nActive system: %s\nBooted system: %s\n' \
+        "$selected" "$active" "$booted"
+    printf '\nFailed services\n'
+    if failed=$(systemctl --no-pager --no-legend --plain --failed list-units --type=service 2>/dev/null); then
+        printf '%s\n' "${failed:-None}"
+    else
+        printf 'The service manager did not report its state.\n'
+    fi
+    printf '\n'
+    if command -v nixith-boot-assess >/dev/null 2>&1; then
+        nixith-boot-assess status
+    else
+        printf 'Boot assessment: unavailable\n'
+    fi
 }
 
 # (also as nixith-install, nixith-generate-config, ...: nixith install, ...)
@@ -553,8 +601,34 @@ case $command in
         ;;
     why) why_unit "$@" ;;
     services) exec "$services_tui" "$@" ;;
+    compare) compare_systems "$@" ;;
+    doctor)
+        case ${1:-} in
+            --help|-h) printf 'Usage: nixith doctor [--plain]\n' ;;
+            --plain) doctor_report ;;
+            "")
+                if [ -t 0 ] && [ -t 1 ] && [ "${TERM:-dumb}" != dumb ]; then
+                    export PATH="$(dirname -- "$0"):$PATH"
+                    exec "$services_tui" --doctor
+                fi
+                doctor_report
+                ;;
+            *) die "unknown doctor option: $1" ;;
+        esac
+        ;;
     parts) parts "$@" ;;
     channel) channel "$@" ;;
+    manual)
+        language=${1:-${LC_ALL:-${LC_MESSAGES:-${LANG:-en}}}}
+        case $language in
+            ru | ru_*) manual=$tree/docs/ru/manual.md ;;
+            *) manual=$tree/docs/manual.md ;;
+        esac
+        if [ -t 0 ] && [ -t 1 ]; then
+            LESSSECURE=1 exec less -- "$manual"
+        fi
+        exec cat -- "$manual"
+        ;;
     generations | list-generations)
         generations "$@"
         boot_note

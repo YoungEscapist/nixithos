@@ -1,0 +1,168 @@
+import codecs
+import fcntl
+import os
+import pathlib
+import pty
+import re
+import select
+import struct
+import subprocess
+import sys
+import tempfile
+import termios
+import time
+
+
+class Terminal:
+    """Track visible cells across ratatui's cursor moves and partial redraws."""
+
+    def __init__(self, rows, columns):
+        self.rows = rows
+        self.columns = columns
+        self.screen = [[" "] * columns for _ in range(rows)]
+        self.row = self.column = 0
+        self.pending = ""
+        self.decode = codecs.getincrementaldecoder("utf-8")()
+
+    def feed(self, chunk):
+        self.pending += self.decode.decode(chunk)
+        i = 0
+        while i < len(self.pending):
+            char = self.pending[i]
+            i += 1
+            if char == "\x1b":
+                sequence = re.match(r"\[([0-9;?]*)([a-zA-Z])", self.pending[i:])
+                if sequence is None:
+                    i -= 1
+                    break
+                i += len(sequence[0])
+                fields, action = sequence.groups()
+                if action == "H":
+                    row, col = (fields.split(";") + ["", ""])[:2]
+                    self.row = int(row or 1) - 1
+                    self.column = int(col or 1) - 1
+                elif action == "J" and fields == "2":
+                    self.screen = [[" "] * self.columns for _ in range(self.rows)]
+            elif char == "\r":
+                self.column = 0
+            elif char == "\n":
+                self.row += 1
+            elif 0 <= self.row < self.rows and 0 <= self.column < self.columns:
+                self.screen[self.row][self.column] = char
+                self.column += 1
+
+        self.pending = self.pending[i:]
+
+    @property
+    def display(self):
+        return ["".join(row) for row in self.screen]
+
+
+def encrypted_plan(binary, directory):
+    master, slave = pty.openpty()
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 35, 120, 0, 0))
+    tty_before = termios.tcgetattr(slave)
+    env = {**os.environ, "LANG": "C.UTF-8", "TERM": "xterm-256color", "TMPDIR": directory}
+    process = subprocess.Popen(
+        [binary, "--dry", "--firmware=uefi"], stdin=slave, stdout=slave, stderr=slave, env=env
+    )
+    output = bytearray()
+    terminal = Terminal(35, 120)
+
+    def wait_for(text):
+        until = time.monotonic() + 15
+        while time.monotonic() < until:
+            if any(text in line for line in terminal.display):
+                return
+            if select.select([master], [], [], 0.1)[0]:
+                chunk = os.read(master, 65536)
+                output.extend(chunk)
+                terminal.feed(chunk)
+            elif process.poll() is not None:
+                break
+        displayed = "\n".join(line.rstrip() for line in terminal.display)
+        raise AssertionError(f"Missing {text!r}. Last screen:\n{displayed}")
+
+    def press(keys=b"\r"):
+        os.write(master, keys)
+
+    try:
+        wait_for("Choose the installer language")
+        press()
+        wait_for("Partitioning starts")
+        press()
+        wait_for("Live network settings")
+        press()
+        wait_for("Type a city name")
+        press()
+        wait_for("System locale")
+        press()
+        wait_for("Console and desktop keymap")
+        press()
+        wait_for("Leave the login empty")
+        press(b"Test User\r")
+        wait_for("Leave the two root fields empty")
+        press(b"test-user-pass\ttest-user-pass\r")
+        wait_for("Base packages")
+        wait_for("26.11 Zokor")
+        press()
+        wait_for("No desktop")
+        press(b"\x1b[F\r")
+        wait_for("Nushell")
+        press()
+        wait_for("UEFI boot menu")
+        press()
+        wait_for(" LTS")
+        press()
+        wait_for("Finit")
+        press()
+        wait_for("Allow unfree packages")
+        press()
+        wait_for("Simulated disk")
+        press(b"\x1b[F\x1b[A\r")
+        wait_for("btrfs")
+        press(b"\x1b[B\r")
+        wait_for("Encrypt the system partition")
+        press(b"\x1b[B\r")
+        wait_for("Enter this passphrase at boot")
+        press()
+        wait_for("Enter a passphrase.")
+        press(b"test-disk-key\twrong-luks-key\r")
+        wait_for("The passphrases differ.")
+        press(b"\x7f" * len("wrong-luks-key") + b"test-disk-key\r")
+        wait_for("Review confirmation")
+        press()
+        wait_for("Run the dry installation plan?")
+        press(b"\x1b[B\r")
+        wait_for("The installation plan is in")
+        press()
+        assert process.wait(timeout=10) == 0
+        assert termios.tcgetattr(slave) == tty_before, "The installer left the terminal in raw mode"
+        for secret in (b"test-user-pass", b"test-disk-key", b"wrong-luks-key"):
+            assert secret not in output, "A password was printed in the terminal"
+        assert b"26.05" not in output
+
+        logs = list(pathlib.Path(directory).glob("nixith-install.*/install.log"))
+        assert len(logs) == 1
+        assert logs[0].parent.stat().st_mode & 0o777 == 0o700
+        plan = logs[0].read_text()
+        assert "::done" in plan and "::fail" not in plan
+        assert 'system.stateVersion = "26.11";' in plan
+        assert 'boot.loader.systemd-boot.enable = true;' in plan
+        assert "mkfs.btrfs" in plan and "/dev/example" in plan
+        assert "cryptsetup luksFormat --type luks2" in plan
+        assert "hashedPassword" not in plan
+        for secret in ("test-user-pass", "test-disk-key", "wrong-luks-key"):
+            assert secret not in plan
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+        os.close(slave)
+        os.close(master)
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as directory:
+        encrypted_plan(sys.argv[1], directory)
+    print("PASS: Rust installer PTY, empty/mismatched key rejection, terminal cleanup and 26.11 LUKS2/btrfs plan")

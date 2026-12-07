@@ -35,6 +35,7 @@ let
     sys.config.system.build // { inherit (sys) config options pkgs; };
 
   hostPkgs = import nixpkgs { inherit system; };
+  image = eval { modules = [ ./images/iso.nix ]; };
 
   # A function from a test (a module, or a file with one in it) to the
   # derivation that runs it.  `systemdPackages` is what the nodes do about
@@ -223,7 +224,10 @@ in
   // {
     # the same boot and units, with the nodes built from nixpkgs' unmodified
     # module list plus `nixosModules.default`
-    installer-ui = import ./tests/installer-ui.nix { pkgs = hostPkgs; };
+    installer-ui = import ./tests/installer-ui.nix {
+      pkgs = hostPkgs;
+      installer = image.pkgs.nixithos.installer;
+    };
     module = runModule ./tests/boot.nix;
     module-units = runModule ./tests/units.nix;
     # s6.systemdPackages = "rebuild": the same boot, with the packages compiled
@@ -331,7 +335,8 @@ in
   };
 
   # the installation/live ISO (images/iso.nix)
-  iso = (eval { modules = [ ./images/iso.nix ]; }).config.system.build.isoImage;
+  iso = image.config.system.build.isoImage;
+  inherit (image.pkgs.nixithos) installer;
 
   configs = lib.mapAttrs (_: sample) {
     minimal = ./tests/configs/minimal.nix;

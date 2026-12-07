@@ -81,8 +81,8 @@ let
               pkgs.buildPackages.gawk
             ];
             original = "${p.systemdLibs}/lib/libsystemd.so.0";
-            elogind = "${cleanPkgs.elogind}/lib/libelogind.so.0";
-            elogindDir = "${cleanPkgs.elogind}/lib";
+            elogind = "${lib.getLib cleanPkgs.elogind}/lib/libelogind.so.0";
+            elogindDir = "${lib.getLib cleanPkgs.elogind}/lib";
           }
           ''
             mkdir -p $out/lib
@@ -229,7 +229,7 @@ let
           pkgs.buildPackages.gawk
         ];
         closure = pkgs.closureInfo { rootPaths = [ unreplaced ]; };
-        elogindLib = "${cleanPkgs.elogind}/lib/libelogind.so.0";
+        elogindLib = "${lib.getLib cleanPkgs.elogind}/lib/libelogind.so.0";
         shimLib = "${libsystemdShim}/lib/libsystemd.so.0";
         eudevLib = "${cleanPkgs.eudev}/lib/libudev.so.1";
         preferLocalBuild = true;

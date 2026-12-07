@@ -2,7 +2,9 @@
 
 **English** · [Русский](ru/status.md)
 
-Checked by tests in QEMU (`nix-build -A tests.<name>`), nixpkgs `nixos-26.05`.
+The original QEMU results below were recorded on nixpkgs `nixos-26.05`.
+The build now defaults to 26.11. Use `nix-build -A tests.<name>` to
+check the current revision.
 The core checks are available as `tests.*` for s6, `dinit.*`, `runit.*` and
 `openrc.*`: boot, units, switch, login, user-services, elogind, sandbox and
 timesync. Additional checks cover module integration, hardening, boot loaders

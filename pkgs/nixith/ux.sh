@@ -17,6 +17,11 @@ fi
 # --------------------------------------------------------------------------
 # nixith diff
 
+closure_diff() {
+    nix --extra-experimental-features nix-command store diff-closures "$@" |
+        sed 's/\x1b\[[0-9;]*m//g'
+}
+
 # system_diff NEW [CURRENT]: the units' plan (switch-to-configuration plan),
 # then the packages (nix store diff-closures)
 system_diff() {
@@ -74,7 +79,7 @@ system_diff() {
     echo
     echo "${c_b}Packages${c_0}"
     local pk
-    pk=$(nix --extra-experimental-features nix-command store diff-closures "$cur" "$new" 2> /dev/null | sed 's/\x1b\[[0-9;]*m//g') || pk=""
+    pk=$(closure_diff "$cur" "$new" 2> /dev/null) || pk=""
     if [ -z "$pk" ]; then
         echo "  no package changes"
     else
@@ -87,6 +92,79 @@ system_diff() {
             sed 's/^/  /' <<< "$pk"
         fi
         echo "  ${c_d}$total package lines changed${c_0}"
+    fi
+}
+
+# Compare installed system closures without running either activation script.
+comparison_system() {
+    local target=$1
+    [[ $target =~ ^[0-9]+$ ]] && target=$profiles/system-$target-link
+    target=$(readlink -f -- "$target") || return
+    [[ $target == /nix/store/* && -f $target/nixos-version ]] || return 1
+    printf '%s\n' "$target"
+}
+
+comparison_sizes() {
+    local from=$1 to=$2
+    {
+        nix --extra-experimental-features nix-command path-info --offline --recursive --json --json-format 2 "$from" &&
+        nix --extra-experimental-features nix-command path-info --offline --recursive --json --json-format 2 "$to"
+    } | jq -se -r '
+        def sum_sizes: [ .[].narSize ] | add // 0;
+        if length != 2 then error("expected two closures") else
+            .[0].info as $old | .[1].info as $new
+            | [($old | sum_sizes), ($new | sum_sizes),
+               ($new | to_entries | map(select(.key as $path | $old | has($path) | not) | .value.narSize) | add // 0)]
+            | @tsv
+        end'
+}
+
+compare_systems() {
+    case $# in
+        0)
+            local -a recent
+            mapfile -t recent < <(generations | tail -n 2 | awk '{ print $1 }')
+            [ "${#recent[@]}" = 2 ] || { echo "Two saved generations are needed for comparison."; return 0; }
+            set -- "${recent[@]}"
+            ;;
+        2) ;;
+        *) die "usage: nixith compare [FROM TO]" ;;
+    esac
+    local from to services packages sizes old_size new_size extra
+    from=$(comparison_system "$1") || die "system or generation unavailable: $1"
+    to=$(comparison_system "$2") || die "system or generation unavailable: $2"
+    printf 'From %s (%s)\nTo   %s (%s)\n' "$1" "$(cat "$from/nixos-version")" "$2" "$(cat "$to/nixos-version")"
+
+    printf '\nStore size (NAR)\n'
+    if sizes=$(comparison_sizes "$from" "$to"); then
+        IFS=$'\t' read -r old_size new_size extra <<< "$sizes"
+        printf '  Before: %s   After: %s\n  Additional paths relative to the old closure: %s\n' \
+            "$(numfmt --to=iec-i --suffix=B "$old_size")" "$(numfmt --to=iec-i --suffix=B "$new_size")" \
+            "$(numfmt --to=iec-i --suffix=B "$extra")"
+    else
+        printf '  Size information unavailable.\n'
+    fi
+
+    printf '\nSystem services\n'
+    if [ -r "$from/s6-db/switch.tsv" ] && [ -r "$to/s6-db/switch.tsv" ]; then
+        services=$(awk -F'\t' '
+            $1 !~ /[.]service$/ { next }
+            ARGIND == 1 { old[$1] = $0; next }
+            !($1 in old) { print "  Added   " $1; next }
+            old[$1] != $0 { print "  Changed " $1 }
+            { delete old[$1] }
+            END { for (unit in old) print "  Removed " unit }
+        ' "$from/s6-db/switch.tsv" "$to/s6-db/switch.tsv" | sort)
+        printf '%s\n' "${services:-  No service changes.}"
+    else
+        printf '  A saved service database is unavailable.\n'
+    fi
+
+    printf '\nPackages\n'
+    if packages=$(closure_diff "$from" "$to"); then
+        printf '%s\n' "${packages:-  No package changes.}"
+    else
+        printf '  Package comparison unavailable.\n'
     fi
 }
 

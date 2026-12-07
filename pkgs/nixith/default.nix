@@ -9,6 +9,7 @@
   gnused,
   gawk,
   jq,
+  less,
   nix,
   s6,
   s6-rc,
@@ -40,6 +41,7 @@ replaceVarsWith {
       gnused
       gawk
       jq
+      less
       nix
       nixos-install
       nixos-enter
@@ -68,6 +70,8 @@ replaceVarsWith {
       printf '#!%s\nexec %s %s "$@"\n' ${bash}/bin/bash $target $name > $out/bin/nixith-$name
       chmod +x $out/bin/nixith-$name
     done
+    printf '#!%s\nexec %s doctor "$@"\n' ${bash}/bin/bash $target > $out/bin/nixtui
+    chmod +x $out/bin/nixtui
   '';
 
   meta = {

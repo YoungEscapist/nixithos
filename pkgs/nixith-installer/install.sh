@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# The installation itself, for nixith-installer (./installer.c): partitions
+# Installation backend for the Rust TUI: partitions
 # and formats the disk (or takes what is mounted on /mnt), writes
 # /etc/nixith/configuration.nix and runs `nixith install`.
 #
 # Everything comes in the environment (NI_*, see the list below); a disk
 # passphrase comes on a file descriptor (NI_LUKS_FD), never in the
-# environment or a file.  The
+# environment or a file. The
 # installer reads the standard output: "::step N TEXT" starts a step,
 # "::done" ends it all, "::fail TEXT" says what went wrong; every other line
 # is the log.
@@ -38,7 +38,7 @@ set -euo pipefail
 : "${NI_ROOT_HASH:=!}"
 : "${NI_HOST:=nixith}"
 : "${NI_AUTOLOGIN:=0}"
-: "${NI_DESKTOP:=none}"      # dwl parallax gnome plasma hyprland niri | none
+: "${NI_DESKTOP:=none}"      # iwc dwr gnome plasma hyprland niri | none
 : "${NI_DM:=ly}"             # ly | greetd | none
 : "${NI_SHELL:=bash}"        # bash zsh fish nushell
 : "${NI_LOADER:=systemd-boot}"  # systemd-boot limine grub refind (UEFI)
@@ -88,7 +88,13 @@ if [ "$NI_ENCRYPT" = 1 ]; then
     [ "$NI_MODE" = erase ] || fail "disk encryption is for a disk the installer erases and partitions itself"
     [ "$NI_FIRMWARE" = efi ] || fail "an encrypted disk needs UEFI: the boot loader reads the kernel and initrd from the EFI system partition (GRUB on BIOS would need an unencrypted /boot)"
     if [ "$NI_DRY" != 1 ]; then
-        [[ $NI_LUKS_FD =~ ^[0-9]+$ ]] && (( NI_LUKS_FD >= 3 )) || fail "NI_LUKS_FD must be an open descriptor >= 3"
+        [[ $NI_LUKS_FD =~ ^(0|[3-9]|[1-9][0-9]+)$ ]] || fail "NI_LUKS_FD must be stdin or an open descriptor >= 3"
+        # The Rust UI supplies a pipe on stdin. The script itself is read from
+        # a file, so stdin can be reserved for the passphrase.
+        if [ "$NI_LUKS_FD" = 0 ]; then
+            exec 3<&0 </dev/null
+            NI_LUKS_FD=3
+        fi
         [ ! -e /dev/mapper/cryptroot ] || fail "/dev/mapper/cryptroot is already in use; close it manually before erasing another disk"
         # Validate the key before unmounting or writing anything to the disk.
         IFS= read -r -u "$NI_LUKS_FD" luks_pass || [ -n "${luks_pass:-}" ] || fail "no passphrase on descriptor $NI_LUKS_FD"
@@ -118,12 +124,13 @@ part() {
 }
 
 config() {
+    local state_version
+    state_version=$(version) || fail "could not determine the NixithOS release"
     cat << EOF
 # Edit this configuration file to define what should be installed on
-# your system.  Help is available in the configuration.nix(5) man page, on
-# https://search.nixos.org/options and in the NixOS manual (\`nixos-help\`;
-# NixithOS is NixOS without systemd).  Apply changes with
-# \`sudo nixith switch\`.
+# your system. Run \`nixith manual\` for the NixithOS handbook and
+# \`man configuration.nix\` for options on installed systems. Apply
+# changes with \`sudo nixith switch\`.
 
 { config, pkgs, ... }:
 
@@ -213,7 +220,7 @@ EOF
     cat << EOF
   networking.hostName = $(nix "$NI_HOST");
 
-  # Enable networking (\`nmtui\` or \`nixith-net\` to connect).
+  # Enable networking (use \`nmtui\` to connect after installation).
   networking.networkmanager.enable = true;
 
   # Set your time zone.
@@ -366,24 +373,23 @@ EOF
   # Enable the OpenSSH daemon.
   # services.openssh.enable = true;
 
-  # This option defines the first version of NixOS you have installed on this
-  # particular machine, and is used to keep compatibility with application
-  # data (e.g. databases) created on older versions.  Do not change it.
-  system.stateVersion = "$(version)";
+  # Keep the first installation's compatibility defaults when upgrading.
+  system.stateVersion = "$state_version";
 }
 EOF
 }
 
 version() {
-    local v
+    local v=""
     if [ -n "$pin" ] && [ -e "$pin" ]; then
         v=$(sed -n 's/.*"release": *"\([0-9.]*\)".*/\1/p' "$pin")
-    elif [ -n "$pin" ]; then
-        v=26.11
+    elif [ -z "$pin" ] && [ -r "$NI_PINS/nixpkgs.json" ]; then
+        v=$(sed -n 's/.*"release": *"\([0-9.]*\)".*/\1/p' "$NI_PINS/nixpkgs.json")
     else
-        v=$(nixith version 2> /dev/null || echo 26.05)
+        v=$(nixith version 2> /dev/null) || return 1
     fi
-    echo "${v:0:5}"
+    [[ $v =~ ^[0-9]{2}\.[0-9]{2} ]] || return 1
+    printf '%s\n' "${v:0:5}"
 }
 
 if [ "$NI_DRY" = 1 ]; then
@@ -482,7 +488,7 @@ step 3 "Writing the configuration"
 run nixith generate-config --root "$root"
 if [ "$NI_DRY" = 1 ]; then
     echo "== $root/etc/nixith/configuration.nix"
-    config
+    config | sed '/hashedPassword\|initialHashedPassword/d'
     if [ -n "$pin" ]; then echo "== $root/etc/nixith/nixpkgs.json: a copy of $pin"; fi
 else
     config > "$root/etc/nixith/configuration.nix"

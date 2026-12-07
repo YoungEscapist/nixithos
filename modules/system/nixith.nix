@@ -37,14 +37,14 @@ let
       [
         "nixos-rebuild switch"
         "nixos-rebuild"
-        "(`nixos-help`)"
+        "NixOS manual (`nixos-help`)"
         "networking.hostName = \"nixos\""
         "NixOS"
       ]
       [
         "nixith switch"
         "nixith"
-        "(`nixos-help`, as NixithOS is NixOS without systemd)"
+        "NixithOS handbook (`nixith manual`)"
         "networking.hostName = \"nixith\""
         "NixithOS"
       ]

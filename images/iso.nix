@@ -9,6 +9,9 @@
   modulesPath,
   ...
 }:
+let
+  stablePin = builtins.fromJSON (builtins.readFile ../lib/nixpkgs.json);
+in
 {
   imports = [
     "${modulesPath}/installer/cd-dvd/installation-cd-minimal.nix"
@@ -19,9 +22,21 @@
     }
   ];
 
-  image.baseName = lib.mkForce "nixithos-${config.system.nixos.label}-${pkgs.stdenv.hostPlatform.system}";
+  image.baseName = lib.mkForce "nixithos-${config.system.nixos.release}-${pkgs.stdenv.hostPlatform.system}";
+  system.nixos.versionSuffix = lib.mkIf (config.system.nixos.release == stablePin.release)
+    ".${builtins.substring 0 12 stablePin.rev}";
   # (the label the boot menu finds the image by: at most 32 characters)
   isoImage.volumeID = lib.mkForce "nixithos-${lib.versions.majorMinor lib.version}-${pkgs.stdenv.hostPlatform.uname.processor}";
+
+  # Stage 1 resolves the label (or findiso) through /dev/root and prefixes
+  # paths inside the live root itself when mounting them.
+  boot.kernelParams = [ "root=LABEL=${config.isoImage.volumeID}" ];
+  fileSystems = lib.mkImageMediaOverride {
+    "/iso" = lib.mkImageMediaOverride { device = lib.mkForce "/dev/root"; };
+    "/nix/.ro-store" = lib.mkImageMediaOverride {
+      device = lib.mkForce "/iso/nix-store.squashfs";
+    };
+  };
 
   # The image can also be booted as a file on a disk, by another boot loader:
   # its kernel and initrd with `findiso=/path/to/the.iso` on the command line
@@ -87,7 +102,14 @@
   # The installer (../pkgs/nixith-installer) starts by itself on tty1, once a
   # boot; quitting it leaves a shell there, and `sudo nixith-installer` starts
   # it again.
-  environment.systemPackages = [ pkgs.nixithos.installer ];
+  # Put the offline NixithOS handbook at the live image's standard help entry point.
+  documentation.nixos.enable = lib.mkForce false;
+  environment.systemPackages = [
+    pkgs.nixithos.installer
+    (pkgs.writeShellScriptBin "nixos-help" ''
+      exec nixith manual "$@"
+    '')
+  ];
   environment.loginShellInit = lib.mkIf config.nixithos.liveInstaller ''
     if [ "$(tty)" = /dev/tty1 ] && [ "$(id -un)" = nixith ] && [ ! -e /run/nixith-installer.started ]; then
       sudo touch /run/nixith-installer.started
@@ -101,15 +123,14 @@
   console.packages = [ pkgs.terminus_font ];
   console.earlySetup = true;
 
-  # Parallax is built by this tree and not in the NixOS binary cache: the
-  # image carries it, so that installing it is not compiling it.
-  isoImage.storeContents = config.nixithos.desktop.parallax.builtPackages;
+  # Carry the IWC and DWR closures for installation from the live store.
+  isoImage.storeContents = config.nixithos.desktop.imagePackages;
 
   services.getty.helpLine = lib.mkForce ''
     The "nixith" and "root" accounts have empty passwords.
 
     To install NixithOS: `sudo nixith-installer`.  To connect to a network:
-    `nixith-net` (or `nmtui`).
+    `nixith-net` (or `nmtui`). For the offline handbook: `nixith manual`.
 
     To log in over ssh you must set a password for either "nixith" or "root"
     with `passwd` (prefix with `sudo` for "root"), or add your public key to

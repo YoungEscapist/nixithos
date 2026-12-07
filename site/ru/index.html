@@ -32,11 +32,11 @@
   <main id="top">
     <div class="hero">
       <div>
-        <p class="eyebrow">nixpkgs 26.05 · s6 / dinit / runit / OpenRC / Finit* · x86_64</p>
+        <p class="eyebrow">nixpkgs 26.11 · s6 / dinit / runit / OpenRC / Finit* · x86_64</p>
         <h1>NixOS без&nbsp;systemd</h1>
         <p class="lead">Те же пакеты nixpkgs и та же декларативная конфигурация. Систему запускает и держит s6, dinit, runit, OpenRC или Finit на выбор, а всё остальное остаётся как в NixOS.</p>
         <div class="actions">
-          <a class="btn primary" href="#download">Скачать ISO</a>
+          <a class="btn primary" href="#download">Выпуски ISO</a>
           <a class="btn ghost" href="https://github.com/YoungEscapist/nixithos">Исходники</a>
         </div>
       </div>
@@ -73,7 +73,7 @@
       <div class="split">
 <pre class="term"><span class="p">$ </span>sudo nixith switch --only services.openssh
 <span class="p">$ </span>nixith parts
-<span class="c">system:  /nix/store/…-nixith-system-nixith-26.05</span>
+<span class="c">system:  /nix/store/…-nixith-system-nixith-26.11</span>
 <span class="c">base:    /etc/nixith/configuration.nix</span>
 <span class="c">part 1:  services.openssh</span>
 <span class="c">         from /etc/nixith/configuration.nix</span></pre>
@@ -114,10 +114,6 @@
           <figcaption><b>Пользователь.</b> Логин составляется из имени (кириллица транслитерируется); тот же пароль можно дать root.</figcaption>
         </figure>
         <figure>
-          <a href="../img/tui-desktop.webp"><img src="../img/tui-desktop.webp" width="1280" height="800" loading="lazy" alt="Шаг «Рабочий стол», выбран Parallax: справа его скриншот, ниже описание"></a>
-          <figcaption><b>Рабочий стол.</b> Рядом со списком — скриншот выбранного варианта, здесь и у экрана входа, оболочки и загрузчика. Parallax есть на образе, остальные скачиваются во время установки.</figcaption>
-        </figure>
-        <figure>
           <a href="../img/tui-init.webp"><img src="../img/tui-init.webp" width="1280" height="800" loading="lazy" alt="Шаг «Init-система»: выбран dinit, выше s6, внизу описание dinit"></a>
           <figcaption><b>Init-система.</b> s6, dinit, runit, OpenRC или Finit.</figcaption>
         </figure>
@@ -127,19 +123,19 @@
         </figure>
         <figure>
           <a href="../img/tui-install.webp"><img src="../img/tui-install.webp" width="1280" height="800" loading="lazy" alt="Шаг «Установка» в процессе: этапы, слайд о том, как добавить стол, со скриншотом экрана входа ly, последние строки журнала"></a>
-          <figcaption><b>Установка.</b> Этапы, а пока она идёт — слайды с советами и скриншотами (&larr; &rarr; листают, Tab показывает весь журнал); в QEMU с Parallax заняла около 16 минут.</figcaption>
+          <figcaption><b>Установка.</b> Следите за этапами установки и открывайте журнал клавишей Tab.</figcaption>
         </figure>
       </div>
       <div class="choices">
         <div class="choice">
           <h3>Рабочий стол</h3>
           <ul>
-            <li>Parallax <span>свой</span></li>
+            <li>IWC <span>входит в образ</span></li>
+            <li>DWR <span>входит в образ</span></li>
             <li>GNOME <span>50</span></li>
             <li>KDE Plasma</li>
             <li>Hyprland</li>
             <li>niri</li>
-            <li>dwl</li>
           </ul>
         </div>
         <div class="choice">
@@ -194,18 +190,18 @@
     <section id="download">
       <div class="sec-head">
         <h2>Скачать</h2>
-        <p>Один образ для UEFI и BIOS, выпуск от 5 ноября 2026. Запишите его на флешку (или положите на Ventoy) и загрузитесь с неё.</p>
+        <p>Образ 26.11 собирается из исходников и поддерживает UEFI и BIOS. Запишите его на флешку (или положите на Ventoy) и загрузитесь с неё.</p>
       </div>
       <div class="download">
         <div>
           <div class="actions">
-            <a class="btn primary" href="https://github.com/YoungEscapist/nixithos/releases/latest/download/nixithos-26.05-x86_64-linux.iso">Скачать ISO</a>
+            <a class="btn primary" href="https://github.com/YoungEscapist/nixithos/releases">Выпуски ISO</a>
             <a class="btn ghost" href="https://github.com/YoungEscapist/nixithos/releases/latest">О выпуске</a>
           </div>
           <p class="muted" style="margin-top:16px">Контрольная сумма — в SHA256SUMS рядом с образом. Образ можно и собрать из исходников одной командой.</p>
         </div>
 <pre class="term"><span class="p">$ </span>sha256sum -c SHA256SUMS
-<span class="p">$ </span>sudo dd if=nixithos-26.05-x86_64-linux.iso \
+<span class="p">$ </span>sudo dd if=nixithos-26.11-x86_64-linux.iso \
       of=/dev/sdX bs=4M status=progress
 <span class="c"># или из исходников:</span>
 <span class="p">$ </span>nix-build -A iso</pre>

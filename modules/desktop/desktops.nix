@@ -1,7 +1,8 @@
-# The desktops NixithOS offers besides its own dwl (./dwl.nix): Parallax,
-# GNOME, KDE Plasma, Hyprland and niri.
+# IWC, DWR, GNOME, KDE Plasma, Hyprland and niri, plus Parallax for existing
+# configurations. Console login for existing dwl systems is in ./dwl.nix.
 #
-#   nixithos.desktop.parallax.enable = true;
+#   nixithos.desktop.iwc.enable = true;
+#   nixithos.desktop.dwr.enable = true;
 #   nixithos.desktop.gnome.enable = true;
 #   nixithos.desktop.plasma.enable = true;
 #   nixithos.desktop.hyprland.enable = true;
@@ -26,6 +27,52 @@
 let
   cfg = config.nixithos.desktop;
   dmcfg = config.services.displayManager;
+  compositors = pkgs.callPackage ../../pkgs/nixith-compositors { };
+
+  rustSession =
+    name: label:
+    let
+      package = compositors.${name};
+      startup = pkgs.writeShellScript "nixithos-${name}-startup" ''
+        ${pkgs.dbus}/bin/dbus-update-activation-environment --systemd \
+          WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
+        ${lib.optionalString (name == "iwc") ''
+          ${pkgs.wl-clipboard}/bin/wl-paste --type text --watch ${lib.getExe pkgs.cliphist} store &
+        ''}
+        exec ${lib.getExe pkgs.swaybg} -m fill -i ${config.nixithos.branding.artwork}/share/nixithos/splash-efi.png
+      '';
+      session = pkgs.writeShellScriptBin "nixithos-${name}-session" ''
+        export XDG_CURRENT_DESKTOP=${label} XDG_SESSION_TYPE=wayland
+        exec ${lib.getExe package} -s ${startup}
+      '';
+      entry = pkgs.writeTextDir "share/wayland-sessions/${name}.desktop" ''
+        [Desktop Entry]
+        Name=${label}
+        Exec=${lib.getExe session}
+        Type=Application
+        DesktopNames=${label}
+      '';
+    in
+    {
+      inherit package session;
+      desktop = pkgs.symlinkJoin {
+        name = "nixithos-${name}-session";
+        paths = [ session entry ];
+        passthru.providedSessions = [ name ];
+      };
+    };
+  rustSessions = {
+    iwc = rustSession "iwc" "IWC";
+    dwr = rustSession "dwr" "DWR";
+  };
+  rustDesktopTools = with pkgs; [
+    foot
+    fuzzel
+    wl-clipboard
+    grim
+    slurp
+    brightnessctl
+  ];
 
   # The display manager reads these once, when it starts, and a switch does
   # not restart it (that would end the session running under it): with the
@@ -94,15 +141,19 @@ let
   '';
 
   enabled = lib.filter (name: cfg.${name}.enable) [
+    "iwc"
     "parallax"
     "gnome"
     "plasma"
     "hyprland"
     "niri"
+    "dwr"
   ];
 
   # the session each one adds (share/wayland-sessions/<name>.desktop)
   sessionOf = {
+    iwc = "iwc";
+    dwr = "dwr";
     parallax = "parallax";
     gnome = "gnome";
     plasma = "plasma";
@@ -119,22 +170,19 @@ let
 in
 {
   options.nixithos.desktop = {
-    parallax.enable = enableOption "Parallax (a Wayland compositor with an infinite canvas)";
-    parallax.builtPackages = lib.mkOption {
+    iwc.enable = enableOption "IWC (an infinite-canvas Wayland compositor)";
+    dwr.enable = lib.mkEnableOption "DWR (a lightweight tiling Wayland compositor)";
+    imagePackages = lib.mkOption {
       type = lib.types.listOf lib.types.package;
       readOnly = true;
       internal = true;
       default = [
-        parallax
-        plx-wall
-        plx-launcher
-      ];
-      description = ''
-        What of Parallax's is built here rather than taken from the NixOS
-        binary cache: the installation image carries it, so that installing
-        Parallax is not compiling it.
-      '';
+        rustSessions.iwc.desktop
+        rustSessions.dwr.desktop
+      ] ++ rustDesktopTools;
+      description = "Desktop closures included on the installation image.";
     };
+    parallax.enable = enableOption "Parallax (a Wayland compositor with an infinite canvas)";
     gnome.enable = enableOption "GNOME";
     plasma.enable = enableOption "KDE Plasma 6";
     hyprland.enable = enableOption "Hyprland";
@@ -146,8 +194,8 @@ in
         "greetd"
         "none"
       ];
-      default = if enabled != [ ] then "ly" else "none";
-      defaultText = lib.literalMD ''"ly" if one of these desktops is enabled, "none" otherwise'';
+      default = if lib.any (name: name != "dwr") enabled then "ly" else "none";
+      defaultText = lib.literalMD ''"ly" when a desktop other than DWR is enabled, "none" otherwise'';
       description = ''
         What to log in through, on tty1: ly, or greetd with tuigreet.  Either
         lists every installed session (dwl's too, if that is enabled: then it
@@ -226,6 +274,35 @@ in
 
     (lib.mkIf (cfg.displayManager == "none" && dmcfg.autoLogin.enable) {
       services.getty.autologinUser = lib.mkDefault dmcfg.autoLogin.user;
+    })
+
+    (lib.mkIf (cfg.iwc.enable || cfg.dwr.enable) {
+      xdg.portal = {
+        enable = true;
+        wlr.enable = true;
+        extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
+        config = lib.genAttrs [ "IWC" "DWR" ] (_: {
+          default = [ "gtk" ];
+          "org.freedesktop.impl.portal.ScreenCast" = [ "wlr" ];
+          "org.freedesktop.impl.portal.Screenshot" = [ "wlr" ];
+        });
+      };
+      environment.systemPackages = rustDesktopTools;
+    })
+
+    (lib.mkIf cfg.iwc.enable {
+      environment.systemPackages = [ rustSessions.iwc.package rustSessions.iwc.desktop pkgs.cliphist ];
+      services.displayManager.sessionPackages = [ rustSessions.iwc.desktop ];
+    })
+
+    (lib.mkIf cfg.dwr.enable {
+      environment.systemPackages = [ rustSessions.dwr.package rustSessions.dwr.desktop ];
+      services.displayManager.sessionPackages = [ rustSessions.dwr.desktop ];
+      environment.loginShellInit = lib.mkIf (cfg.displayManager == "none" && !cfg.dwl.enable) ''
+        if [ "$(tty)" = /dev/tty1 ] && [ -z "''${WAYLAND_DISPLAY-}" ]; then
+          exec ${lib.getExe rustSessions.dwr.session}
+        fi
+      '';
     })
 
     (lib.mkIf cfg.parallax.enable {

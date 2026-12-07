@@ -598,7 +598,7 @@ cmd_good() {
 }
 
 cmd_status() {
-    local booted trial
+    local booted good trial
     if [[ -n $p ]]; then
         echo "Boot assessment: on ($loader, $tries tries)"
     else
@@ -606,6 +606,10 @@ cmd_status() {
     fi
     booted=$(readlink -f /run/booted-system 2> /dev/null) || booted=
     [[ -n $booted ]] && echo "Booted:     $(describe "$booted")"
+    if [[ -r $STATE/good ]]; then
+        good=$(< "$STATE/good")
+        [[ -n $good ]] && echo "Last good:  $(describe "$good")"
+    fi
     trial=$(sget trial toplevel)
     if [[ -n $trial ]]; then
         if [[ $trial == "$booted" ]]; then

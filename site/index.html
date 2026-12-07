@@ -32,11 +32,11 @@
   <main id="top">
     <div class="hero">
       <div>
-        <p class="eyebrow">nixpkgs 26.05 · s6 / dinit / runit / OpenRC / Finit* · x86_64</p>
+        <p class="eyebrow">nixpkgs 26.11 · s6 / dinit / runit / OpenRC / Finit* · x86_64</p>
         <h1>NixOS without&nbsp;systemd</h1>
         <p class="lead">The same nixpkgs packages and the same declarative configuration. Choose s6, dinit, runit, OpenRC or Finit to start and supervise the system; everything else stays as it is in NixOS.</p>
         <div class="actions">
-          <a class="btn primary" href="#download">Download ISO</a>
+          <a class="btn primary" href="#download">ISO releases</a>
           <a class="btn ghost" href="https://github.com/YoungEscapist/nixithos">Source</a>
         </div>
       </div>
@@ -73,7 +73,7 @@
       <div class="split">
 <pre class="term"><span class="p">$ </span>sudo nixith switch --only services.openssh
 <span class="p">$ </span>nixith parts
-<span class="c">system:  /nix/store/…-nixith-system-nixith-26.05</span>
+<span class="c">system:  /nix/store/…-nixith-system-nixith-26.11</span>
 <span class="c">base:    /etc/nixith/configuration.nix</span>
 <span class="c">part 1:  services.openssh</span>
 <span class="c">         from /etc/nixith/configuration.nix</span></pre>
@@ -114,10 +114,6 @@
           <figcaption><b>User.</b> The login is made from your name (Cyrillic is transliterated); the same password can go to root.</figcaption>
         </figure>
         <figure>
-          <a href="img/tui-desktop.webp"><img src="img/tui-desktop.webp" width="1280" height="800" loading="lazy" alt="The Desktop step with Parallax selected: its screenshot on the right, its description below"></a>
-          <figcaption><b>Desktop.</b> A screenshot of the choice is next to the list, here and for the login screen, the shell and the boot loader. Parallax is on the image; the others are downloaded during the installation.</figcaption>
-        </figure>
-        <figure>
           <a href="img/tui-init.webp"><img src="img/tui-init.webp" width="1280" height="800" loading="lazy" alt="The Init system step with dinit selected, s6 above it, the description of dinit below"></a>
           <figcaption><b>Init system.</b> s6, dinit, runit, OpenRC or Finit.</figcaption>
         </figure>
@@ -127,19 +123,19 @@
         </figure>
         <figure>
           <a href="img/tui-install.webp"><img src="img/tui-install.webp" width="1280" height="800" loading="lazy" alt="The Install step under way: the stages, a slide about adding a desktop with a screenshot of the ly login screen, the last lines of the log"></a>
-          <figcaption><b>Install.</b> The stages, and slides with tips and screenshots while it works (&larr; &rarr; turn them, Tab shows the whole log); in QEMU with Parallax it took about 16 minutes.</figcaption>
+          <figcaption><b>Install.</b> Follow the installation stages and open the log with Tab.</figcaption>
         </figure>
       </div>
       <div class="choices">
         <div class="choice">
           <h3>Desktop</h3>
           <ul>
-            <li>Parallax <span>ours</span></li>
+            <li>IWC <span>included on the ISO</span></li>
+            <li>DWR <span>included on the ISO</span></li>
             <li>GNOME <span>50</span></li>
             <li>KDE Plasma</li>
             <li>Hyprland</li>
             <li>niri</li>
-            <li>dwl</li>
           </ul>
         </div>
         <div class="choice">
@@ -194,18 +190,18 @@
     <section id="download">
       <div class="sec-head">
         <h2>Download</h2>
-        <p>One image for UEFI and BIOS, released on 5 November 2026. Write it to a USB stick (or put it on Ventoy) and boot from it.</p>
+        <p>The 26.11 image builds from source and supports UEFI and BIOS. Write it to a USB stick (or put it on Ventoy) and boot from it.</p>
       </div>
       <div class="download">
         <div>
           <div class="actions">
-            <a class="btn primary" href="https://github.com/YoungEscapist/nixithos/releases/latest/download/nixithos-26.05-x86_64-linux.iso">Download ISO</a>
+            <a class="btn primary" href="https://github.com/YoungEscapist/nixithos/releases">ISO releases</a>
             <a class="btn ghost" href="https://github.com/YoungEscapist/nixithos/releases/latest">Release notes</a>
           </div>
           <p class="muted" style="margin-top:16px">The checksum is in SHA256SUMS next to the image. The image also builds from the source with one command.</p>
         </div>
 <pre class="term"><span class="p">$ </span>sha256sum -c SHA256SUMS
-<span class="p">$ </span>sudo dd if=nixithos-26.05-x86_64-linux.iso \
+<span class="p">$ </span>sudo dd if=nixithos-26.11-x86_64-linux.iso \
       of=/dev/sdX bs=4M status=progress
 <span class="c"># or from the source:</span>
 <span class="p">$ </span>nix-build -A iso</pre>

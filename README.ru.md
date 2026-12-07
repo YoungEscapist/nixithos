@@ -9,7 +9,7 @@ runit, OpenRC или Finit. Устройствами управляет `eudev`,
 По умолчанию используются `s6-linux-init` и `s6-rc`.
 
 Это не переписанный дистрибутив, а слой поверх обычного nixpkgs
-(сейчас — ветка `nixos-26.05`). Конфигурация остаётся конфигурацией NixOS:
+(сейчас — ветка `nixos-26.11`). Конфигурация остаётся конфигурацией NixOS:
 те же `configuration.nix`, те же опции, те же модули сервисов. Меняется то,
 что стоит под ними.
 
@@ -343,17 +343,17 @@ $ sudo nixith services            # список юнитов в консоли
 
 Система собирается из одного nixpkgs. Из какого — говорит файл рядом с
 конфигурацией, `/etc/nixith/nixpkgs.json` (ветка, ревизия и её хеш); без
-файла это тот nixpkgs, из которого собрана работающая система. Дерево
-проверяется с двумя: стабильным выпуском (`lib/nixpkgs.json`, сейчас
-`nixos-26.05`) и ревизией `nixos-unstable` (`lib/nixpkgs-unstable.json`,
-сейчас 26.11 «Zokor»). Установщик спрашивает, какой взять, а потом его меняет
+файла это тот nixpkgs, из которого собрана работающая система. В дереве
+закреплены стабильный выпуск (`lib/nixpkgs.json`, сейчас
+`nixos-26.11`) и ревизией `nixos-unstable` (`lib/nixpkgs-unstable.json`,
+ветка разработки 27.05). Установщик спрашивает, какой взять, а потом его меняет
 `nixith channel`:
 
 ```console
 $ nixith channel
-the nixpkgs of the running system: 26.05 (7dcdd87373d7)
-  stable:   nixos-26.05 26.05 (7dcdd87373d7)
-  unstable: nixos-unstable 26.11 (f4a03c008967)
+the nixpkgs of the running system: 26.11 (dd3cfcafd316)
+  stable:   nixos-26.11 26.11 (dd3cfcafd316)
+  unstable: nixos-unstable 27.05 (c555305170f8)
 $ sudo nixith channel unstable     # пишет /etc/nixith/nixpkgs.json
 $ sudo nixith boot && reboot       # в новый выпуск лучше загрузиться
 ```
@@ -366,7 +366,7 @@ $ sudo nixith boot && reboot       # в новый выпуск лучше за�
 Половины модулей, которые её снабжали (LUKS, LVM, файловые системы,
 программный RAID, шрифт и раскладка консоли), сохранены в
 [modules/system/boot/scripted](modules/system/boot/scripted) такими, какими
-были в 26.05. Не возвращены и на нестабильном выпуске недоступны: корень на
+были в 26.05. Скриптовый initrd в NixithOS 26.11 не поддерживает корень на
 ZFS или bcachefs, clevis, корень на iSCSI и multipath, Plymouth, сеть, SSH и
 OpenVPN в initrd. Сам образ собирается только из стабильного выпуска.
 `nix-build -A unstable.tests.boot` (и остальное под `unstable.`) запускает
@@ -378,7 +378,7 @@ OpenVPN в initrd. Сам образ собирается только из ст
 
 ```nix
 {
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
   inputs.nixithos.url = "github:YoungEscapist/nixithos";
   inputs.nixithos.inputs.nixpkgs.follows = "nixpkgs";
 
@@ -457,7 +457,7 @@ os-release) и фоны меню загрузки ISO.
 ## ISO: живая система и установка
 
 ```console
-$ nix-build -A iso                  # result/iso/nixithos-26.05…-x86_64-linux.iso (1,8 ГБ)
+$ nix-build -A iso                  # result/iso/nixithos-26.11-x86_64-linux.iso
 ```
 
 Основной образ ([images/iso.nix](images/iso.nix)), тот, что в релизах, —
@@ -467,28 +467,20 @@ $ nix-build -A iso                  # result/iso/nixithos-26.05…-x86_64-linux.
 пароля) и сам запускается **nixith-installer**
 ([pkgs/nixith-installer](pkgs/nixith-installer)).
 
-nixith-installer — небольшая программа на C поверх ncurses (около 100 КБ),
-говорит по-английски и по-русски. Показывает скриншоты рядом с вариантами и слайды во время
-установки (на консоли Linux они рисуются прямо во фреймбуфер), а впереди шаг
-сети: упрощённый nmtui поверх `nmcli`. Кабель подключается сам; подключение —
-форма, а не один пароль: WPA2, WPA3, WEP или 802.1X с логином, скрытые сети,
-кабель с адресом, DNS и MAC вручную, DSL / PPPoE. Сделанное там подключение
-переносится в установленную систему. `nixith-net` запускает этот шаг
-отдельно, в любой системе. Шаг выпуска спрашивает, из какого nixpkgs
-собирать систему: из стабильного выпуска, из которого сделан образ, или из
-нестабильного (26.11), который скачивается целиком. На шаге ядра предлагаются:
-долгосрочное, которое NixOS ставит по умолчанию (оно лежит на образе), самое
-новое, более старые долгосрочные 6.12 или 6.6, Zen или XanMod
-(`boot.kernelPackages`; все они из кэша NixOS). За ним — init-система: s6,
-dinit, runit или OpenRC (`nixithos.init`). До подтверждения итога ничего не
-записывается; потом
-[install.sh](pkgs/nixith-installer/install.sh) размечает диск (GPT: EFI-раздел
-на 1 ГиБ или раздел BIOS boot, остальное — ext4 или btrfs) или берёт то, что
-смонтировано в `/mnt`, пишет `/etc/nixith/configuration.nix`,
-пароли — хешами yescrypt, и запускает `nixith install`, повторяя
-его, если скачивание оборвалось. Parallax лежит на образе, так что его
-установка — не компиляция. Проверено в QEMU целиком (UEFI, Parallax, ly):
-установка, загрузка установленной системы, вход с паролем из установщика.
+Установщик на Rust работает на русском и английском языках. Он
+настраивает Wi-Fi (в том числе скрытые сети, WPA2, WPA3, WEP и 802.1X),
+Ethernet и PPPoE, показывает превью рабочего стола и экрана входа и ведёт
+журнал установки. Профили сети можно перенести в установленную систему.
+Для отдельной настройки сети запустите `nixith-net`. Выпуск по умолчанию —
+26.11 Zokor. Вариант `nixos-unstable` требует подключения к сети.
+
+Перед подтверждением установщик показывает диск и схему разметки.
+После подтверждения [install.sh](pkgs/nixith-installer/install.sh)
+размечает диск или использует разделы, смонтированные в `/mnt`, создаёт
+конфигурацию и устанавливает систему. Пароли учётных записей сохраняются
+как хеши yescrypt. Для просмотра плана запустите `nixith-installer --dry`.
+[Руководство NixithOS](docs/ru/manual.md) доступно без сети по команде
+`nixith manual` или по F1 в установщике.
 
 На UEFI доступны LUKS2 для ext4 и btrfs, отдельные подтома btrfs и снимки
 перед переключением конфигурации: [шифрование и снимки](docs/ru/installer-disk.md).
@@ -511,26 +503,26 @@ systemd-boot, загрузка установленной системы.
 
 | шаг | выбор | в конфигурации |
 |---|---|---|
-| Desktop | dwl, Parallax, GNOME, KDE Plasma, Hyprland, niri или без стола | `nixithos.desktop.<имя>.enable` |
+| Desktop | IWC, DWR, GNOME, KDE Plasma, Hyprland, niri или без стола | `nixithos.desktop.<имя>.enable` |
 | Login | ly, greetd (tuigreet) или консоль | `nixithos.desktop.displayManager` |
 | Shell | Bash, Zsh, fish, Nushell | `users.users.<имя>.shell` |
 | Bootloader | systemd-boot, Limine, GRUB, rEFInd | `boot.loader.*` |
 
 дальше несвободное ПО и разметка. На BIOS загрузчик всегда GRUB: остальные
-три здесь только для UEFI. Без менеджера входа автовход идёт консольный, а
-dwl сам стартует при входе на tty1; остальные столы тогда запускаются руками.
-Конфигурацию установщик пишет в `/etc/nixith` и ставит через `nixith install`.
-Parallax лежит на образе (в кэше NixOS его нет), прочие столы скачиваются из
-кэша при установке — нужна сеть.
+три здесь только для UEFI. Без менеджера входа автовход идёт через консоль.
+DWR стартует при входе на tty1, IWC можно запустить командой
+`nixithos-iwc-session`. Конфигурацию установщик пишет в `/etc/nixith` и
+ставит через `nixith install`. Пакеты IWC и DWR входят в образ.
+Для остальных столов при установке нужна сеть.
 
-У каждого варианта на этих шагах — снимок настоящей NixithOS
+Для некоторых вариантов на этих шагах есть снимки настоящей NixithOS
 ([branding/screenshots](branding/screenshots)): столы с открытыми окнами,
 оболочки в терминале, ly/greetd/консоль, меню загрузчиков. Сняты в QEMU
 (столы и оболочки — с конфигурации вроде `configs.desktops`, меню — тестом
 вроде `tests/bootloader.nix` с долгой паузой меню); niri — вложенным окном во
-весь экран, раз на программном рендере он сам не рисует. Пока идёт установка,
-листаются 17 советов (в `installer.c`: `nixith`, поколения, службы и журналы,
-пакеты, столы, оболочки); стрелки — следующий.
+весь экран, раз на программном рендере он сам не рисует. Пока идёт
+установка, Rust-установщик показывает советы о `nixith`, поколениях,
+службах, журналах, пакетах, столах и оболочках. Советы листаются стрелками.
 
 Столы целиком проверены в QEMU (`nix-build -A configs.desktops.vm`, вход
 `yarik`/`yarik`): ly на tty1; Parallax, GNOME, Plasma (Wayland) и Hyprland

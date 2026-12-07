@@ -26,7 +26,12 @@ in {
     for fs in ("ext4", "btrfs"):
         for encrypted in (0, 1):
             with subtest(f"{fs}, encrypted={encrypted}"):
-                command = env + f"NI_FS={fs} NI_ENCRYPT={encrypted} NI_LUKS_FD=3 ${diskStage} 3< <(printf '%s\\n' test-disk-only)"
+                settings = env + f"NI_FS={fs} NI_ENCRYPT={encrypted} "
+                key = "printf '%s\\n' test-disk-only"
+                if fs == "btrfs":
+                    command = key + " | " + settings + "NI_LUKS_FD=0 ${diskStage}"
+                else:
+                    command = settings + "NI_LUKS_FD=3 ${diskStage} 3< <(" + key + ")"
                 machine.succeed(command)
                 machine.succeed(f"test $(findmnt -n -o FSTYPE /mnt) = {fs}; mountpoint /mnt/boot")
                 if fs == "btrfs":

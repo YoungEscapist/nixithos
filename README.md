@@ -9,7 +9,7 @@ system and service manager. Devices are managed by `eudev`, logs by `s6-log`.
 The default is `s6-linux-init` with `s6-rc`.
 
 This is not a rewritten distribution but a layer on top of ordinary nixpkgs
-(currently the `nixos-26.05` branch). The configuration is still a NixOS
+(currently the `nixos-26.11` branch). The configuration is still a NixOS
 configuration: the same `configuration.nix`, the same options, the same
 service modules. What changes is what runs underneath them.
 
@@ -351,16 +351,16 @@ The other tools are subcommands or `nixith-*`: `nixith install`
 A system is built from one nixpkgs. Which one is a file next to its
 configuration, `/etc/nixith/nixpkgs.json` (a branch, a revision and its
 hash); without the file it is the nixpkgs the running system was built with.
-The tree is tested with two: the stable release (`lib/nixpkgs.json`, now
-`nixos-26.05`) and a revision of `nixos-unstable` (`lib/nixpkgs-unstable.json`,
-now 26.11 "Zokor"). The installer asks which, and `nixith channel` changes it
+The tree ships two pins: the stable release (`lib/nixpkgs.json`, now
+`nixos-26.11`) and a revision of `nixos-unstable` (`lib/nixpkgs-unstable.json`,
+the 27.05 development branch). The installer asks which, and `nixith channel` changes it
 afterwards:
 
 ```console
 $ nixith channel
-the nixpkgs of the running system: 26.05 (7dcdd87373d7)
-  stable:   nixos-26.05 26.05 (7dcdd87373d7)
-  unstable: nixos-unstable 26.11 (f4a03c008967)
+the nixpkgs of the running system: 26.11 (dd3cfcafd316)
+  stable:   nixos-26.11 26.11 (dd3cfcafd316)
+  unstable: nixos-unstable 27.05 (c555305170f8)
 $ sudo nixith channel unstable     # writes /etc/nixith/nixpkgs.json
 $ sudo nixith boot && reboot       # a change of release is best booted into
 ```
@@ -373,7 +373,7 @@ nixpkgs 26.11 has dropped the scripted initrd, which is what stage 1 is here.
 The halves of its modules that fed it (LUKS, LVM, the file systems, software
 RAID, the console font and keymap) are kept in
 [modules/system/boot/scripted](modules/system/boot/scripted) as they were in
-26.05. Not brought back, and so not available on the unstable release: ZFS or
+26.05. The scripted initrd in NixithOS 26.11 does not support ZFS or
 bcachefs as the root, clevis, iSCSI and multipath roots, Plymouth, and the
 network, SSH and OpenVPN in the initrd. The image itself is built from the
 stable release only. `nix-build -A unstable.tests.boot` (and the rest under
@@ -385,7 +385,7 @@ Both forms work, and `nixpkgs` stays yours:
 
 ```nix
 {
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
   inputs.nixithos.url = "github:YoungEscapist/nixithos";
   inputs.nixithos.inputs.nixpkgs.follows = "nixpkgs";
 
@@ -465,7 +465,7 @@ The mark also exists as pictures (`nixithos.branding.artwork`): the
 ## ISO: live system and installation
 
 ```console
-$ nix-build -A iso                  # result/iso/nixithos-26.05…-x86_64-linux.iso (1.8 GB)
+$ nix-build -A iso                  # result/iso/nixithos-26.11-x86_64-linux.iso
 ```
 
 The main image ([images/iso.nix](images/iso.nix)), the one in the releases,
@@ -475,28 +475,20 @@ menu shows the NixithOS mark, then the live user `nixith` (no password) is
 logged in on tty1 and **nixith-installer** starts by itself
 ([pkgs/nixith-installer](pkgs/nixith-installer)).
 
-nixith-installer is a small C program over ncurses (about 100 KB) that
-speaks English or Russian. It shows screenshots next to each choice and slides
-during the installation (on the Linux console they are drawn straight to the
-framebuffer). It begins with a network step: a simpler nmtui on top of
-`nmcli`. A cable connects by itself; a network is a form, not just a
-password: WPA2, WPA3, WEP or 802.1X with a login, hidden networks, a cable
-with the address, DNS and MAC by hand, DSL / PPPoE. The connection made there
-is copied into the installed system. `nixith-net` starts that step alone, on
-any system. The release step asks which nixpkgs the system is built from:
-the stable release the image is made of, or unstable (26.11), which is
-downloaded whole. The kernel step offers the long-term one
-NixOS uses by default (it is on the image), the newest, the older long-term
-6.12 or 6.6, Zen or XanMod (`boot.kernelPackages`; all of them come from the
-NixOS cache). After it comes the init system: s6, dinit, runit, OpenRC or Finit
-(`nixithos.init`). Nothing is written until the summary is confirmed; then [install.sh](pkgs/nixith-installer/install.sh)
-partitions the disk (GPT: a 1 GiB EFI partition, or a BIOS boot partition,
-and ext4 or btrfs for the rest) or takes what is mounted on `/mnt`, writes
-`/etc/nixith/configuration.nix`, with the passwords as
-yescrypt hashes, and runs `nixith install`, retrying when a download breaks
-off. Parallax is carried on the image, so installing it is not compiling it.
-Checked in QEMU end to end (UEFI, Parallax, ly): the installation, booting
-the installed system, logging in with the password given in the installer.
+The Rust installer supports English and Russian. It offers network setup
+(Wi-Fi including hidden networks, WPA2, WPA3, WEP and 802.1X, Ethernet and
+PPPoE), previews for desktop and login choices, and an installation log.
+Network profiles can be copied to the installed system. Use `nixith-net`
+for standalone network setup. The default release is 26.11 Zokor. The
+alternative `nixos-unstable` pin needs network access.
+
+The installer shows the target and layout before confirmation. It then
+runs [install.sh](pkgs/nixith-installer/install.sh) to partition and format
+the disk or use your mounts under `/mnt`, generate the configuration and
+install it. Account passwords are stored as yescrypt hashes. Use
+`nixith-installer --dry` to preview a plan. The
+[NixithOS manual](docs/manual.md) covers installation and administration
+and is available offline through `nixith manual` or F1 in the installer.
 
 UEFI installations can encrypt ext4 or btrfs with LUKS2. Btrfs uses separate
 subvolumes and optional snapshots before switching configurations; see
@@ -520,27 +512,25 @@ what the system will have:
 
 | step | choice | in the configuration |
 |---|---|---|
-| Desktop | dwl, Parallax, GNOME, KDE Plasma, Hyprland, niri or no desktop | `nixithos.desktop.<name>.enable` |
+| Desktop | IWC, DWR, GNOME, KDE Plasma, Hyprland, niri or no desktop | `nixithos.desktop.<name>.enable` |
 | Login | ly, greetd (tuigreet) or the console | `nixithos.desktop.displayManager` |
 | Shell | Bash, Zsh, fish, Nushell | `users.users.<name>.shell` |
 | Bootloader | systemd-boot, Limine, GRUB, rEFInd | `boot.loader.*` |
 
 then unfree software and partitioning. On BIOS the boot loader is always
 GRUB: the other three are UEFI only here. Without a display manager the
-automatic login is the console's, and dwl starts by itself on logging in on
-tty1; the other desktops are then started by hand. The installer writes the
-configuration to `/etc/nixith` and installs it with `nixith install`.
-Parallax is on the image (the NixOS cache does not have it); the other
-desktops are downloaded from the cache during installation, so a network is
-needed.
+automatic login is the console's. DWR starts on tty1, and IWC can be
+started with `nixithos-iwc-session`. The installer writes the configuration to
+`/etc/nixith` and installs it with `nixith install`. The image carries the
+IWC and DWR packages. Other desktops need network access during installation.
 
-Every choice on these steps comes with a screenshot of a real NixithOS
+Several choices on these steps come with a screenshot of a real NixithOS
 ([branding/screenshots](branding/screenshots)): desktops with open windows,
 shells in a terminal, ly/greetd/console, boot loader menus. They were taken
 in QEMU (desktops and shells from a configuration like `configs.desktops`,
 menus by a test like `tests/bootloader.nix` with a long menu timeout); niri
 as a nested window filling the screen, since it does not draw by itself with
-software rendering. While the installation runs, 17 tips go by (in `installer.c`:
+software rendering. While the installation runs, the Rust installer displays tips about
 `nixith`, generations, services and logs, packages, desktops, shells);
 the arrow keys show the next one.
 
