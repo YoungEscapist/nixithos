@@ -8,10 +8,10 @@ NixOS without systemd: choose s6, dinit, runit, OpenRC or Finit as the init
 system and service manager. Devices are managed by `eudev`, logs by `s6-log`.
 The default is `s6-linux-init` with `s6-rc`.
 
-This is not a rewritten distribution but a layer on top of ordinary nixpkgs
-(currently the `nixos-26.11` branch). The configuration is still a NixOS
-configuration: the same `configuration.nix`, the same options, the same
-service modules. What changes is what runs underneath them.
+NixithOS uses the `nixos-26.11` package set and the NixOS module system.
+It adds the `nixtui` terminal dashboard, partial system rebuilds, signed
+Nixpkgs channels, service dependency graphs and tools to reproduce
+saved generations. See the [NixithOS handbook](docs/manual.md) for examples.
 
 ```nix
 { pkgs, ... }: {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>NixithOS</title>
-<meta name="description" content="NixithOS: NixOS без systemd, на s6, dinit, runit, OpenRC или Finit. Те же пакеты nixpkgs и та же конфигурация.">
+<meta name="description" content="NixithOS использует модули NixOS без systemd и добавляет nixtui, частичные пересборки и подписанные каналы Nixpkgs.">
 <link rel="icon" type="image/png" href="../favicon.png">
 <link rel="alternate" hreflang="en" href="https://youngescapist.github.io/nixithos/">
 <link rel="alternate" hreflang="ru" href="https://youngescapist.github.io/nixithos/ru/">
@@ -34,7 +34,7 @@
       <div>
         <p class="eyebrow">nixpkgs 26.11 · s6 / dinit / runit / OpenRC / Finit* · x86_64</p>
         <h1>NixOS без&nbsp;systemd</h1>
-        <p class="lead">Те же пакеты nixpkgs и та же декларативная конфигурация. Систему запускает и держит s6, dinit, runit, OpenRC или Finit на выбор, а всё остальное остаётся как в NixOS.</p>
+        <p class="lead">Пакеты и модули NixOS с s6, dinit, runit, OpenRC или Finit на выбор. Управляйте пакетами, службами и поколениями системы через <code>nixtui</code>.</p>
         <div class="actions">
           <a class="btn primary" href="#download">Выпуски ISO</a>
           <a class="btn ghost" href="https://github.com/YoungEscapist/nixithos">Исходники</a>
@@ -46,7 +46,7 @@
     <section id="diff">
       <div class="sec-head">
         <h2>Что изменилось</h2>
-        <p>Меняется только init и то, что с ним связано. Новых возможностей поверх NixOS нет, пакеты не пересобраны и берутся из кэша nixpkgs.</p>
+        <p>NixithOS добавляет к NixOS частичную пересборку системы, терминальную панель, подписанные каналы Nixpkgs, графы зависимостей служб и инструменты для повторной сборки сохранённых поколений. Совместимые пакеты можно брать из бинарного кэша Nixpkgs.</p>
       </div>
       <div class="table-box">
         <table>
@@ -57,7 +57,7 @@
             <tr><td>Сеансы</td><td>systemd-logind</td><td>elogind</td></tr>
             <tr><td>Пересборка</td><td><code>nixos-rebuild switch</code></td><td><code>nixith switch</code>, можно частично через <code>--only</code></td></tr>
             <tr><td>Загрузчик</td><td>systemd-boot, GRUB</td><td>systemd-boot, GRUB, rEFInd, Limine</td></tr>
-            <tr><td>Пакеты</td><td class="same">nixpkgs</td><td class="same">nixpkgs, без изменений</td></tr>
+            <tr><td>Пакеты</td><td>nixpkgs</td><td>nixpkgs и инструменты NixithOS</td></tr>
             <tr><td>configuration.nix</td><td class="same">модули NixOS</td><td class="same">те же модули</td></tr>
           </tbody>
         </table>

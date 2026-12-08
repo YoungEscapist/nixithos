@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>NixithOS</title>
-<meta name="description" content="NixithOS: NixOS without systemd, on s6, dinit, runit, OpenRC or Finit. The same nixpkgs packages and the same configuration.">
+<meta name="description" content="NixithOS runs NixOS modules without systemd and adds nixtui, partial rebuilds and signed Nixpkgs channels.">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="alternate" hreflang="en" href="https://youngescapist.github.io/nixithos/">
 <link rel="alternate" hreflang="ru" href="https://youngescapist.github.io/nixithos/ru/">
@@ -34,7 +34,7 @@
       <div>
         <p class="eyebrow">nixpkgs 26.11 · s6 / dinit / runit / OpenRC / Finit* · x86_64</p>
         <h1>NixOS without&nbsp;systemd</h1>
-        <p class="lead">The same nixpkgs packages and the same declarative configuration. Choose s6, dinit, runit, OpenRC or Finit to start and supervise the system; everything else stays as it is in NixOS.</p>
+        <p class="lead">NixOS packages and modules with your choice of s6, dinit, runit, OpenRC or Finit. Manage packages, services and system generations with <code>nixtui</code>.</p>
         <div class="actions">
           <a class="btn primary" href="#download">ISO releases</a>
           <a class="btn ghost" href="https://github.com/YoungEscapist/nixithos">Source</a>
@@ -46,7 +46,7 @@
     <section id="diff">
       <div class="sec-head">
         <h2>What changes</h2>
-        <p>Only the init system and what is tied to it. Nothing is added on top of NixOS, and packages are not rebuilt: they come from the nixpkgs binary cache.</p>
+        <p>NixithOS builds on NixOS with partial system rebuilds, a terminal dashboard, signed Nixpkgs channels, service dependency graphs and tools to reproduce saved generations. Compatible packages can come from the Nixpkgs binary cache.</p>
       </div>
       <div class="table-box">
         <table>
@@ -57,7 +57,7 @@
             <tr><td>Sessions</td><td>systemd-logind</td><td>elogind</td></tr>
             <tr><td>Rebuilding</td><td><code>nixos-rebuild switch</code></td><td><code>nixith switch</code>, or part of it with <code>--only</code></td></tr>
             <tr><td>Boot loader</td><td>systemd-boot, GRUB</td><td>systemd-boot, GRUB, rEFInd, Limine</td></tr>
-            <tr><td>Packages</td><td class="same">nixpkgs</td><td class="same">nixpkgs, unchanged</td></tr>
+            <tr><td>Packages</td><td>nixpkgs</td><td>nixpkgs and NixithOS tools</td></tr>
             <tr><td>configuration.nix</td><td class="same">NixOS modules</td><td class="same">the same modules</td></tr>
           </tbody>
         </table>
