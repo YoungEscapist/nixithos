@@ -15,6 +15,7 @@ rcctl=@rcctl@
 openrcctl=@openrcctl@
 finitctl=@finitctl@
 profiles=/nix/var/nix/profiles
+ssh_keygen=@sshKeygen@
 
 die() {
     echo "nixith: $*" >&2
@@ -61,17 +62,16 @@ The running system:
                     signal), what the service manager says, the end of its log
   services          a console list of the units: filter (/), Enter for status
                     and log, s start, x stop, r restart (as root, to change)
-  doctor            open nixtui for system health, services and generation comparison
-                    --plain prints the health report
-  compare [FROM TO] compare two saved generation numbers or system store paths
-                    without arguments, compare the two newest saved generations
+  graph             export dependencies of active or saved units as DOT, JSON or text
+  For system health and generation comparisons, run nixtui.
 
 The rest:
   manual [en|ru]    open the offline NixithOS handbook
   parts             what the running system was built from, part by part
-  channel           the nixpkgs the system is built from: `nixith channel`
-                    shows it, `nixith channel unstable` (or `stable`) changes
-                    it for the next build (/etc/nixith/nixpkgs.json)
+  channel           inspect or select Nixpkgs pins and verify signed feeds
+  package           build or try packages with temporary source and input changes
+  time-machine      replay a generation or use a historical Nixpkgs pin
+  bootstrap         inspect or build the pinned compiler bootstrap chain
   generations       the generations of the system
   snapshots         the btrfs snapshots taken before each switch
                     (nixithos.snapshots): list, delete ID..., create, prune
@@ -140,7 +140,18 @@ channel() {
             say "$pin: $(describe "$pin")"
             say "The next build uses it.  A change of release is best booted into: sudo nixith boot, then reboot."
             ;;
-        *) die "channel: stable or unstable (or nothing, to see which)" ;;
+        trust | update | verify | log | list | export | use)
+            signed_channel "$@" ;;
+        --help | -h)
+            cat <<'HELP'
+Usage: nixith channel [stable|unstable]
+       nixith channel trust NAME URL INTRO_COMMIT ALLOWED_SIGNERS
+       nixith channel update|verify|log NAME
+       nixith channel export|use NAME [COMMIT]
+       nixith channel list
+HELP
+            ;;
+        *) die "unknown channel action: $1 (see nixith channel --help)" ;;
     esac
 }
 
@@ -329,6 +340,9 @@ build_system() {
             [ -e "$file" ] || die "no configuration at $file (nixith generate-config writes one)"
             file=$(realpath "$file")
             args+=(--argstr configuration "$file" --arg nixpkgs "$(nixpkgs_of "$file")")
+            if [ "$action" = nixtui-candidate ]; then
+                args+=(--argstr nixtuiSettings "$nixtui_candidate")
+            fi
             what=$file
             case $file in /etc/nixos/*)
                 say "(the configuration is still in /etc/nixos; NixithOS keeps it in /etc/nixith)" ;;
@@ -348,6 +362,10 @@ build_system() {
         fi
 
         case $action in
+            nixtui-candidate)
+                nix-build --out-link "$nixtui_build_link" "$tree/lib/nixith.nix" -A system "${args[@]}" "${nixArgs[@]}"
+                return
+                ;;
             dry-build)
                 nix-build "$tree/lib/nixith.nix" -A system --dry-run "${args[@]}" "${nixArgs[@]}"
                 return
@@ -396,8 +414,20 @@ build_system() {
     esac
 }
 
+# Activate a prebuilt nixtui configuration through the same command path.
+activate_nixtui_candidate() {
+    local action=$1 target=$2
+    boot_note
+    if [[ $action == switch || $action == boot ]]; then
+        nix-env -p "$profiles/system" --set "$target" || return
+    fi
+    "$target/bin/switch-to-configuration" "$action"
+}
+
 # nixith diff, nixith why
 . @ux@
+. @experiments@
+. @signedChannel@
 
 # what the running system was built from
 parts() {
@@ -516,12 +546,12 @@ generations() {
 }
 
 nixpkgs_revision() {
-    local hash pin snapshot
-    if [ -s "$nixpkgs/.git-revision" ]; then
-        cat "$nixpkgs/.git-revision"
+    local source=${1:-$nixpkgs} hash pin snapshot
+    if [ -s "$source/.git-revision" ]; then
+        cat "$source/.git-revision"
         return
     fi
-    hash=$(nix-store --query --hash "$nixpkgs") || return
+    hash=$(nix-store --query --hash "$source") || return
     hash=$(nix --extra-experimental-features nix-command hash convert --to sri "$hash") || return
     snapshot=$(jq -r '.base.config // empty' /run/current-system/nixith/source.json 2>/dev/null) || snapshot=
     for pin in "$snapshot/nixpkgs.json" "$tree/lib/nixpkgs.json" "$tree/lib/nixpkgs-unstable.json"; do
@@ -553,30 +583,8 @@ version() {
     esac
 }
 
-doctor_report() {
-    local init revision active booted selected failed
-    IFS= read -r init < /proc/1/comm || init=unknown
-    revision=$(version --revision 2>/dev/null) || revision=unknown
-    active=$(readlink /run/current-system) || active=unknown
-    booted=$(readlink /run/booted-system) || booted=unknown
-    selected=$(readlink "$profiles/system") || selected=none
-    printf 'Host: %s\nNixithOS: %s\nInit (PID 1): %s\nNixpkgs revision: %s\n' \
-        "$(host_name)" "$(version)" "$init" "$revision"
-    printf '\nSelected profile: %s\nActive system: %s\nBooted system: %s\n' \
-        "$selected" "$active" "$booted"
-    printf '\nFailed services\n'
-    if failed=$(systemctl --no-pager --no-legend --plain --failed list-units --type=service 2>/dev/null); then
-        printf '%s\n' "${failed:-None}"
-    else
-        printf 'The service manager did not report its state.\n'
-    fi
-    printf '\n'
-    if command -v nixith-boot-assess >/dev/null 2>&1; then
-        nixith-boot-assess status
-    else
-        printf 'Boot assessment: unavailable\n'
-    fi
-}
+# The private nixtui reporter also uses the read-only CLI helpers above.
+[[ ${BASH_SOURCE[0]} != "$0" ]] && return 0
 
 # (also as nixith-install, nixith-generate-config, ...: nixith install, ...)
 case ${0##*/} in
@@ -600,24 +608,13 @@ case $command in
         build_system "$command" "$@"
         ;;
     why) why_unit "$@" ;;
+    graph) service_graph "$@" ;;
     services) exec "$services_tui" "$@" ;;
-    compare) compare_systems "$@" ;;
-    doctor)
-        case ${1:-} in
-            --help|-h) printf 'Usage: nixith doctor [--plain]\n' ;;
-            --plain) doctor_report ;;
-            "")
-                if [ -t 0 ] && [ -t 1 ] && [ "${TERM:-dumb}" != dumb ]; then
-                    export PATH="$(dirname -- "$0"):$PATH"
-                    exec "$services_tui" --doctor
-                fi
-                doctor_report
-                ;;
-            *) die "unknown doctor option: $1" ;;
-        esac
-        ;;
     parts) parts "$@" ;;
     channel) channel "$@" ;;
+    package) package_experiment "$(nixpkgs_of "$(config_file)")" "$@" ;;
+    time-machine) time_machine "$@" ;;
+    bootstrap) bootstrap "$(nixpkgs_of "$(config_file)")" "$@" ;;
     manual)
         language=${1:-${LC_ALL:-${LC_MESSAGES:-${LANG:-en}}}}
         case $language in

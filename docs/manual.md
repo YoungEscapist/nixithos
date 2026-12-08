@@ -59,13 +59,34 @@ for the next boot. `nixith generations` lists installed generations.
 To recover from a failed boot, choose a previous generation in the boot
 menu. `sudo nixith rollback` activates the previous generation.
 
-`nixith doctor` opens nixtui to show the active init, nixpkgs revision,
-failed services and boot assessment. Press 2 for generations or 3 for
-service status and logs. Use `nixith doctor --plain` for a text report.
-Press 4 to compare two saved generations and C to choose their numbers.
-Nix Delta shows package and service changes, closure sizes and the size of
-paths added by the newer generation. Run `nixith compare FROM TO` for the
-same report in the shell.
+Run `nixtui` to open system diagnostics and generation comparisons. Doctor
+shows the active init, nixpkgs revision, failed services and boot assessment.
+Press `2` for generations, `3` for service status and logs or `4` for Nix
+Delta. Press `c` in Nix Delta to choose two generation numbers. The
+comparison shows package and service changes, closure sizes and the size of
+paths added in the second generation.
+
+In Generations, select an entry and press `t` to test it for this session,
+`b` to select it for the next boot, `s` to switch now, or `x` to delete it.
+Press `5` for the Nix store, then `p` to preview unreachable paths or `g`
+to collect them. `F1` opens this handbook.
+
+Run `sudo nixtui` to authenticate once for the session. A regular `nixtui`
+session invokes sudo when a confirmed action needs root.
+
+Press `6` for Configuration. On a file-based system using
+`/etc/nixith/configuration.nix`, press `a` and enter a package attribute
+such as `ripgrep`, or press `s` or `d` and enter a service name such as
+`openssh`. Confirm with `y` to build, save the change in
+`/etc/nixith/nixtui-settings.json` and activate the result. Press `o` in
+the confirmation to choose a full rebuild or a rebuild of the affected
+option, and `m` to choose switch, test or next boot. `x` removes a selected
+entry managed by this editor.
+
+For an existing configuration, `f` rebuilds the whole system and `o`
+accepts one or more option paths for `--only`. `e` opens the configuration
+in a terminal editor, `v` previews a build, `t` tests the configuration
+and `b` selects it for the next boot.
 
 `nixith channel` shows the running package set and available pins.
 `sudo nixith channel stable` or `sudo nixith channel unstable` writes
@@ -73,6 +94,64 @@ same report in the shell.
 under s6, build with `sudo nixith boot` and reboot so the new s6-rc loads
 its own service database. Preserve the existing `system.stateVersion`
 when upgrading. It selects compatibility defaults for existing data.
+
+### Try packages and replay generations
+
+Use the package set selected for the next build to run a package in a
+temporary shell or preview a change to its source or dependencies.
+
+```sh
+nixith package shell ripgrep -- rg --version
+nixith package plan hello --with-source=hello=./hello.tar.gz
+nixith package build hello --with-input=hello=jq
+nixith time-machine 42 -- package shell ripgrep -- rg --version
+nixith time-machine 42 -- dry-build
+```
+
+`nixith package --help` lists the cloning, commit, version, and
+source-hash options. With a remote archive, provide `--source-hash`.
+Use an exact `--with-commit` for repeatable Git builds. Replacing an
+input requires a compatible package. A transformation that has no
+effect in the selected packages is reported as an error. `package check`
+rebuilds a previously built package and compares the output.
+
+`time-machine` can show or export the recorded sources and build a
+generation using the saved configuration, NixithOS tree, and partial
+layers. Use `--pin FILE` or `--channel NAME [--commit CHANNEL_COMMIT]`
+to select the package set directly. Builds performed this way produce
+a store output or plan.
+
+### Signed pin feeds
+
+A feed is a Git repository with a linear history of SSH-signed commits
+that each contain a root-level `nixpkgs.json`. The JSON uses the same
+full Nixpkgs commit and SRI `sha256` hash as the bundled pins. Obtain the
+introduction commit and OpenSSH allowed-signers file from the feed
+maintainer before registering the feed.
+
+```sh
+sudo nixith channel trust team https://example.org/team-pins.git COMMIT allowed-signers
+sudo nixith channel update team
+nixith channel verify team
+nixith channel log team
+sudo nixith channel use team
+nixith time-machine --channel team -- package shell ripgrep
+```
+
+`update` checks the signatures of the new commits and rejects rewinds
+and merges. `use` writes the selected pin for the next file-based build.
+Pass a full feed commit to `use` or `export` to select an older verified
+entry. The built-in release pins are distributed with NixithOS. Signed
+feeds are an additional way for a maintainer to distribute pins.
+
+### Inspect the compiler bootstrap
+
+`nixith bootstrap report` reports the bootstrap chain for the selected
+Nixpkgs. On x86 with the bundled 26.11 pin it reports the minimum-seed
+chain from Stage0. `nixith bootstrap check` builds and verifies the seed
+assembler. `nixith bootstrap graph` exports the compiler's derivation
+graph. `nixith bootstrap rebuild` builds the compiler with binary
+substitution disabled and can take considerably longer.
 
 ## Services and init
 
@@ -82,6 +161,12 @@ and rebooting. Inspect services with `nixith services` and diagnose an
 individual unit with `nixith why UNIT`. NixithOS ships compatibility tools
 for common `systemctl` and `journalctl` operations. Its init backends
 have different support for unit features and live switching.
+
+`nixith graph` exports the service dependency graph in DOT. Add
+`--from sshd.service` to focus the graph, `--reverse` to follow
+dependents, `--generation 42` to inspect a saved system, or `--json`
+to consume the graph in another program. In the nixtui service list
+`g` shows dependencies and `G` shows dependents.
 
 For the module language, the Nix store, packages, and shared NixOS options,
 see the [NixOS Manual](https://nixos.org/manual/nixos/stable/) and

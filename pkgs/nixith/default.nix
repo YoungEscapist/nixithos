@@ -11,6 +11,10 @@
   jq,
   less,
   nix,
+  util-linux,
+  gitMinimal,
+  openssh,
+  callPackage,
   s6,
   s6-rc,
   dinit,
@@ -43,6 +47,9 @@ replaceVarsWith {
       jq
       less
       nix
+      gitMinimal
+      openssh
+      util-linux
       nixos-install
       nixos-enter
       nixos-option
@@ -59,19 +66,41 @@ replaceVarsWith {
     openrcctl = "${nixithos.openrcCtl}/bin/openrcctl";
     finitctl = "${nixithos.finitCtl}/bin/finitctl";
     ux = "${./ux.sh}";
+    experiments = "${./experiments.sh}";
+    signedChannel = "${./signed-channel.sh}";
+    sshKeygen = "${openssh}/bin/ssh-keygen";
   };
 
   postInstall = ''
     ${bash}/bin/bash -n $target
     ${bash}/bin/bash -n ${./ux.sh}
+    ${bash}/bin/bash -n ${./experiments.sh}
+    ${bash}/bin/bash -n ${./signed-channel.sh}
     # (scripts, not links to nixith: pkexec runs what a link points at, and
     # nixith would no longer know by its name what it was called as)
     for name in install generate-config enter option version rebuild; do
       printf '#!%s\nexec %s %s "$@"\n' ${bash}/bin/bash $target $name > $out/bin/nixith-$name
       chmod +x $out/bin/nixith-$name
     done
-    printf '#!%s\nexec %s doctor "$@"\n' ${bash}/bin/bash $target > $out/bin/nixtui
-    chmod +x $out/bin/nixtui
+    mkdir -p "$out/libexec"
+    substitute ${./nixtui-report.sh} "$out/libexec/nixtui-report" \
+      --subst-var-by shell ${bash}/bin/bash \
+      --subst-var-by nixith "$target"
+    substitute ${./nixtui-control.sh} "$out/libexec/nixtui-control" \
+      --subst-var-by shell ${bash}/bin/bash \
+      --subst-var-by nixith "$target" \
+      --subst-var-by flock ${util-linux}/bin/flock
+    substitute ${./nixtui.sh} "$out/bin/nixtui" \
+      --subst-var-by shell ${bash}/bin/bash \
+      --subst-var-by bin "$out/bin" \
+      --subst-var-by report "$out/libexec/nixtui-report" \
+      --subst-var-by control "$out/libexec/nixtui-control" \
+      --subst-var-by nixStore ${nix}/bin/nix-store \
+      --subst-var-by nixtui ${lib.getExe (callPackage ../nixtui { })}
+    chmod +x "$out/libexec/nixtui-report" "$out/libexec/nixtui-control" "$out/bin/nixtui"
+    ${bash}/bin/bash -n "$out/libexec/nixtui-report"
+    ${bash}/bin/bash -n "$out/libexec/nixtui-control"
+    ${bash}/bin/bash -n "$out/bin/nixtui"
   '';
 
   meta = {

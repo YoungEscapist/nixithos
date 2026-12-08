@@ -222,6 +222,7 @@ in
     rollback-limine = ./tests/rollback-limine.nix;
   }
   // {
+    signed-channel = import ./tests/signed-channel.nix { pkgs = hostPkgs; };
     # the same boot and units, with the nodes built from nixpkgs' unmodified
     # module list plus `nixosModules.default`
     installer-ui = import ./tests/installer-ui.nix {

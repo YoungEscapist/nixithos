@@ -23,11 +23,15 @@
   # directory is copied, for later partial rebuilds - or a flake ("ref#name")
   configuration ? null,
   flake ? null,
+  # A staged nixtui settings file to evaluate before saving it on the host.
+  nixtuiSettings ? null,
   # option paths ("services.nginx", "environment.systemPackages"): build only
   # these out of the configuration, the rest as in `previous`
   only ? [ ],
   # source.json of the running system (needed with `only`)
   previous ? null,
+  # Re-evaluate the exact sources and partial layers of a saved system.
+  replay ? null,
   # this tree and the nixpkgs under it, as the running system has them
   tree,
   nixpkgs,
@@ -83,11 +87,18 @@ let
           let
             base = baseNameOf path;
           in
-          !(lib.hasPrefix "." base || lib.hasPrefix "result" base);
+          !(lib.hasPrefix "." base || lib.hasPrefix "result" base
+            || (nixtuiSettings != null && path == "${dir}/nixtui-settings.json"));
       }}";
       file = baseNameOf file;
       tree = storeDir tree "nixithos";
       nixpkgs = storeDir nixpkgs "source";
+    }
+    // lib.optionalAttrs (nixtuiSettings != null) {
+      settings = builtins.path {
+        path = nixtuiSettings;
+        name = "nixtui-settings.json";
+      };
     };
 
   flakeSource =
@@ -118,6 +129,7 @@ let
         tree = builtins.storePath src.tree;
         nixpkgs = builtins.storePath src.nixpkgs;
       }
+      // lib.optionalAttrs (src ? settings) { settings = builtins.storePath src.settings; }
     else
       let
         m = builtins.match "path:([^?]*)(\\?.*)" src.ref;
@@ -130,11 +142,17 @@ let
   evalSource =
     src: modules:
     if src.kind == "file" then
-      import "${src.tree}/lib/eval-config.nix" {
+      let
+        settings = src.settings or "${src.config}/nixtui-settings.json";
+      in import "${src.tree}/lib/eval-config.nix" {
         nixpkgs = src.nixpkgs;
         lib = import "${src.nixpkgs}/lib";
         inherit system;
-        modules = [ "${src.config}/${src.file}" ] ++ modules;
+        modules = [ "${src.config}/${src.file}" ]
+          ++ lib.optional (builtins.pathExists settings) (
+            import "${src.tree}/lib/nixtui-config.nix" settings
+          )
+          ++ modules;
       }
     else
       let
@@ -159,6 +177,15 @@ let
   # whether `path` is `prefix` or under it
   under = prefix: loc: take (length (locOf prefix)) loc == locOf prefix;
 
+  readMeta = path: builtins.fromJSON (builtins.unsafeDiscardStringContext (builtins.readFile path));
+
+  replayMeta =
+    let m = readMeta replay;
+    in {
+      base = restore m.base;
+      layers = map (l: l // { source = restore l.source; }) m.layers;
+    };
+
   previousMeta =
     if previous == null then
       throw ''
@@ -168,10 +195,12 @@ let
     else
       # (without the context of the store paths in it, which fromJSON refuses;
       # `restore` gives it back)
-      builtins.fromJSON (builtins.unsafeDiscardStringContext (builtins.readFile previous));
+      readMeta previous;
 
   meta =
-    if onlyList == [ ] then
+    if replay != null then
+      replayMeta
+    else if onlyList == [ ] then
       {
         base = source;
         layers = [ ];
