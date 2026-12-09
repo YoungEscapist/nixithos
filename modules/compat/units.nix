@@ -41,10 +41,34 @@ let
       inherit (pkgs.stdenv.hostPlatform) system;
       inherit (pkgs) config;
     }).systemd;
+  hasContainers = config.boot.enableContainers && config.containers != { };
+  instanceCleanup = scope: {
+    description = "Stop runtime service instances on shutdown";
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = "${pkgs.coreutils}/bin/true";
+      ExecStop = "${config.systemd.package}/bin/systemctl ${scope} stop-runtime-instances";
+    };
+  };
 in
 
 {
   config = {
+    assertions = lib.optional hasContainers {
+      assertion = config.s6.systemdPackages == "keep";
+      message = ''
+        Declarative NixOS containers require s6.systemdPackages = "keep" so
+        their guest systemd closure and the nspawn launcher are retained.
+      '';
+    };
+    systemd.services.unit-instance-cleanup = instanceCleanup "" // {
+      wantedBy = [ "multi-user.target" ];
+      after = [ "basic.target" ];
+    };
+    systemd.user.services.unit-instance-cleanup = instanceCleanup "--user" // {
+      wantedBy = [ "default.target" ];
+    };
     # The stand-in package; its tools run units through the same runtime as
     # the system's services.
     systemd.package = lib.mkDefault (
@@ -65,6 +89,7 @@ in
         # `busctl`, and `systemd-analyze security` (systemd's own scoring of a
         # unit file): client programs, out of the package as they are
         clientTools = pkgs.nixithos.systemdClientTools.override { systemd = realSystemd; };
+        containerTool = if hasContainers then realSystemd else null;
       }
     );
 

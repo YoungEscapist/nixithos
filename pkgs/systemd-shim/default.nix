@@ -43,6 +43,7 @@
   # `busctl` and `systemd-analyze security` (./client-tools.nix): the first is
   # linked into bin/, `systemd-analyze` hands that subcommand to the second.
   clientTools ? null,
+  containerTool ? null,
 }:
 
 let
@@ -71,9 +72,14 @@ let
           nixithos.finitCtl
           nixithos.openrcCtl
         ];
+      }
+      // lib.optionalAttrs (name != "machinectl") {
         runtime = "${nixithos.unitRuntime}/bin/unit-runtime";
       }
-      // lib.optionalAttrs (name == "systemctl") { finit = "${nixithos.finit}"; }
+      // lib.optionalAttrs (name == "systemctl") {
+        finit = "${nixithos.finit}";
+        unitc = "${nixithos.unitc}/bin/unitc";
+      }
       // lib.optionalAttrs (name == "systemd-analyze") {
         analyze = if clientTools != null then "${clientTools}/bin/systemd-analyze" else "";
       };
@@ -99,7 +105,8 @@ let
     "timedatectl"
   ]
   # (elogind has its own)
-  ++ lib.optional (elogind == null) "loginctl";
+  ++ lib.optional (elogind == null) "loginctl"
+  ++ lib.optional (containerTool != null) "machinectl";
 in
 
 runCommand "systemd-shim"
@@ -126,7 +133,7 @@ runCommand "systemd-shim"
       withLogind = elogind != null;
       withMachined = false;
       withNetworkd = false;
-      withNspawn = false;
+      withNspawn = containerTool != null;
       withNss = false;
       withOomd = false;
       withPortabled = false;
@@ -180,6 +187,14 @@ runCommand "systemd-shim"
     ${lib.optionalString (bootTool != null) ''
       ln -s ${bootTool}/bin/bootctl $out/bin/bootctl
       ln -s ${bootTool}/lib/systemd/boot $out/lib/systemd/boot
+    ''}
+
+    ${lib.optionalString (containerTool != null) ''
+      cat > $out/bin/systemd-nspawn <<'EOF'
+      #!${runtimeShell}
+      exec ${containerTool}/bin/systemd-nspawn --register=no "$@"
+      EOF
+      chmod +x $out/bin/systemd-nspawn
     ''}
 
     ${lib.optionalString (elogind != null) ''

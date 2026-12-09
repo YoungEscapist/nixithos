@@ -107,21 +107,44 @@ timesync. Дополнительные тесты проверяют подкл�
 | `services.journald.upload` (systemd-journal-upload; victorialogs) | функция journald |
 | тесты на `systemd.network.*` (rkvm) | нет systemd-networkd |
 | `system.etc.overlay` (userborn-static) | требует `boot.initrd.systemd` |
-| контейнеры `containers.*` (rstp, ndppd) | nspawn |
 | программы, которые говорят с самим systemd по D-Bus (`org.freedesktop.systemd1`: временные юниты, scope с делегированием cgroup — benchexec через pystemd) | API менеджера systemd; на шине сеанса с GNOME есть его часть — `GetUnit`, `Start/Stop/RestartUnit`, `ResetFailed`, окружение ([systemd1-bus](../../pkgs/systemd-shim/systemd1-bus.py)), этого хватает gnome-session 50 |
 | тесты функций systemd: pstore, coredump, sysusers, repart | это не init |
+
+## Декларативные контейнеры
+
+```nix
+s6.systemdPackages = "keep";
+containers.example = {
+  autoStart = true;
+  config.system.stateVersion = "26.11";
+};
+```
+
+Хост запускает nspawn как обычный юнит `container@example.service`. Гостевое
+окружение собирается стандартным модулем `containers.*` из NixOS.
+
+## Управляемые пространства имён пользователей
+
+```nix
+s6.systemdPackages = "keep";
+nixithos.hardening.managedUsers.enable = true;
+systemd.services.example.serviceConfig.PrivateUsers = "managed";
+```
+
+Диспетчер пространств имён из сборки для текущего ядра выделяет диапазон
+из 65 536 UID и GID. Ограничения на запись применяет BPF LSM. Режим
+предназначен для системных root-служб. Автоматическое отображение UID/GID
+на монтированиях и режим `managed` для пользовательских служб пока открыты.
 
 ## Не сделано
 
 | что | состояние |
 |---|---|
-| `PrivateUsers=`, `PrivatePIDs=`, `RemoveIPC=`, `IPAddressAllow/Deny=` (нужен BPF), `DevicePolicy=`/`DeviceAllow=`, `SocketBind*=`, `RestrictFileSystems=`, `RootImage=`, лимиты ресурсов пользовательского сервиса | не применяются; сборка предупреждает о заданных в `systemd.services` (`nixithos.hardening.warnUnapplied`), все — в `report.txt` базы |
-| `.automount` | юнит пропускается, запись в отчёте |
-| экземпляр шаблона, которого нет в конфигурации (`systemctl start foo@new`) | не запускается; на этом стоит cockpit (`cockpit-wsinstance-https@ХЭШ.socket`). Собираются те, что названы в зависимостях, и те, у которых есть свой каталог drop-in (`gnome-session@gnome.target.d`) |
+| `PrivatePIDs=`, `RemoveIPC=`, `SocketBind*=`, `RestrictFileSystems=`, `RootImage=`, лимиты ресурсов пользовательского сервиса | не применяются; сборка предупреждает о заданных в `systemd.services` (`nixithos.hardening.warnUnapplied`), все — в `report.txt` базы |
 | точка доступа connman (`connmanctl tether wifi`) | DNS-прокси connman не может занять порт 53 на интерфейсе tether; не разобрано |
 | аварийная оболочка при сбое загрузки | нет |
 | `nixos-rebuild` как команда | не проверялось |
-| контейнеры (`boot.isContainer`, nspawn) | не проверялось |
+| сам NixithOS в роли гостя (`boot.isContainer`) | не проверялось |
 
 ## Отличия в поведении
 

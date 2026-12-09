@@ -374,9 +374,9 @@
           serviceConfig = {
             Type = "oneshot";
             ExecStart = sh "hd-warn" "true";
-            IPAddressDeny = "any";
-            DevicePolicy = "closed";
-            PrivateUsers = true;
+            PrivatePIDs = true;
+            RestrictFileSystems = [ "tmpfs" ];
+            SocketBindDeny = "any";
             # (nothing: not warned about)
             RemoveIPC = false;
             DeviceAllow = [ ];
@@ -539,7 +539,7 @@
           line = [l for l in text.splitlines() if l.strip().startswith("hd-warn:")]
           assert len(line) == 1, text
           print(line[0])
-          for opt in ("PrivateUsers", "IPAddressDeny", "DevicePolicy"):
+          for opt in ("PrivatePIDs", "RestrictFileSystems", "SocketBindDeny"):
               assert opt in line[0], line[0]
           # off, or empty, asks for nothing
           assert "RemoveIPC" not in line[0] and "DeviceAllow" not in line[0], line[0]

@@ -216,8 +216,11 @@ control group of the unit (`cpu memory pids io cpuset` are enabled in the
 `subtree_control` of `/sys/fs/cgroup/units`); a user's service has no group
 of its own, its limits are not applied.
 
-What is missing: `PrivateUsers=`, `PrivatePIDs=`, `RemoveIPC=`,
-`IPAddressAllow/Deny=`, `DevicePolicy=`, `DeviceAllow=`, `SocketBind*=`,
+The network and device policies of system services use cgroup eBPF filters.
+`PrivateUsers=` creates a user namespace and establishes UID and GID mappings
+before the command starts.
+
+`PrivatePIDs=`, `RemoveIPC=`, `SocketBind*=`,
 `RootImage=`; they stay in `report.txt`, and `modules/system/hardening.nix`
 turns the ones set in `systemd.services` / `systemd.user.services` into one
 warning of the build (`nixithos.hardening.warnUnapplied`, `.ignore`). A path

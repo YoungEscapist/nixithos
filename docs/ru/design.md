@@ -206,8 +206,11 @@ Seccomp — это `unit-seccomp` (libseccomp), последнее звено п
 `/sys/fs/cgroup/units`); у пользовательского сервиса своей группы нет, его
 лимиты не применяются.
 
-Чего нет: `PrivateUsers=`, `PrivatePIDs=`, `RemoveIPC=`,
-`IPAddressAllow/Deny=`, `DevicePolicy=`, `DeviceAllow=`, `SocketBind*=`,
+Сетевые ограничения и правила доступа к устройствам системных служб
+применяются eBPF-фильтрами cgroup. `PrivateUsers=` создаёт пространство имён
+пользователей и настраивает отображение UID и GID перед запуском команды.
+
+`PrivatePIDs=`, `RemoveIPC=`, `SocketBind*=`,
 `RootImage=`; они остаются в `report.txt`, а `modules/system/hardening.nix`
 превращает заданные в `systemd.services` / `systemd.user.services` в одно
 предупреждение сборки (`nixithos.hardening.warnUnapplied`, `.ignore`).

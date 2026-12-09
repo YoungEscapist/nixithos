@@ -234,7 +234,7 @@ systemd не запускается, но пакеты nixpkgs собраны с
 программа получит `-ENOSYS` (или `NULL`), а запускаться будет.
 
 **Не работает, потому что это и есть systemd:** `systemd-networkd`,
-`resolved`, `machined`, `homed`, `nspawn`, `oomd`, `repart`, `sysupdate`,
+`resolved`, `machined`, `homed`, `oomd`, `repart`, `sysupdate`,
 `journald` как структурированный журнал, `systemd-cryptsetup` и `initrd` на
 systemd. Опции этих модулей на месте (чужие модули их читают), реализации
 нет; чем что заменено — таблица выше и [docs/ru/status.md](docs/ru/status.md).
@@ -581,13 +581,26 @@ $ cat /run/uncaught-logs/current    # лог загрузки и всего, у 
 `systemctl stop X` останавливает один сервис, как в systemd.
 `s6-rc -d change X` — сервис и всё, что его требует.
 
+## Дополнительная совместимость юнитов
+
+- Сетевые правила `IPAddressAllow=` и `IPAddressDeny=` и правила устройств
+  `DevicePolicy=` и `DeviceAllow=` действуют на cgroup системной службы.
+- `PrivateUsers=` создаёт пространство имён пользователей. Для системных
+  служб доступны `self`, `identity`, `full` и управляемые диапазоны UID/GID
+  для root-служб при включении соответствующей опции.
+- `.automount` и `x-systemd.automount` монтируют файловые системы при первом
+  обращении. Таймер простоя задаётся через `TimeoutIdleSec=` или
+  `x-systemd.idle-timeout=`.
+- `systemctl start foo@new` и `systemctl start foo@new.socket` создают
+  экземпляры из установленных шаблонов служб и сокетов.
+- Декларативные `containers.*` используют nspawn с
+  `s6.systemdPackages = "keep"`. На хосте остаётся выбранный init NixithOS.
+
 ## Чего пока нет
 
-См. [docs/ru/status.md](docs/ru/status.md). Коротко: `IPAddressDeny=`, `DeviceAllow=`, `PrivateUsers=` (остальная песочница и
-фильтры системных вызовов работают; сборка предупреждает о запрошенном и не
-применённом, весь список — в `report.txt` базы), `.automount`,
-экземпляры шаблонов, создаваемые на ходу (`systemctl start foo@new`, если ни
-одна зависимость и ни один drop-in его не называют), контейнеры.
+Оставшиеся ограничения, включая `PrivatePIDs=`, `SocketBind*=` и
+автоматическое отображение UID/GID на монтированиях в режиме `managed`,
+перечислены в [статусе совместимости](docs/ru/status.md).
 
 ## Лицензия
 

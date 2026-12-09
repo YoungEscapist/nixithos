@@ -35,14 +35,16 @@ set -f -u
 # remaining lines unparsed.
 if [[ ${1-} == log && ${UNIT_SCOPE-} != user ]]; then
   PATH='@path@'
+  notify=()
+  [[ ${3-} == standalone ]] || notify=(-d3)
   mkdir -p -- '@logDir@'/"$2"
   # (/etc/units/console-log names a terminal that gets the lines as well)
   if [[ -r /etc/units/console-log ]] && read -r tty < /etc/units/console-log && [[ -w $tty ]]; then
     # shellcheck disable=SC2086
-    exec s6-log -d3 -b -- @logScript@ '@logDir@'/"$2" "p$2: " 1 > "$tty"
+    exec s6-log "${notify[@]}" -b -- @logScript@ '@logDir@'/"$2" "p$2: " 1 > "$tty"
   fi
   # shellcheck disable=SC2086
-  exec s6-log -d3 -b -- @logScript@ '@logDir@'/"$2"
+  exec s6-log "${notify[@]}" -b -- @logScript@ '@logDir@'/"$2"
 fi
 
 # A target that is reached says so, in the journal (see cmd_target_up); on the
@@ -235,7 +237,7 @@ sv_status() {
 # service run under unit-supervise, whose status is there to read; Finit is
 # asked about an atom that has none.)
 rt_up() {
-  if [[ $RT_INIT == dinit ]] && sv_status "$1"; then
+  if sv_status "$1"; then
     (( sv_up ))
   elif [[ -r /run/units/.db/finit-names.tsv ]]; then
     [[ $(finit_status "$1" | jq -r '.status' 2>/dev/null) == running ]]
@@ -248,7 +250,7 @@ rt_up() {
 
 # The process of ATOM, or nothing
 rt_pid() {
-  if [[ $RT_INIT == dinit ]] && sv_status "$1"; then
+  if sv_status "$1"; then
     printf '%s' "$sv_pid"
   elif [[ -r /run/units/.db/finit-names.tsv ]]; then
     finit_status "$1" | jq -r 'select(.status == "running") | .pid // empty' 2>/dev/null
@@ -550,17 +552,34 @@ conditions() {
 
 cgroup_enter() {
   [[ -n $RT_CGROUP ]] || return 0
-  [[ -w /sys/fs/cgroup/cgroup.procs ]] || return 0
+  local -a policy=(${U_CGROUP_POLICY[@]+"${U_CGROUP_POLICY[@]}"})
+  local guarded=0 marker=$sd/cgroup-policy
+  if (( ${#policy[@]} )) || [[ -e $marker ]]; then guarded=1; fi
+  [[ -w /sys/fs/cgroup/cgroup.procs ]] || return "$guarded"
   if [[ ! -d $RT_CGROUP ]]; then
-    mkdir -p "$RT_CGROUP" 2>/dev/null || return 0
+    mkdir -p "$RT_CGROUP" 2>/dev/null || return "$guarded"
     local c
     for c in cpu memory pids io cpuset; do
       { echo "+$c" > /sys/fs/cgroup/cgroup.subtree_control; } 2>/dev/null
       { echo "+$c" > "$RT_CGROUP/cgroup.subtree_control"; } 2>/dev/null
     done
   fi
-  mkdir -p "$cg" 2>/dev/null || return 0
-  { echo $$ > "$cg/cgroup.procs"; } 2>/dev/null || return 0
+  # A delegated service can leave empty subgroups with controllers enabled.
+  # A fresh unit group allows the next main process to enter before delegating.
+  if (( ${U_CGROUP_DELEGATE:-0} && ${#policy[@]} )) && [[ -d $cg ]]; then
+    cgroup_empty && cgroup_remove || return 1
+  fi
+  mkdir -p "$cg" 2>/dev/null || return "$guarded"
+  if (( guarded )); then
+    : > "$marker" || return 1
+    unit-cgroup-policy "$cg" "${policy[@]}" || return 1
+    if (( ! ${#policy[@]} )); then rm -f -- "$marker"; fi
+  fi
+  # With a restrictive device policy the runtime itself still needs /dev/null
+  # and devices used for stdio setup. Join the cgroup just before each exec.
+  if (( ! ${#policy[@]} )); then
+    { echo "$BASHPID" > "$cg/cgroup.procs"; } 2>/dev/null || return "$guarded"
+  fi
   local entry file val total
   for entry in ${U_CGROUP_SET[@]+"${U_CGROUP_SET[@]}"}; do
     file=${entry%%"$RT_SEP"*} val=${entry#*"$RT_SEP"}
@@ -574,18 +593,57 @@ cgroup_enter() {
     fi
     { echo "$val" > "$cg/$file"; } 2>/dev/null || warn "cannot set $file=$val"
   done
+  return 0
 }
 
 cgroup_leave() {
   [[ -n $RT_CGROUP ]] || return 0
-  { echo $$ > /sys/fs/cgroup/cgroup.procs; } 2>/dev/null
+  [[ -n ${U_CGROUP_POLICY[0]-} ]] && return 0
+  { echo "$BASHPID" > /sys/fs/cgroup/cgroup.procs; } 2>/dev/null
   return 0
 }
 
+cgroup_join_policy() {
+  [[ -n ${U_CGROUP_POLICY[0]-} ]] || return 0
+  local destination=$cg
+  # Keeping hooks in a leaf avoids the no-internal-process rule when the
+  # main process delegates the group. The parent's filters still apply.
+  if (( ${U_CGROUP_DELEGATE:-0} )) && [[ ${1-} != main ]]; then
+    destination=$cg/.control
+    mkdir -p "$destination" || return 1
+  fi
+  printf '%s\n' "$BASHPID" > "$destination/cgroup.procs"
+}
+
 cgroup_empty() {
+  if [[ -r $cg/cgroup.events ]]; then
+    local key value
+    while read -r key value; do
+      if [[ $key == populated ]]; then [[ $value == 0 ]]; return; fi
+    done < "$cg/cgroup.events"
+  fi
   [[ -r $cg/cgroup.procs ]] || return 0
   [[ -z $(< "$cg/cgroup.procs") ]]
 }
+
+cgroup_remove() (
+  [[ -n $RT_CGROUP && -d $cg ]] || return 0
+  if (( ${U_CGROUP_DELEGATE:-0} )); then
+    set +f
+    shopt -s nullglob dotglob
+    prune() {
+      local child
+      for child in "$1"/*; do
+        [[ -d $child ]] || continue
+        prune "$child" || return 1
+      done
+      rmdir "$1"
+    }
+    prune "$cg"
+  else
+    rmdir "$cg"
+  fi 2>/dev/null
+)
 
 # cgroup_kill GRACE_SECONDS: apply KillMode= to whatever is left of the unit
 cgroup_kill() {
@@ -639,7 +697,7 @@ cgroup_kill() {
       fi ;;
   esac
   # (kept for a service that is restarted right away: see cmd_finish)
-  [[ ${2-} == keep ]] || rmdir "$cg" 2>/dev/null
+  [[ ${2-} == keep ]] || cgroup_remove
   return 0
 }
 
@@ -1058,14 +1116,29 @@ child_setup() {
   fi
   sandbox_prefix "$full"
   local sp=()
+  local private_groups=- private_uid=$EUID private_gid ns=${U_PRIVATE_USERS-}
+  (( full )) && ns=
+  if [[ -n $ns ]]; then
+    private_gid=$(id -g)
+    if (( ! privileged )); then
+      private_uid=${u_uid:-$private_uid}
+      private_gid=${u_gid:-${u_uid:-$private_gid}}
+      if [[ -n $u_uid || -n $u_groups ]]; then private_groups=$u_groups; fi
+    fi
+    pfx+=("$(type -P unit-userns)" "$ns" "$private_uid" "$private_gid" "$private_groups" --)
+  fi
   if (( ! privileged )); then
     if [[ -n $u_uid ]]; then
       sp+=(--reuid "$u_uid" --regid "${u_gid:-$u_uid}")
-      if [[ -n $u_groups ]]; then sp+=(--groups "$u_groups"); else sp+=(--clear-groups); fi
+      if [[ -n $ns ]]; then sp+=(--keep-groups)
+      elif [[ -n $u_groups ]]; then sp+=(--groups "$u_groups")
+      else sp+=(--clear-groups); fi
     elif [[ -n $u_gid ]]; then
       sp+=(--regid "$u_gid")
-      if [[ -n $u_groups ]]; then sp+=(--groups "$u_groups"); else sp+=(--clear-groups); fi
-    elif [[ -n $u_groups ]]; then
+      if [[ -n $ns ]]; then sp+=(--keep-groups)
+      elif [[ -n $u_groups ]]; then sp+=(--groups "$u_groups")
+      else sp+=(--clear-groups); fi
+    elif [[ -z $ns && -n $u_groups ]]; then
       sp+=(--groups "$u_groups")
     fi
     # RootDirectory= comes after setpriv (a root made of a closure, as with
@@ -1183,6 +1256,7 @@ run_cmd() {
   (
     child_setup "$privileged"
     export PATH=$u_path
+    cgroup_join_policy || exit 218
     exec ${pfx[@]+"${pfx[@]}"} "${__u_argv[@]}"
   )
   rc=$?
@@ -1237,9 +1311,27 @@ close_nfd() {
 # Sets fdchain to the command prefix that puts this unit's sockets on fd 3…
 socket_chain() {
   fdchain=()
-  local entry names= n=0 id
-  for entry in ${U_SOCKETS[@]+"${U_SOCKETS[@]}"}; do
+  local entry names= n=0 id record service
+  local -a sockets=("${U_SOCKETS[@]}") records=()
+  local -A seen=()
+  if [[ -d $RT_STATE/.socket-fds ]]; then
+    set +f
+    records=("$RT_STATE/.socket-fds/"*)
+    set -f
+    for record in "${records[@]}"; do
+      [[ -r $record ]] || continue
+      {
+        read -r service
+        if [[ $service == "$U_UNIT" ]]; then
+          while IFS= read -r entry; do sockets+=("$entry"); done
+        fi
+      } < "$record"
+    done
+  fi
+  for entry in "${sockets[@]}"; do
     id=${entry#*"$RT_SEP"}
+    [[ -n ${seen[$id]-} ]] && continue
+    seen[$id]=1
     fdchain+=("$(type -P s6-fdholder-retrieve)" "$RT_FDHOLDER" "unit:$id" "$(type -P fdmove)" "$(( 3 + n ))" 0)
     names=${names:+$names:}${entry%%"$RT_SEP"*}
     n=$(( n + 1 ))
@@ -1300,7 +1392,7 @@ cmd_run() {
     exit 0
   fi
 
-  cgroup_enter
+  cgroup_enter || fail_start "cgroup policy"
   prepare_env || fail_start environment
   prepare_dirs || fail_start directories
   prepare_creds || fail_start credentials
@@ -1451,6 +1543,7 @@ cmd_run() {
   console_mark
   child_setup "$privileged"
   export PATH=$u_path
+  cgroup_join_policy main || fail_start "cgroup policy"
   if [[ -n $__u_argv0 && ${#pfx[@]} -eq 0 && ${#fdchain[@]} -eq 0 ]]; then
     exec -a "$__u_argv0" "${__u_argv[@]}"
   fi
@@ -1539,7 +1632,7 @@ cmd_finish() {
     requested=1
     rm -f "$sd/restart-requested"
   fi
-  if [[ $RT_INIT == dinit ]]; then
+  if [[ $RT_INIT == dinit || ${U_DYNAMIC_INSTANCE:-0} == 1 ]]; then
     # (unit-supervise says whether the service is wanted up)
     wanted=true
     [[ ${UNIT_SV_WANT-up} == down ]] && wanted=false
@@ -1566,12 +1659,12 @@ cmd_finish() {
   else
     # (skipped by a condition: s6-svc -O has told s6-supervise not to start
     # it again; unit-supervise hears it from here)
-    [[ $RT_INIT == dinit ]] && exit 125
+    [[ $RT_INIT == dinit || ${U_DYNAMIC_INSTANCE:-0} == 1 ]] && exit 125
     exit 0
   fi
 
   if [[ $wanted != true ]]; then
-    rmdir "$cg" 2>/dev/null
+    cgroup_remove
     if [[ $result == timeout ]]; then
       msg "failed (timeout: not ready in time)"
       set_state failed timeout
@@ -1691,7 +1784,7 @@ oneshot_start() {
     return 0
   fi
   set_state activating
-  cgroup_enter
+  if ! cgroup_enter; then set_state failed cgroup-policy; return 1; fi
   local rc=0 i
   if ! prepare_env; then set_state failed environment; cgroup_leave; return 1; fi
   if ! prepare_dirs || ! prepare_creds; then set_state failed resources; cgroup_leave; return 1; fi
@@ -1863,16 +1956,52 @@ cmd_reload() {
 # --------------------------------------------------------------------------
 # mounts, swap, devices
 
+cmd_automount() {
+  local data=$1
+  load "$data"
+  if ! conditions U_CONDITIONS; then
+    set_state inactive condition
+    notify_ready
+    exit 0
+  fi
+  if findmnt --noheadings --nocanonicalize --mountpoint "$U_WHERE" >/dev/null 2>&1; then
+    msg "$U_WHERE is already mounted"
+    exit 1
+  fi
+  mkdir -p -m "${U_DIR_MODE:-0755}" -- "$U_WHERE" || exit 1
+  PATH=$PATH:$RT_DEFAULT_PATH exec unit-automount "$RT_NFD" "$U_WHERE" "$U_IDLE_SECONDS" \
+    "$U_MOUNT_UNIT" "$sd" "$RT_SELF" "${data%/*}/$U_MOUNT_UNIT"
+}
+
+mount_active() {
+  if (( ${U_AUTOMOUNT:-0} )); then
+    # Inspect the mount table without opening the trigger or counting autofs
+    # itself as the backing mount. The automount daemon may be waiting for us.
+    findmnt -rn --nocanonicalize --mountpoint "$U_WHERE" -o FSTYPE 2>/dev/null | grep -qvx autofs
+  else
+    mountpoint -q "$U_WHERE" 2>/dev/null
+  fi
+}
+
 cmd_mount_up() {
   load "$1"
+  local trigger=$RT_STATE/${U_UNIT%.mount}.automount
+  if [[ ${2-} != direct && ${U_AUTOMOUNT:-0} == 1 && -S $trigger/control ]]; then
+    exec unit-automount --request "$trigger" +
+  fi
   log_open
   local rc=0 args=()
   if ! conditions U_CONDITIONS; then
     msg "skipped: condition not met ($__u_failed_condition)"
-  elif mountpoint -q "$U_WHERE" 2>/dev/null; then
+  elif mount_active; then
     set_state active mounted
   else
-    mkdir -p -m "${U_DIR_MODE:-0755}" "$U_WHERE"
+    if (( ${U_AUTOMOUNT:-0} )) &&
+      findmnt -rn --nocanonicalize --mountpoint "$U_WHERE" -t autofs >/dev/null 2>&1; then
+      args+=(--no-canonicalize)
+    else
+      mkdir -p -m "${U_DIR_MODE:-0755}" "$U_WHERE"
+    fi
     # as systemd does, a bind mount creates its source too (prowlarr's dataDir)
     if [[ ,$U_OPTIONS, == *,bind,* || ,$U_OPTIONS, == *,rbind,* || $U_FSTYPE == bind || $U_FSTYPE == rbind ]] &&
       [[ $U_WHAT == /* && ! -e $U_WHAT ]]; then
@@ -1908,11 +2037,19 @@ cmd_mount_up() {
 
 cmd_mount_down() {
   load "$1"
+  local trigger=$RT_STATE/${U_UNIT%.mount}.automount
+  if [[ ${2-} != direct && ${U_AUTOMOUNT:-0} == 1 && -S $trigger/control ]]; then
+    exec unit-automount --request "$trigger" -
+  fi
   local args=()
   (( ${U_LAZY_UNMOUNT:-0} )) && args+=(-l)
   (( ${U_FORCE_UNMOUNT:-0} )) && args+=(-f)
-  if mountpoint -q "$U_WHERE" 2>/dev/null; then
-    umount "${args[@]}" "$U_WHERE" || msg "cannot unmount $U_WHERE"
+  if mount_active; then
+    if (( ${U_AUTOMOUNT:-0} )); then
+      umount --no-canonicalize "${args[@]}" "$U_WHERE" || exit 1
+    else
+      umount "${args[@]}" "$U_WHERE" || msg "cannot unmount $U_WHERE"
+    fi
   fi
   set_state inactive success
   exit 0
@@ -1975,11 +2112,12 @@ cmd_device() {
 
 cmd_socket_up() {
   load "$1"
-  log_open
+  local standalone=${2-}
+  [[ $standalone ]] || log_open
   local rc=0 i=0 entry kind addr args link
   if ! conditions U_CONDITIONS; then
     msg "skipped: condition not met ($__u_failed_condition)"
-    log_close
+    [[ $standalone ]] || log_close
     exit 0
   fi
   if prepare_env; then
@@ -2036,13 +2174,14 @@ cmd_socket_up() {
       rc=0
     fi
   fi
-  log_close
+  [[ $standalone ]] || log_close
   exit "$rc"
 }
 
 cmd_socket_down() {
   load "$1"
   local i=0 entry kind addr
+  [[ ${U_DYNAMIC_INSTANCE:-0} == 1 ]] && rm -f "$RT_STATE/.socket-fds/$U_UNIT"
   if prepare_env; then run_list_all stop_pre 1; fi
   for entry in ${U_LISTEN[@]+"${U_LISTEN[@]}"}; do
     kind=${entry%%"$RT_SEP"*} addr=${entry#*"$RT_SEP"}
@@ -2056,6 +2195,44 @@ cmd_socket_down() {
   [[ ${u_path+set} ]] && run_list_all stop_post 1
   set_state inactive success
   exit 0
+}
+
+cmd_socket_instance() {
+  local data=$1
+  load "$data"
+  set_state activating
+  if ! conditions U_CONDITIONS; then
+    set_state inactive condition
+    notify_ready
+    exit 0
+  fi
+  (cmd_socket_up "$data" standalone) || exit 1
+  if (( ! U_ACCEPT )); then
+    # The receiver can also be statically compiled. Publish its descriptors
+    # after binding, so the service's launch can retrieve them by name.
+    mkdir -p "$RT_STATE/.socket-fds" || exit 1
+    {
+      printf '%s\n' "$U_SERVICE_UNIT"
+      local i
+      for (( i = 0; i < ${#U_LISTEN[@]}; i++ )); do
+        printf '%s%s%s:%d\n' "$U_SOCKET_FD_NAME" "$RT_SEP" "$U_UNIT" "$i"
+      done
+    } > "$sd/socket-fds" && mv -f "$sd/socket-fds" "$RT_STATE/.socket-fds/$U_UNIT" || exit 1
+  fi
+  notify_ready
+  if (( U_ACCEPT )); then cmd_accept_loop "$data"; else cmd_socket_activate "$data"; fi
+}
+
+cmd_socket_finish() {
+  load "$1"
+  local state
+  state=$(< "$sd/state")
+  [[ $state == inactive ]] && exit 125
+  (cmd_socket_down "$1")
+  if [[ ${UNIT_SV_WANT:-up} != down ]]; then
+    set_state failed resources
+  fi
+  exit 125
 }
 
 # --------------------------------------------------------------------------
@@ -2213,6 +2390,8 @@ cmd_timer() {
 
 cmd_log() {
   local d=$RT_LOGDIR/$1 tty
+  local -a notify=()
+  [[ ${2-} == standalone ]] || notify=(-d3)
   # (a user without a home - `createHome = false`, an sftp-only account - has
   # the logs of their services where their manager keeps its state: a logger
   # that cannot start keeps the manager from ever being up)
@@ -2221,10 +2400,10 @@ cmd_log() {
   # top), where the user may write to it - root's, in a test VM
   if [[ -r /etc/units/console-log ]] && read -r tty < /etc/units/console-log && [[ -w $tty ]]; then
     # shellcheck disable=SC2086
-    exec s6-log -d3 -b -- $RT_LOGSCRIPT "$d" "p$1: " 1 > "$tty"
+    exec s6-log "${notify[@]}" -b -- $RT_LOGSCRIPT "$d" "p$1: " 1 > "$tty"
   fi
   # shellcheck disable=SC2086
-  exec s6-log -d3 -b -- $RT_LOGSCRIPT "$d"
+  exec s6-log "${notify[@]}" -b -- $RT_LOGSCRIPT "$d"
 }
 
 
@@ -2253,7 +2432,7 @@ cmd_socket_activate() {
       continue
     fi
     # while the service runs, what comes is its own
-    if [[ $RT_INIT == dinit ]]; then
+    if [[ $RT_INIT == dinit || ${U_DYNAMIC_INSTANCE:-0} == 1 ]]; then
       while rt_up "$U_SERVICE_ATOM"; do sleep 1; done
     else
       s6-svwait -D "$dir" 2>/dev/null || { sleep 1; continue; }
@@ -2262,6 +2441,13 @@ cmd_socket_activate() {
     # (it may have been started meanwhile)
     if ! rt_up "$U_SERVICE_ATOM"; then
       msg "something came for $svc: starting it"
+      if [[ ${U_DYNAMIC_INSTANCE:-0} == 1 ]]; then
+        # A listener can serve a connection and exit before a liveness poll.
+        # Wait for the actual start job rather than sampling process state.
+        PATH=$PATH:$RT_DEFAULT_PATH systemctl ${scope_arg[@]+"${scope_arg[@]}"} start -- "$svc"
+        sleep 1
+        continue
+      fi
       PATH=$PATH:$RT_DEFAULT_PATH systemctl ${scope_arg[@]+"${scope_arg[@]}"} start --no-block "$svc"
       if [[ $RT_INIT == dinit ]]; then
         local i
@@ -2282,6 +2468,7 @@ cmd_socket_activate() {
 
 cmd_accept_loop() {
   load "$1"
+  if [[ ${U_DYNAMIC_INSTANCE:-0} == 1 ]]; then U_ACCEPT_DATA=${1%/*}/accept-data; fi
   local n=0 entry
   fdchain=()
   for entry in ${U_LISTEN[@]+"${U_LISTEN[@]}"}; do
@@ -2310,7 +2497,7 @@ cmd_accept_conn() {
     rm -rf "$sd"
     exit 0
   fi
-  cgroup_enter
+  if ! cgroup_enter; then set_state failed cgroup-policy; exit 1; fi
   local rc=0 privileged=0
   if ! prepare_env || ! prepare_dirs || ! prepare_creds; then
     msg "cannot set up the environment"
@@ -2336,6 +2523,7 @@ cmd_accept_conn() {
       else
         export LISTEN_FDS=1 LISTEN_PID=$BASHPID
       fi
+      cgroup_join_policy || exit 218
       exec ${pfx[@]+"${pfx[@]}"} "${__u_argv[@]}"
     )
     rc=$?
@@ -2411,10 +2599,15 @@ case $verb in
   reload) cmd_reload "$@" ;;
   mount-up) cmd_mount_up "$@" ;;
   mount-down) cmd_mount_down "$@" ;;
+  automount) cmd_automount "$@" ;;
+  automount-up) cmd_mount_up "$1" direct ;;
+  automount-down) cmd_mount_down "$1" direct ;;
   swap-up) cmd_swap_up "$@" ;;
   swap-down) cmd_swap_down "$@" ;;
   socket-up) cmd_socket_up "$@" ;;
   socket-down) cmd_socket_down "$@" ;;
+  socket-instance) cmd_socket_instance "$@" ;;
+  socket-finish) cmd_socket_finish "$@" ;;
   socket-activate) cmd_socket_activate "$@" ;;
   device) cmd_device "$@" ;;
   device-watch) cmd_device_watch "$@" ;;

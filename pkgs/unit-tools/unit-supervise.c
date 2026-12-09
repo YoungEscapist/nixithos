@@ -89,7 +89,8 @@ static char *runtime, *verb, *data;
 static char **literal;         /* -e: the command as it is */
 static const char *workdir = "/";
 static int expect;             /* -m */
-static int with_finish, with_hook, hook_done;
+static const char *finish_verb;
+static int with_hook, hook_done;
 
 static enum phase phase = P_WAIT;
 static pid_t child = -1;       /* run, or finish */
@@ -211,7 +212,7 @@ static void start_finish(int code, int signum) {
     if (chdir("/") < 0) {}
     /* (unit-runtime keeps this one of the environment) */
     setenv("UNIT_SV_WANT", timed_out ? "timeout" : want_up ? "up" : "down", 1);
-    execl(runtime, runtime, "finish", data, c, s, (char *)NULL);
+    execl(runtime, runtime, finish_verb, data, c, s, (char *)NULL);
     _exit(127);
   }
   child = pid;
@@ -299,7 +300,7 @@ static void on_exit_status(int status) {
     }
     child = -1;
     kill_at = 0;
-    if (with_finish) {
+    if (finish_verb) {
       start_finish(code, signum);
     } else {
       next(0);
@@ -358,7 +359,8 @@ int main(int argc, char **argv) {
     runtime = argv[optind];
     verb = argv[optind + 1];
     data = argv[optind + 2];
-    with_finish = !strcmp(verb, "run");
+    if (!strcmp(verb, "run")) finish_verb = "finish";
+    if (!strcmp(verb, "socket-instance")) finish_verb = "socket-finish";
   }
 
   char base[PATH_MAX];

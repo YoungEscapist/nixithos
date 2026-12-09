@@ -134,17 +134,17 @@ discover() {
 # to see the environment of that manager (the session's: XDG_CONFIG_DIRS, the
 # paths of the profiles…), not that of whoever happens to run systemctl, so
 # it is the one the manager saved when it started.
-run_rt() {
+use_user_environment() {
   if (( opt_user )) && [[ -r ${UNIT_USER_STATE_DIR-}/environment ]]; then
-    (
-      local kv
-      while IFS= read -r -d '' kv; do export "$kv"; done < "$UNIT_USER_STATE_DIR/environment"
-      exec "$RUNTIME" "$@"
-    )
-  else
-    "$RUNTIME" "$@"
+    local kv
+    while IFS= read -r -d '' kv; do export "$kv"; done < "$UNIT_USER_STATE_DIR/environment"
   fi
 }
+
+run_rt() (
+  use_user_environment
+  exec "$RUNTIME" "$@"
+)
 
 # --------------------------------------------------------------------------
 # options
@@ -241,14 +241,12 @@ units=("${args[@]:1}")
 # --------------------------------------------------------------------------
 # the index
 
-declare -A I_KIND I_TYPE I_RANK I_BOOT I_ATOM I_ATOMS I_START ALIAS ATOM_UNIT
+declare -A I_KIND I_TYPE I_RANK I_BOOT I_ATOM I_ATOMS I_START ALIAS ATOM_UNIT INSTANCES
 # user@UID.service and user-UID.slice: logind's and systemd's way of saying
 # "the manager of that user is there"; here, the user's own s6-svscan
 declare -A VIRT_UID
 index_loaded=0
-load_index() {
-  (( index_loaded )) && return 0
-  [[ -n $DB && -r $DB/index.tsv ]] || die "no service database found (is this system running on s6-rc?)"
+read_index() {
   local unit kind type rank boot atom atoms start
   while IFS=$'\t' read -r unit kind type rank boot atom atoms start; do
     if [[ $kind == alias ]]; then
@@ -258,7 +256,21 @@ load_index() {
       I_ATOM[$unit]=$atom I_ATOMS[$unit]=$atoms I_START[$unit]=$start
       [[ -n $atom && -z ${ATOM_UNIT[$atom]-} ]] && ATOM_UNIT[$atom]=$unit
     fi
-  done < "$DB/index.tsv"
+  done < "$1"
+}
+
+load_index() {
+  (( index_loaded )) && return 0
+  [[ -n $DB && -r $DB/index.tsv ]] || die "no service database found (is this system running on s6-rc?)"
+  read_index "$DB/index.tsv"
+  local entry name
+  for entry in "$STATE/.instances/"*/index.tsv; do
+    [[ -r $entry ]] || continue
+    name=${entry%/index.tsv}; name=${name##*/}
+    [[ -n ${I_KIND[$name]-} ]] && continue
+    read_index "$entry"
+    INSTANCES[$name]=1
+  done
   index_loaded=1
 }
 
@@ -373,12 +385,13 @@ sv_status() {
 
 # longrun? (as opposed to something that runs to completion)
 is_longrun() {
-  [[ ${I_KIND[$1]} == timer || ${I_KIND[$1]} == path ]] && return 0
+  case ${I_KIND[$1]} in timer|path|automount) return 0 ;; esac
+  [[ ${I_KIND[$1]} == socket && -n ${INSTANCES[$1]-} ]] && return 0
   [[ ${I_KIND[$1]} == service && ${I_TYPE[$1]} != oneshot ]]
 }
 
 svfield() {
-  if [[ $INIT == dinit ]]; then
+  if [[ $INIT == dinit || -n ${INSTANCES[${ATOM_UNIT[$1]:-?}]-} ]]; then
     # (as s6-svstat -o has them: up,ready or pid)
     sv_status "$1"
     case $2 in
@@ -442,11 +455,13 @@ unit_state_raw() {
     read -r up ready <<< "$(svfield "${I_ATOM[$u]}" up,ready)"
     [[ -n $up ]] || up=false
     if [[ $up == true ]]; then
-      if [[ $st == activating || $st == "" && ${I_KIND[$u]} != timer && ${I_KIND[$u]} != path ]]; then
+      local kind=${I_KIND[$u]}
+      if [[ $st == activating || $st == "" && $kind != timer && $kind != path &&
+          ( $kind != automount || $ready != true ) ]]; then
         active_state=activating sub_state=${res:-start}
       else
         active_state=active sub_state=running
-        [[ ${I_KIND[$u]} == timer || ${I_KIND[$u]} == path ]] && sub_state=waiting
+        case ${I_KIND[$u]} in timer|path|automount) sub_state=waiting ;; socket) sub_state=listening ;; esac
       fi
     elif [[ $ready == false && $st == active && $res != exited ]]; then
       # the main process is gone and ./finish has yet to say how it went
@@ -501,7 +516,9 @@ description() {
       esac
       return ;;
   esac
-  [[ -r $DB/units/$1 ]] && d=$(sed -n 's/^Description=//p' "$DB/units/$1" 2>/dev/null | tail -n1)
+  local fragment
+  fragment=$(unit_fragment "$1")
+  [[ -r $fragment ]] && d=$(sed -n 's/^Description=//p' "$fragment" 2>/dev/null | tail -n1)
   printf '%s' "${d:-$1}"
 }
 
@@ -509,11 +526,128 @@ description() {
 # actions
 
 # unit_timeout UNIT START|STOP: the unit's own limit, in milliseconds (0: none)
+unit_data() {
+  if [[ -n ${INSTANCES[$1]-} ]]; then
+    printf '%s\n' "$STATE/.instances/$1/data"
+  else
+    printf '%s\n' "$DB/unit-data/$1"
+  fi
+}
+
+unit_fragment() {
+  local name=$1
+  [[ -n ${INSTANCES[$name]-} && ! -r $DB/units/$name ]] && name=${name%%@*}@.${name##*.}
+  printf '%s\n' "$DB/units/$name"
+}
+
 unit_timeout() {
-  local t=
-  [[ -r $DB/unit-data/$1 ]] && t=$(sed -n "s/^U_TIMEOUT_$2_MS=//p" "$DB/unit-data/$1")
+  local t= data
+  data=$(unit_data "$1")
+  [[ -r $data ]] && t=$(sed -n "s/^U_TIMEOUT_$2_MS=//p" "$data")
   printf '%s' "${t:-0}"
 }
+
+# Compile only the requested service from the live generation. Publish the
+# metadata and runtime data together so other systemctl processes can read it.
+materialize_instance() (
+  local name=$1 template=${1%%@*}@.${1##*.} tmp root=$STATE/.instances scope=system
+  local pattern='^([a-zA-Z0-9_:.-]|\\x[0-9a-fA-F]{2})+@([a-zA-Z0-9_:.-]|\\x[0-9a-fA-F]{2})+\.(service|socket)$'
+  [[ ${#name} -le 255 && $name =~ $pattern && -r $DB/units/$template ]] || return 5
+  (( opt_user )) && scope=user
+  (( opt_user || EUID == 0 )) || { warn "Access denied for $name"; return 1; }
+  mkdir -p "$root" || return 1
+  local lock
+  exec {lock}>"$root/.compile-lock" || return 1
+  flock "$lock" || return 1
+  [[ -r $root/$name/index.tsv ]] && return 0
+  tmp=$(mktemp -d "$root/.tmp.XXXXXXXX") || return 1
+  trap 'rm -rf -- "$tmp"' EXIT
+  @unitc@ --units "$DB/units" --out "$tmp" --final-out "$DB" --runtime "$RUNTIME" \
+    --bash "$BASH" --scope "$scope" --instance="$name" || return 1
+  chmod 0755 "$tmp" && mv -T -- "$tmp" "$root/$name"
+)
+
+instance_start() (
+  local u=$1 atom=${I_ATOM[$1]} d=$STATE/.instances/$1 peer
+  local visited=${NX_INSTANCE_VISITED-}
+  (( opt_user || EUID == 0 )) || return 1
+  [[ " $visited " != *" $u "* ]] || return 0
+  export NX_INSTANCE_VISITED="${visited:+$visited }$u"
+  local args=() prerequisite=() opts=()
+  (( opt_user )) && args+=(--user)
+  mapfile -t prerequisite < "$d/requisite"
+  for peer in "${prerequisite[@]}"; do
+    "$0" "${args[@]}" --quiet is-active "$peer" || return 1
+  done
+  while IFS= read -r peer; do
+    "$0" "${args[@]}" start "$peer" || return 1
+  done < "$d/requires"
+  while IFS= read -r peer; do
+    "$0" "${args[@]}" start "$peer" || :
+  done < "$d/wants"
+
+  local lock action=run
+  exec {lock}>"$d/job.lock" || return 1
+  flock "$lock" || return 1
+  unit_state "$u"
+  [[ $active_state == active ]] && return 0
+  if ! is_longrun "$u"; then
+    run_rt up "$d/data"
+    return
+  fi
+  if sv_status "$atom"; then
+    rm -f -- "$STATE/$u/starts" "$STATE/$u/nrestarts"
+    kill -USR1 "$sv_svpid" || return 1
+  else
+    mapfile -t opts < "$d/supervisor"
+    if [[ ${I_KIND[$u]} == socket ]]; then action=socket-instance; fi
+    rm -f -- "$STATE/.sv/$atom"
+    (
+      exec {lock}>&-
+      use_user_environment
+      exec setsid "$BASH" -c '
+        if [[ $EUID == 0 && ${UNIT_SCOPE-} != user ]]; then
+          { echo "$$" > /sys/fs/cgroup/cgroup.procs; } 2>/dev/null || :
+        fi
+        unset UNIT_SV_READY_FD
+        exec "$@"
+      ' _ unit-supervise -a "$atom" -d "$STATE/.sv" -m "${opts[@]}" -- "$RUNTIME" "$action" "$d/data"
+    ) </dev/null > >(
+      exec {lock}>&-
+      use_user_environment
+      exec "$RUNTIME" log "$atom" standalone >/dev/null 2>&1
+    ) 2>&1 &
+  fi
+  local ms i=0
+  ms=$(unit_timeout "$u" START)
+  while (( ms == 0 || i * 50 < ms )); do
+    sleep 0.05
+    (( i += 1 ))
+    if sv_status "$atom"; then
+      (( sv_ready )) && return 0
+      [[ $sv_phase == idle ]] && return 1
+    elif [[ -r $STATE/.sv/$atom ]]; then
+      return 1
+    fi
+  done
+  sv_status "$atom" && kill -TERM "$sv_svpid"
+  return 1
+)
+
+instance_stop() (
+  local u=$1 atom=${I_ATOM[$1]} d=$STATE/.instances/$1 lock
+  (( opt_user || EUID == 0 )) || return 1
+  exec {lock}>"$d/job.lock" || return 1
+  flock "$lock" || return 1
+  if ! is_longrun "$u"; then
+    run_rt down "$d/data"
+    return
+  fi
+  sv_status "$atom" || return 0
+  kill -TERM "$sv_svpid" || return 1
+  while sv_status "$atom"; do sleep 0.05; done
+  return 0
+)
 
 # (dinit) Start one unit: through dinit when it has the unit stopped (what the
 # unit requires comes up with it); when it has it started already, its
@@ -599,6 +733,7 @@ dinit_start() {
 # Start one unit directly, without s6-rc: its own processes only.
 direct_start() {
   local u=$1 atom=${I_ATOM[$1]}
+  [[ -n ${INSTANCES[$u]-} ]] && { instance_start "$u"; return; }
   [[ $INIT == dinit ]] && { dinit_start "$u"; return; }
   if is_longrun "$u"; then
     [[ -d $SCAN/$atom ]] || { warn "$u: no service directory"; return 1; }
@@ -640,6 +775,7 @@ direct_start() {
 
 direct_stop() {
   local u=$1 atom=${I_ATOM[$1]}
+  [[ -n ${INSTANCES[$u]-} ]] && { instance_stop "$u"; return; }
   if [[ $INIT == dinit ]]; then
     # (--force: what requires it stops with it, as with systemd)
     dname "$atom"
@@ -711,7 +847,7 @@ reactivate() {
   list=$(for a in ${I_START[$t]}; do
     u=${ATOM_UNIT[$a]-}
     [[ -n $u ]] || continue
-    case ${I_KIND[$u]} in service|mount|swap|socket) printf '%s %s\n' "${I_RANK[$u]}" "$u" ;; esac
+    case ${I_KIND[$u]} in service|mount|swap|socket|automount) printf '%s %s\n' "${I_RANK[$u]}" "$u" ;; esac
   done | sort -n | uniq)
   local rc=0
   while read -r r u; do
@@ -729,7 +865,21 @@ reactivate() {
 do_start() {
   local u rc=0 list=()
   for u in "$@"; do
-    if resolve "$u"; then list+=("$unit"); else warn "Unit $unit not found."; rc=5; fi
+    if ! resolve "$u"; then
+      if materialize_instance "$unit"; then
+        read_index "$STATE/.instances/$unit/index.tsv"
+        INSTANCES[$unit]=1
+      else
+        rc=$?
+        warn "Failed to load $unit."
+        continue
+      fi
+    fi
+    if [[ -n ${INSTANCES[$unit]-} ]]; then
+      instance_start "$unit" || rc=1
+    else
+      list+=("$unit")
+    fi
   done
   (( ${#list[@]} )) || return $rc
   load_rc
@@ -819,6 +969,10 @@ do_stop() {
       unit_state "$m"
       [[ $active_state == active || $active_state == activating ]] && direct_stop "$m"
     done
+    if [[ ${I_KIND[$name]} == automount ]]; then
+      local mount=${name%.automount}.mount
+      if resolve "$mount"; then direct_stop "$unit" || { rc=1; continue; }; fi
+    fi
     direct_stop "$name" || rc=1
   done
   return $rc
@@ -845,6 +999,10 @@ do_restart() {
     if (( only_if_active )) && [[ $active_state != active && $active_state != activating ]]; then
       continue
     fi
+    if [[ -n ${INSTANCES[$unit]-} ]] && ! in_unit_cgroup "$unit"; then
+      instance_stop "$unit" && instance_start "$unit" || rc=1
+      continue
+    fi
     if [[ ${I_KIND[$unit]} == service ]] && (( ! opt_user )) && in_unit_cgroup "$unit"; then
       # Asked by the unit's own processes (the ExecStartPost= of influxdb2,
       # say): what restarts it would be killed half way.  systemd queues the
@@ -853,7 +1011,7 @@ do_restart() {
       # being started) or at once (it is running).
       : > "$STATE/$unit/restart-requested"
       if [[ $active_state == active ]]; then
-        if [[ $INIT == dinit ]]; then
+        if [[ $INIT == dinit || -n ${INSTANCES[$unit]-} ]]; then
           # (unit-supervise: HUP stops the process; it is started again)
           sv_status "${I_ATOM[$unit]}" && kill -HUP "$sv_svpid"
         else
@@ -928,12 +1086,13 @@ do_restart() {
 }
 
 do_reload() {
-  local u rc=0 fallback=$1
+  local u data rc=0 fallback=$1
   shift
   for u in "$@"; do
     if ! resolve "$u"; then warn "Unit $unit not found."; rc=5; continue; fi
-    if [[ ${I_KIND[$unit]} == service ]] && grep -Eq "^(U_N_RELOAD=[1-9]|U_RELOAD_SIGNAL='[A-Z])" "$DB/unit-data/$unit" 2>/dev/null; then
-      run_rt reload "$DB/unit-data/$unit" || rc=1
+    data=$(unit_data "$unit")
+    if [[ ${I_KIND[$unit]} == service ]] && grep -Eq "^(U_N_RELOAD=[1-9]|U_RELOAD_SIGNAL='[A-Z])" "$data" 2>/dev/null; then
+      run_rt reload "$data" || rc=1
     elif (( fallback )); then
       do_restart 0 "$unit" || rc=1
     else
@@ -953,7 +1112,7 @@ show_status() {
   [[ $active_state == inactive ]] && mark="○"
   [[ $active_state == failed ]] && mark="×"
   echo "$mark $u - $(description "$u")"
-  echo "     Loaded: loaded ($DB/units/$u; $([[ ${I_BOOT[$u]} == 1 ]] && echo enabled || echo static))"
+  echo "     Loaded: loaded ($(unit_fragment "$u"); $([[ ${I_BOOT[$u]} == 1 ]] && echo enabled || echo static))"
   echo "     Active: $active_state ($sub_state)${since:+ since $since}"
   [[ -n $pid ]] && echo "   Main PID: $pid ($(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | cut -c1-60))"
   echo "     $(init_name): ${I_ATOMS[$u]}"
@@ -1015,7 +1174,7 @@ do_show() {
     [Id]=$u [Names]=$u [Description]=$(description "$u")
     [LoadState]=loaded [ActiveState]=$active_state [SubState]=$sub_state
     [MainPID]=${pid:-0} [UnitFileState]=$([[ ${I_BOOT[$u]} == 1 ]] && echo enabled || echo static)
-    [Type]=${I_TYPE[$u]} [FragmentPath]=$DB/units/$u
+    [Type]=${I_TYPE[$u]} [FragmentPath]=$(unit_fragment "$u")
     [Result]=$([[ -r $STATE/$u/result ]] && cat "$STATE/$u/result" || echo success)
     [NRestarts]=$nrestarts [ControlGroup]=/units/${I_ATOM[$u]}
     [ExecMainPID]=${pid:-0} [CanStart]=yes [CanStop]=yes
@@ -1352,10 +1511,16 @@ EOF
     need_units
     for u in "${units[@]}"; do
       resolve "$u" || die "No files found for $unit."
-      echo "# $DB/units/$unit"
-      cat "$DB/units/$unit" 2>/dev/null
+      f=$(unit_fragment "$unit")
+      echo "# $f"
+      cat "$f" 2>/dev/null
       for f in "$DB/units/$unit.d"/*.conf; do [[ -r $f ]] && { echo; echo "# $f"; cat "$f"; }; done
     done ;;
+  stop-runtime-instances)
+    load_index
+    result=0
+    for u in "${!INSTANCES[@]}"; do instance_stop "$u" || result=1; done
+    exit "$result" ;;
   list-units) list_units ;;
   list-unit-files)
     load_index

@@ -209,6 +209,9 @@ in
     user-services = ./tests/user-services.nix;
     sandbox = ./tests/sandbox.nix;
     hardening = ./tests/hardening.nix;
+    unit-policies = ./tests/unit-policies.nix;
+    managed-userns = ./tests/managed-userns.nix;
+    containers = ./tests/containers.nix;
     snapshots = ./tests/snapshots.nix;
     installer-disk = ./tests/installer-disk.nix;
     timesync = ./tests/timesync.nix;
@@ -253,6 +256,7 @@ in
     user-services = ./tests/user-services.nix;
     sandbox = ./tests/sandbox.nix;
     hardening = ./tests/hardening.nix;
+    unit-policies = ./tests/unit-policies.nix;
     timesync = ./tests/timesync.nix;
     rollback-systemd-boot = ./tests/rollback-systemd-boot.nix;
     rollback-grub = ./tests/rollback-grub.nix;
@@ -268,6 +272,9 @@ in
     user-services = ./tests/user-services.nix;
     sandbox = ./tests/sandbox.nix;
     hardening = ./tests/hardening.nix;
+    unit-policies = ./tests/unit-policies.nix;
+    managed-userns = ./tests/managed-userns.nix;
+    containers = ./tests/containers.nix;
     timesync = ./tests/timesync.nix;
     rollback-systemd-boot = ./tests/rollback-systemd-boot.nix;
     rollback-grub = ./tests/rollback-grub.nix;

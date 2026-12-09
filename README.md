@@ -236,7 +236,7 @@ unmodified.
 program calling them gets `-ENOSYS` (or `NULL`) and still runs.
 
 **Does not work, because it *is* systemd:** `systemd-networkd`, `resolved`,
-`machined`, `homed`, `nspawn`, `oomd`, `repart`, `sysupdate`, `journald` as a
+`machined`, `homed`, `oomd`, `repart`, `sysupdate`, `journald` as a
 structured journal, `systemd-cryptsetup` and a systemd-based `initrd`. The
 options of these modules are there (other modules read them), the
 implementation is not; what replaces what is in the table above and in
@@ -591,13 +591,23 @@ $ cat /run/uncaught-logs/current    # the boot log and everything without a logg
 `systemctl stop X` stops one service, as in systemd.
 `s6-rc -d change X` stops the service and everything that requires it.
 
+## Additional unit compatibility
+
+- `IPAddressAllow=`, `IPAddressDeny=`, `DevicePolicy=` and `DeviceAllow=`
+  restrict the cgroup of a system service.
+- `PrivateUsers=` creates a user namespace. System services support `self`,
+  `identity`, `full`, and opt-in managed UID/GID ranges for root services.
+- `.automount` and `x-systemd.automount` mount filesystems on first access.
+  Set an idle timeout with `TimeoutIdleSec=` or `x-systemd.idle-timeout=`.
+- `systemctl start foo@new` and `systemctl start foo@new.socket` create
+  instances from installed service and socket templates.
+- Declarative `containers.*` use nspawn with `s6.systemdPackages = "keep"`.
+  The host keeps its configured NixithOS init.
+
 ## Not there yet
 
-See [docs/status.md](docs/status.md). In short: `IPAddressDeny=`, `DeviceAllow=`, `PrivateUsers=` (the rest of the sandbox
-and the system call filters work; the build warns about what is asked for and
-not applied, and the database's `report.txt` lists it),
-`.automount`, template instances created on the fly (`systemctl start
-foo@new` when no dependency and no drop-in names it), containers.
+The [compatibility status](docs/status.md) lists remaining gaps, including
+`PrivatePIDs=`, `SocketBind*=` and managed mount ID mapping.
 
 ## License
 

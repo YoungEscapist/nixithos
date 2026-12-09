@@ -1,4 +1,4 @@
-# The unit compiler.  Build-time only: it is never part of a system closure.
+# Compile unit databases and materialize service instances at runtime.
 {
   lib,
   stdenvNoCC,

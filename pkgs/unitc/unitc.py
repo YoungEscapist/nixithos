@@ -1072,6 +1072,7 @@ SANDBOX_APPLIED = {
     "ProtectKernelLogs", "ProtectControlGroups", "ProtectClock", "ProtectHostname",
     "ReadWritePaths", "ReadOnlyPaths", "InaccessiblePaths", "BindPaths",
     "BindReadOnlyPaths", "TemporaryFileSystem", "MountAPIVFS", "RootDirectoryStartOnly",
+    "PrivateUsers", "IPAddressAllow", "IPAddressDeny", "DevicePolicy", "DeviceAllow",
 }
 
 
@@ -1323,6 +1324,14 @@ def emit_exec_context(u, section, lines, report):
     lines.append(sh_array("U_SANDBOX", sandbox_args))
     lines.append(sh_array("U_SECCOMP", seccomp_settings(u, section)))
     lines.append("U_NNP=%d" % parse_bool(g("NoNewPrivileges")))
+    private_users = g("PrivateUsers", "").strip().lower()
+    if parse_bool(private_users):
+        private_users = "self"
+    if private_users not in ("self", "identity", "full", "managed") or (SCOPE == "user" and private_users != "self"):
+        if private_users and parse_bool(private_users, None) is None:
+            report.add(u.name, "sandbox", "not applied: PrivateUsers=" + private_users)
+        private_users = ""
+    lines.append("U_PRIVATE_USERS=%s" % sq(private_users))
 
     lines.append("U_STDIN=%s" % sq(g("StandardInput", "null")))
     lines.append("U_STDOUT=%s" % sq(expand_specifiers(u, g("StandardOutput", "journal"))))
@@ -1373,6 +1382,29 @@ def emit_exec_context(u, section, lines, report):
         # (a user's services have no control group of their own to limit)
         report.add(u.name, "resource", "not applied in a user's service: "
                    + " ".join(sorted(k for k in CGROUP_KEYS if g(k) is not None)))
+    policy = []
+    policy_keys = []
+    for key, option in (("IPAddressAllow", "--allow"), ("IPAddressDeny", "--deny")):
+        values = s.words(section, key)
+        if values:
+            policy_keys.append(key)
+        for value in values:
+            policy += [option, value]
+    device_policy = g("DevicePolicy", "").strip().lower()
+    if device_policy and device_policy != "auto":
+        policy_keys.append("DevicePolicy")
+        policy += ["--devices", device_policy]
+    device_rules = [v for v in s.all(section, "DeviceAllow") if v.strip()]
+    if device_rules:
+        policy_keys.append("DeviceAllow")
+        for value in device_rules:
+            policy += ["--device", expand_specifiers(u, value, report)]
+    if policy and (SCOPE == "user" or section != "Service"):
+        report.add(u.name, "sandbox", "only applied in system services: " + " ".join(policy_keys))
+        policy = []
+    lines.append(sh_array("U_CGROUP_POLICY", policy))
+    delegate = g("Delegate", "").strip()
+    lines.append("U_CGROUP_DELEGATE=%d" % (bool(delegate) and parse_bool(delegate, True)))
 
     sandbox = sorted(k for k in s.keys(section) if k in SANDBOX_KEYS and k not in SANDBOX_APPLIED)
     if sandbox:
@@ -1520,6 +1552,58 @@ def emit_service(u, ctx):
     return "\n".join(lines) + "\n"
 
 
+def supervisor_options(u, notification_fd):
+    _, stop_ms = timeouts(u)
+    kill_ms = stop_ms if parse_bool(u.get("SendSIGKILL"), True) else 0
+    finish_ms = max(20000, min(stop_ms or 90000, 90000))
+    signal = parse_signal(u.get("KillSignal", "TERM")) or "TERM"
+    opts = ["-n", str(notification_fd), "-s", signal, "-k", str(kill_ms), "-f", str(finish_ms)]
+    if u.all("ExecStop"):
+        opts.append("-h")
+    return opts
+
+
+def emit_instance(args, ctx, boot):
+    name = args.instance
+    if len(name) > 255 or not re.fullmatch(r"(?:[a-zA-Z0-9_:.-]|\\x[0-9a-fA-F]{2})+@(?:[a-zA-Z0-9_:.-]|\\x[0-9a-fA-F]{2})+\.(?:service|socket)", name):
+        die("invalid instance name: %r" % name)
+    u = ctx.units.get(name)
+    if u is None or not ctx.loader._read(template_of(name)):
+        die("no installed template for %s" % name)
+    ctx.required_units.add(name)
+    if u.kind == "socket":
+        service = socket_service(u, ctx.loader)
+        if service not in ctx.units:
+            die("%s has no installed service %s" % (name, service))
+        data = emit_socket(u, ctx)
+        if accepts(u):
+            write(os.path.join(args.out, "accept-data"), emit_service(ctx.units[service], ctx))
+        elif service_type(ctx.units[service]) == "oneshot":
+            die("%s requires a service that can receive its listening sockets" % name)
+        fdname = u.get("FileDescriptorName", name)
+        data += "U_SOCKET_FD_NAME=%s\n" % sq(expand_specifiers(u, fdname))
+        data += "U_TIMEOUT_START_MS=90000\n"
+        typ = "socket"
+    else:
+        data = emit_service(u, ctx)
+        typ = service_type(u)
+    data += "U_DYNAMIC_INSTANCE=1\n"
+    write(os.path.join(args.out, "data"), data)
+    # Default dependencies are already handled by the system manager's boot
+    # transaction. Explicit dependencies still participate in manual starts.
+    refs = lambda key: {ctx.loader.canonical(expand_specifiers(u, v)) for v in u.uwords(key)}
+    requisite = refs("Requisite") & ctx.units.keys()
+    hard = u.requires | u.binds_to
+    if "sysinit.target" not in refs("Requires") and "sysinit.target" in boot:
+        hard.discard("sysinit.target")
+    for key, names in (("requires", hard - requisite), ("wants", u.wants - hard),
+                       ("requisite", requisite)):
+        write(os.path.join(args.out, key), "".join(n + "\n" for n in sorted(names)))
+    write(os.path.join(args.out, "supervisor"), "\n".join(supervisor_options(u, args.notification_fd)) + "\n")
+    write(os.path.join(args.out, "index.tsv"),
+          "\t".join((name, u.kind, typ, "0", "0", u.atom, u.atom, u.atom)) + "\n")
+
+
 def emit_mount(u, ctx):
     lines = []
     emit_common(u, lines)
@@ -1530,6 +1614,7 @@ def emit_mount(u, ctx):
     lines.append("U_FSTYPE=%s" % sq(u.get("Type", "")))
     lines.append("U_OPTIONS=%s" % sq(u.get("Options", "")))
     lines.append("U_DIR_MODE=%s" % sq(u.get("DirectoryMode", "0755")))
+    lines.append("U_AUTOMOUNT=%d" % (u.prefix + ".automount" in ctx.units))
     lines.append("U_LAZY_UNMOUNT=%d" % parse_bool(u.get("LazyUnmount")))
     lines.append("U_FORCE_UNMOUNT=%d" % parse_bool(u.get("ForceUnmount")))
     lines.append("U_FSCK=%d" % parse_bool(u.get("X-Fsck")))
@@ -1632,7 +1717,7 @@ def accepts(u):
 def socket_service(u, loader):
     if accepts(u):
         return "%s@%s.service" % (u.prefix, ACCEPT_PLACEHOLDER)
-    name = u.get("Service")
+    name = expand_specifiers(u, u.get("Service", ""))
     if name:
         return loader.canonical(name)
     if u.instance is not None:
@@ -1696,15 +1781,18 @@ def compilable(u, report):
     if u.kind in ("slice", "scope"):
         return False
     if u.kind == "automount":
-        report.add(u.name, "unsupported", ".%s units are not supported yet" % u.kind)
-        return False
+        where = u.get("Where") or unescape_path(u.prefix)
+        if SCOPE == "user" or not where.startswith("/") or where == "/":
+            report.add(u.name, "unsupported", "automount needs a system unit and an absolute non-root mount point")
+            return False
+        return True
     return False
 
 
-def build_graph(loader, report, default_target):
+def build_graph(loader, report, default_target, extra_units=()):
     # 1. load everything in the directory, then everything those refer to
     units = {}
-    queue = list(loader.names()) + [default_target]
+    queue = list(loader.names()) + [default_target, *extra_units]
     dep_keys = ("Requires", "Wants", "BindsTo", "PartOf", "Requisite", "Upholds", "After", "Before")
     while queue:
         name = loader.canonical(queue.pop())
@@ -1739,6 +1827,8 @@ def build_graph(loader, report, default_target):
             target = timer_service(u, loader)
         elif u.kind == "path":
             target = path_service(u, loader)
+        elif u.kind == "automount":
+            target = u.prefix + ".mount"
         else:
             continue
         if target not in units:
@@ -1799,6 +1889,10 @@ def build_graph(loader, report, default_target):
                     u.weak_after.add(n)
 
         if kind == "service":
+            broker = "systemd-nsresourced.service"
+            if u.get("PrivateUsers", "").strip().lower() == "managed" and broker in units:
+                u.requires.add(broker)
+                u.after.add(broker)
             if defaults:
                 if "sysinit.target" in units:
                     u.requires.add("sysinit.target")
@@ -1852,6 +1946,10 @@ def build_graph(loader, report, default_target):
                 weak(["sysinit.target"])
                 if "paths.target" in units:
                     u.before.add("paths.target")
+        elif kind == "automount":
+            u.before.add(u.prefix + ".mount")
+            if defaults:
+                weak(["local-fs-pre.target"])
         elif kind == "mount":
             where = u.get("Where") or unescape_path(u.prefix)
             opts = (u.get("Options", "") or "").split(",")
@@ -2068,9 +2166,7 @@ def emit_units(args, ctx, em):
                 # -h rather than an atom of its own
                 kill_ms = stop_ms if stop_ms and parse_bool(u.get("SendSIGKILL"), True) else 0
                 finish_ms = max(20000, min(stop_ms or 90000, 90000))
-                opts = ["-n", str(args.notification_fd), "-s", sig, "-k", str(kill_ms), "-f", str(finish_ms)]
-                if u.all("ExecStop"):
-                    opts.append("-h")
+                opts = supervisor_options(u, args.notification_fd)
                 if runit_like():
                     # (nobody holds a pipe of its own: unit-rc reads the status)
                     opts.append("-m")
@@ -2140,6 +2236,29 @@ def emit_units(args, ctx, em):
             a["files"]["up"] = (em.runtime(kind + "-up", name) + "\n", 0o644)
             a["files"]["down"] = (em.runtime(kind + "-down", name) + "\n", 0o644)
             em.dscripted(a, em.drt(kind + "-up", name), em.drt(kind + "-down", name))
+            u.atoms = u.ready = [u.atom]
+        elif kind == "automount":
+            lines = []
+            emit_common(u, lines)
+            lines.append("U_WHERE=%s" % sq(expand_specifiers(u, u.get("Where") or unescape_path(u.prefix))))
+            lines.append("U_DIR_MODE=%s" % sq(u.get("DirectoryMode", "0755")))
+            lines.append("U_MOUNT_UNIT=%s" % sq(u.prefix + ".mount"))
+            try:
+                idle = (parse_time_ms(u.get("TimeoutIdleSec", "0")) or 0)
+            except ValueError:
+                ctx.report.add(name, "parse", "invalid TimeoutIdleSec=")
+                idle = 0
+            lines.append("U_IDLE_SECONDS=%d" % ((idle + 999) // 1000))
+            write(em.data_path(name), "\n".join(lines) + "\n")
+            a = em.add_atom(u.atom, "longrun", name)
+            data = os.path.join(args.final_out, "unit-data", name)
+            a["files"]["run"] = ("#!%s\nexec %s automount %s\n" % (bash, sq(args.runtime), sq(data)), 0o755)
+            a["files"]["notification-fd"] = ("%d\n" % args.notification_fd, 0o644)
+            opts = ["-n", str(args.notification_fd)]
+            if runit_like():
+                opts.append("-m")
+            em.dprocess(a, em.dsv(u.atom, "automount", name, *opts))
+            a["d"]["ready-notification"] = "pipevar:UNIT_SV_READY_FD"
             u.atoms = u.ready = [u.atom]
         elif kind == "socket":
             write(em.data_path(name), emit_socket(u, ctx))
@@ -2825,6 +2944,7 @@ def main():
     ap.add_argument("--native", help="JSON description of native s6-rc services to add")
     ap.add_argument("--scope", choices=("system", "user"), default="system",
                     help="whose units these are")
+    ap.add_argument("--instance", help="materialize an instance from an installed service or socket template")
     ap.add_argument("--strict", action="store_true", help="fail on unknown references")
     ap.add_argument("--init", choices=("s6", "dinit", "runit", "openrc", "finit"), default="s6",
                     help="the service manager to write for")
@@ -2853,7 +2973,7 @@ def main():
     report = Report()
     loader = Loader(args.units, report)
     default_target = loader.canonical(args.default)
-    units, sockets_of = build_graph(loader, report, default_target)
+    units, sockets_of = build_graph(loader, report, default_target, [args.instance] if args.instance else [])
     if default_target not in units:
         die("default unit %s is not defined" % default_target)
 
@@ -2900,6 +3020,9 @@ def main():
     for u in units.values():
         required |= u.requires
     ctx.required_units = required
+    if args.instance:
+        emit_instance(args, ctx, boot)
+        return
 
     em = Emitter(args, ctx)
     emit_units(args, ctx, em)

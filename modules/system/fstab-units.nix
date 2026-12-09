@@ -58,13 +58,19 @@ let
   # File systems needed for boot are mounted by the initrd and stay that way.
   mountedLater = lib.filter (fs: !(fsNeededForBoot fs)) config.system.build.fileSystems;
 
+  isAutomount = fs: lib.elem "x-systemd.automount" fs.options;
+  mountTarget = fs:
+    if lib.elem "_netdev" fs.options || lib.elem fs.fsType networkTypes
+    then "remote-fs.target"
+    else "local-fs.target";
+
   mountUnit =
     fs:
     let
       has = opt: lib.elem opt fs.options;
       remote = has "_netdev" || lib.elem fs.fsType networkTypes;
-      target = if remote then "remote-fs.target" else "local-fs.target";
-      auto = !(has "noauto");
+      target = mountTarget fs;
+      auto = !(has "noauto") && !(isAutomount fs);
       # nofail: a missing device must not hold up the boot
       optional = has "nofail";
       isBind = has "bind" || has "rbind";
@@ -84,6 +90,23 @@ let
       ];
       wants = lib.optional remote "network-online.target";
       mountConfig = lib.optionalAttrs check { X-Fsck = true; };
+    };
+
+  automountUnit = fs:
+    let
+      target = mountTarget fs;
+      optional = lib.elem "nofail" fs.options;
+      prefix = "x-systemd.idle-timeout=";
+      idle = lib.findFirst (lib.hasPrefix prefix) null fs.options;
+    in
+    {
+      where = fs.mountPoint;
+      wantedBy = lib.optional optional target;
+      requiredBy = lib.optional (!optional) target;
+      before = lib.optional (!optional) target;
+      automountConfig = lib.optionalAttrs (idle != null) {
+        TimeoutIdleSec = lib.removePrefix prefix idle;
+      };
     };
 
   swapUnit = sw: {
@@ -115,6 +138,8 @@ in
 {
   config = {
     systemd.mounts = map mountUnit mountedLater;
+    systemd.automounts = map automountUnit (lib.filter isAutomount mountedLater);
     systemd.units = lib.listToAttrs (map swapUnit config.swapDevices);
+    boot.kernelModules = lib.optional (config.systemd.automounts != [ ]) "autofs";
   };
 }

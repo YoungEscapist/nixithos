@@ -108,22 +108,45 @@ is separate from the normal suite.
 | `services.journald.upload` (systemd-journal-upload; victorialogs) | a journald feature |
 | tests of `systemd.network.*` (rkvm) | there is no systemd-networkd |
 | `system.etc.overlay` (userborn-static) | requires `boot.initrd.systemd` |
-| `containers.*` containers (rstp, ndppd) | nspawn |
 | programs that talk to systemd itself over D-Bus (`org.freedesktop.systemd1`: transient units, scopes with cgroup delegation; benchexec through pystemd) | the systemd manager's API; on a GNOME session bus part of it is there: `GetUnit`, `Start/Stop/RestartUnit`, `ResetFailed`, the environment ([systemd1-bus](../pkgs/systemd-shim/systemd1-bus.py)), which is enough for gnome-session 50 |
 | tests of systemd features: pstore, coredump, sysusers, repart | that is not init |
+
+## Declarative containers
+
+```nix
+s6.systemdPackages = "keep";
+containers.example = {
+  autoStart = true;
+  config.system.stateVersion = "26.11";
+};
+```
+
+The host runs nspawn as an ordinary `container@example.service` unit. The
+NixOS `containers.*` module builds the guest system.
+
+## Managed user namespaces
+
+```nix
+s6.systemdPackages = "keep";
+nixithos.hardening.managedUsers.enable = true;
+systemd.services.example.serviceConfig.PrivateUsers = "managed";
+```
+
+The kernel-matched namespace broker allocates a 65,536-ID UID/GID range for
+each namespace and enforces write restrictions through the BPF LSM. This
+mode runs root services. Automatic ID mapping of mounted filesystems and
+managed namespaces for user services remain open.
 
 ## Not done
 
 | what | state |
 |---|---|
-| `PrivateUsers=`, `PrivatePIDs=`, `RemoveIPC=`, `IPAddressAllow/Deny=` (needs BPF), `DevicePolicy=`/`DeviceAllow=`, `SocketBind*=`, `RestrictFileSystems=`, `RootImage=`, resource limits of a user's service | not applied; the build warns about the ones set in `systemd.services` (`nixithos.hardening.warnUnapplied`), the database's `report.txt` has them all |
-| `.automount` | the unit is skipped, with an entry in the report |
-| a template instance that is not in the configuration (`systemctl start foo@new`) | does not start; cockpit depends on this (`cockpit-wsinstance-https@HASH.socket`). The ones named in dependencies and the ones with their own drop-in directory (`gnome-session@gnome.target.d`) are built |
+| `PrivatePIDs=`, `RemoveIPC=`, `SocketBind*=`, `RestrictFileSystems=`, `RootImage=`, resource limits of a user's service | not applied; the build warns about the ones set in `systemd.services` (`nixithos.hardening.warnUnapplied`), the database's `report.txt` has them all |
 | connman's access point (`connmanctl tether wifi`) | connman's DNS proxy cannot take port 53 on the tether interface; not investigated |
 | an emergency shell when boot fails | none |
 | boot assessment with rEFInd, or Limine without EFI | not supported (the option asserts); rEFInd could take Limine's scheme, untested |
 | `nixos-rebuild` as a command | not checked |
-| containers (`boot.isContainer`, nspawn) | not checked |
+| NixithOS itself as a container guest (`boot.isContainer`) | not checked |
 
 ## Behaviour differences
 
