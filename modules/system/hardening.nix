@@ -180,6 +180,7 @@ in
       };
       systemd.services.systemd-nsresourced = {
         description = "Namespace Resource Manager";
+        wantedBy = [ "multi-user.target" ];
         requires = [ "systemd-nsresourced.socket" ];
         after = [ "systemd-nsresourced.socket" ];
         serviceConfig = {
