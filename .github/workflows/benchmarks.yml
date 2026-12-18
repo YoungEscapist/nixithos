@@ -1,0 +1,42 @@
+name: Compare init systems
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/live-profiles]
+    paths: ['benchmarks/**']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Prepare clean source and disk space on the hosted runner
+        run: |
+          mkdir "$RUNNER_TEMP/src"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/src"
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/powershell /usr/share/swift
+          sudo chmod 666 /dev/kvm
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c
+        with:
+          extra_nix_config: |
+            sandbox = true
+            download-attempts = 6
+            max-jobs = 3
+            cores = 3
+            system-features = nixos-test benchmark big-parallel kvm
+      - name: Run measurements
+        run: |
+          cd "$RUNNER_TEMP/src"
+          lscpu | grep 'Model name'
+          nix --version
+          set -o pipefail
+          python3 benchmarks/measure.py | tee ../results.txt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: measurements
+          path: ${{ runner.temp }}/results.txt
