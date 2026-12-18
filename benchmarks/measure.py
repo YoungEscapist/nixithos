@@ -38,7 +38,7 @@ def measure(init, root, tree, pin):
                 "--arg", "nixpkgs", pin, "--argstr", "configuration", str(file)]
     file.write_text(config(init, 800))
     base, _ = build(*args)
-    size = json.loads(run("nix", "path-info", "--json", "--closure-size", base))[base]["closureSize"]
+    size = json.loads(run("nix", "path-info", "--extra-experimental-features", "nix-command", "--json", "--json-format", "1", "--closure-size", base))[base]["closureSize"]
     results = {"init": init, "bytes": size, "boots": [], "full": [], "partial": []}
     for trial in range(1, 4):
         for partial in ([False] if init == "systemd" else ([False, True] if trial % 2 else [True, False])):
@@ -59,7 +59,7 @@ def measure(init, root, tree, pin):
 if __name__ == "__main__":
     pin = run("nix-instantiate", "--eval", "--strict", "--json", "-E",
               "toString (import ./lib/nixpkgs.nix)").strip('"')
-    tree = run("nix-store", "--add", ".")
+    tree = run("nix-store", "--add", str(Path.cwd()))
     with tempfile.TemporaryDirectory() as d:
         for name in ("systemd", "s6", "dinit", "runit", "openrc", "finit"):
             measure(name, Path(d), tree, pin)
