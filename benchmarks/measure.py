@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Run from a clean source tree. No system profiles or boot entries are changed."""
+import argparse
 import json
 from pathlib import Path
 import re
@@ -55,9 +56,13 @@ def measure(init, root, tree, pin):
     print("SAMPLE", json.dumps(results), flush=True)
 
 if __name__ == "__main__":
+    systems = ("systemd", "s6", "dinit", "runit", "openrc", "finit")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--init", choices=systems, help="run just the selected system")
+    selection = parser.parse_args().init
     pin = run("nix-instantiate", "--eval", "--strict", "--json", "-E",
               "toString (import ./lib/nixpkgs.nix)").strip('"')
     tree = run("nix-store", "--add", str(Path.cwd()))
     with tempfile.TemporaryDirectory() as d:
-        for name in ("systemd", "s6", "dinit", "runit", "openrc", "finit"):
+        for name in ((selection,) if selection else systems):
             measure(name, Path(d), tree, pin)

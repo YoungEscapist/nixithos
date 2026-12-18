@@ -14,6 +14,14 @@ In this run dinit used the least memory. The upstream guest reached the readines
 
 We attempted all six systems. The Finit benchmark timed out waiting for the guest test shell on its first trial. It has no complete sample in this run. Both regular Finit [boot checks](compatibility.md) passed.
 
+## Finit on a separate host
+
+The [isolated rerun](https://github.com/YoungEscapist/nixithos/actions/runs/50379184756) completed all three trials. GitHub assigned a different processor (AMD EPYC 7763, Nix 2.36.1). Compare within this set only. The first timeout remains unexplained. [Raw Finit samples](../benchmarks/26.11-finit.json)
+
+| System | Uptime at ready (s) | Used (MiB) | Processes | Closure (MiB) | Full (s) | Partial (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Finit | 21.84 | 257.5 | 160 | 1137.3 | 23.00 | 23.06 |
+
 ## What the numbers cover
 
 * **Boot and idle** use the minimal NixOS profile, the same pinned [26.11 package set](../lib/nixpkgs.json), two vCPUs and 1536 MiB of guest RAM. The first row uses upstream NixOS. The others use NixithOS in the default replacement mode. The driver reads guest uptime when it observes `multi-user.target`. This includes test-driver readiness and polling delay. Firmware and desktop startup are outside this metric.
@@ -35,8 +43,10 @@ cd ../compare
 python3 benchmarks/measure.py | tee ../results.txt
 ```
 
+To repeat only the Finit workload from a clean checkout of current main, run `python3 benchmarks/measure.py --init finit`.
+
 Each `SAMPLE` line holds one system. The boot triples contain seconds, KiB and process count. The other fields are bytes and seconds. Use a fresh store for the same cache conditions. Re-running identical builds in an existing store may reuse finished derivations.
 
 ## Как читать результаты
 
-В первой строке обычный NixOS, ниже четыре конфигурации NixithOS на том же наборе пакетов. В этом прогоне тест Finit не дождался запуска оболочки, хотя обе обычные проверки загрузки прошли. В таблице приведены медианы трёх запусков. Время загрузки измерено по часам гостевой системы при обнаружении `multi-user.target`. Память и число процессов измерены ещё через десять секунд. Размер полного набора зависимостей приведён в МиБ для отдельной минимальной системы с SSH. Последние две колонки показывают время полной и частичной пересборки при смене порта SSH без активации. Цифры зависят от загрузки хоста и состояния кеша. Для сравнения конкретных компьютеров и графических окружений нужны отдельные замеры.
+В первой строке обычный NixOS, ниже четыре конфигурации NixithOS на том же наборе пакетов. В этом прогоне тест Finit не дождался запуска оболочки, хотя обе обычные проверки загрузки прошли. На отдельной машине с другим процессором Finit прошёл три раза. Его результаты вынесены во вторую таблицу. В таблицах приведены медианы трёх запусков. Время загрузки измерено по часам гостевой системы при обнаружении `multi-user.target`. Память и число процессов измерены ещё через десять секунд. Размер полного набора зависимостей приведён в МиБ для отдельной минимальной системы с SSH. Последние две колонки показывают время полной и частичной пересборки при смене порта SSH без активации. Цифры зависят от загрузки хоста и состояния кеша. Для сравнения конкретных компьютеров и графических окружений нужны отдельные замеры.
