@@ -3,72 +3,94 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>NixithOS</title>
+<title>NixithOS — NixOS без systemd</title>
 <meta name="description" content="NixithOS использует модули NixOS без systemd и добавляет nixtui, частичные пересборки и подписанные каналы Nixpkgs.">
 <link rel="icon" type="image/png" href="../favicon.png">
-<link rel="alternate" hreflang="en" href="https://youngescapist.github.io/nixithos/">
-<link rel="alternate" hreflang="ru" href="https://youngescapist.github.io/nixithos/ru/">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Golos+Text:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="alternate" hreflang="en" href="../">
+<link rel="alternate" hreflang="ru" href="../ru/">
+<meta property="og:title" content="NixithOS — NixOS без systemd">
+<meta property="og:type" content="website">
+<meta property="og:description" content="Сохрани модули NixOS, выбери одну из пяти систем инициализации и пересобирай службы по отдельности через nixith.">
+<link rel="stylesheet" href="../fonts.css">
 <link rel="stylesheet" href="../style.css">
+<script defer src="../site.js"></script>
 </head>
-<body>
+<body id="top">
 <div class="wrap">
   <header class="top">
     <a class="brand" href="#top"><img src="../img/mark.png" alt="">NixithOS</a>
-    <nav aria-label="Разделы">
-      <ul>
-        <li><a href="#diff">Отличия</a></li>
-        <li><a href="#nixith">nixith</a></li>
-        <li><a href="#install">Установщик</a></li>
-        <li><a href="#download">Скачать</a></li>
-        <li><a href="https://github.com/YoungEscapist/nixithos">GitHub</a></li>
-        <li><a class="lang" href="../" hreflang="en" lang="en">EN</a></li>
-      </ul>
+    <button class="menu" aria-controls="sections" aria-expanded="false" hidden>Меню</button>
+    <nav id="sections" aria-label="Разделы">
+      <a href="#diff">Обзор</a>
+      <a href="#nixith">nixith</a>
+      <a href="#install">Установщик</a>
+      <a href="#download">Скачать</a>
+      <a href="https://github.com/YoungEscapist/nixithos">GitHub</a>
     </nav>
+    <a class="lang" href="../" lang="en">English</a>
   </header>
-
-  <main id="top">
+  <main>
     <div class="hero">
       <div>
-        <p class="eyebrow">26.11 stable / 27.05 unstable · s6 / dinit / runit / OpenRC / Finit* · x86_64</p>
-        <h1>NixOS без&nbsp;systemd</h1>
-        <p class="lead">Пакеты и модули NixOS с s6, dinit, runit, OpenRC или Finit на выбор. Управляйте пакетами, службами и поколениями системы через <code>nixtui</code>.</p>
+        <p class="eyebrow">Linux / x86_64</p>
+        <h1>NixOS без <br>systemd</h1>
+        <p class="lead">Сохрани модули NixOS, выбери одну из пяти систем инициализации и пересобирай службы по отдельности через <code>nixith</code>.</p>
         <div class="actions">
-          <a class="btn primary" href="#download">Выпуски ISO</a>
-          <a class="btn ghost" href="https://github.com/YoungEscapist/nixithos">Исходники</a>
+          <a class="btn primary" href="#download">Скачать ISO <svg width="18" height="18" aria-hidden="true" viewBox="0 0 18 18"><path d="M9 2v12m-5-5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a>
+          <a class="btn ghost" href="https://github.com/YoungEscapist/nixithos">Исходный код</a>
         </div>
       </div>
-      <img class="mark" src="../img/mark.png" width="640" height="640" alt="Знак NixithOS: шестиугольник между двумя развилками, скобки по бокам, пунктирные оси">
+      <div class="switchboard">
+        <p class="prompt">Выбери систему инициализации</p>
+        <div class="diagram">
+          <img class="mark" src="../img/mark.png" width="640" height="640" alt="">
+          <svg class="wires" viewBox="0 0 120 240" preserveAspectRatio="none" fill="none" aria-hidden="true">
+            <path d="M0 120H18L60 24H120"/>
+            <path d="M0 120H36L64 72H120"/>
+            <path d="M0 120H120"/>
+            <path d="M0 120H36L64 168H120"/>
+            <path d="M0 120H18L60 216H120"/>
+          </svg>
+          <div class="inits" role="group" aria-label="Пример настройки">
+            <button type="button" aria-pressed="true" data-name="s6" data-pid="s6-svscan">s6</button>
+            <button type="button" aria-pressed="false" data-name="dinit" data-pid="dinit">dinit</button>
+            <button type="button" aria-pressed="false" data-name="runit" data-pid="runit">runit</button>
+            <button type="button" aria-pressed="false" data-name="openrc" data-pid="openrc-init">OpenRC</button>
+            <button type="button" aria-pressed="false" data-name="finit" data-pid="finit">Finit</button>
+          </div>
+        </div>
+        <div class="sample" aria-live="polite">
+          <code>nixithos.init = <b>"s6"</b>;</code>
+          <span>PID 1 <strong>s6-svscan</strong></span>
+        </div>
+      </div>
     </div>
-
     <section id="diff">
       <div class="sec-head">
         <h2>Что изменилось</h2>
-        <p>NixithOS добавляет к NixOS частичную пересборку системы, терминальную панель, подписанные каналы Nixpkgs, графы зависимостей служб и инструменты для повторной сборки сохранённых поколений. Совместимые пакеты можно брать из бинарного кэша Nixpkgs.</p>
+        <p>В терминальной панели nixtui можно управлять службами, пакетами и поколениями системы. NixithOS поддерживает подписанные каналы Nixpkgs, графы зависимостей и повторную сборку сохранённых поколений.</p>
       </div>
-      <div class="table-box">
+      <div class="table-box" tabindex="0">
         <table>
           <thead><tr><th scope="col"></th><th scope="col">NixOS</th><th scope="col">NixithOS</th></tr></thead>
           <tbody>
             <tr><td>PID 1</td><td>systemd</td><td>s6-svscan, dinit, runit, openrc-init или finit</td></tr>
-            <tr><td>Службы</td><td>systemd-юниты</td><td>сервисы s6, dinit, runit, OpenRC или Finit; юниты модулей nixpkgs переводит <code>unitc</code></td></tr>
+            <tr><td>Службы</td><td>systemd-юниты</td><td>сервисы s6, dinit, runit, OpenRC или Finit, созданные <code>unitc</code></td></tr>
             <tr><td>Сеансы</td><td>systemd-logind</td><td>elogind</td></tr>
             <tr><td>Пересборка</td><td><code>nixos-rebuild switch</code></td><td><code>nixith switch</code>, можно частично через <code>--only</code></td></tr>
             <tr><td>Загрузчик</td><td>systemd-boot, GRUB</td><td>systemd-boot, GRUB, rEFInd, Limine</td></tr>
             <tr><td>Пакеты</td><td>nixpkgs</td><td>nixpkgs и инструменты NixithOS</td></tr>
-            <tr><td>configuration.nix</td><td class="same">модули NixOS</td><td class="same">те же модули</td></tr>
+            <tr><td>configuration.nix</td><td class="same">модули NixOS</td><td class="same">модули NixOS с ограничениями совместимости</td></tr>
           </tbody>
         </table>
       </div>
-      <p class="note">Модули nixpkgs по-прежнему описывают службы как <code>systemd.services.*</code>. NixithOS собирает из этих описаний сервисы s6, dinit, runit, OpenRC или Finit, поэтому <code>services.openssh.enable = true</code> работает без правок. Какая init-система запускает машину — одна строка, <code>nixithos.init = "dinit";</code>, или шаг установщика.</p>
+      <p class="note">Модули NixOS описывают службы через <code>systemd.services</code>. При сборке <code>unitc</code> переводит эти описания в формат выбранного менеджера. Для SSH подойдёт привычная строка <code>services.openssh.enable = true;</code>.</p>
     </section>
 
     <section id="nixith">
       <div class="sec-head">
-        <h2>Команда nixith</h2>
-        <p>Замена nixos-rebuild. Применяет конфигурацию целиком или одну её ветку.</p>
+        <h2>Пересборка одной службы</h2>
+        <p>Измени настройки OpenSSH в configuration.nix и примени только эту ветку. Команда nixith parts покажет состав текущего поколения.</p>
       </div>
       <div class="split">
 <pre class="term"><span class="p">$ </span>sudo nixith switch --only services.openssh
@@ -94,45 +116,31 @@
     <section id="install">
       <div class="sec-head">
         <h2>Установщик</h2>
-        <p>Образ сам запускает установщик: небольшую программу в консоли, на русском или английском, со скриншотом каждого варианта. Семнадцать коротких шагов, и до подтверждения итога на диск ничего не пишется.</p>
+        <p>Оба образа используют один установщик на русском и английском языках. Выбери профиль developer с инструментами разработки, gaming с играми или пропусти этот шаг. Автоматическая разметка сотрёт выбранный диск после подтверждения.</p>
       </div>
       <div class="shots">
-        <figure class="wide">
-          <a href="../img/tui-welcome.webp"><img src="../img/tui-welcome.webp" width="1280" height="800" alt="Приветствие установщика: знак NixithOS символами, шаги слева, выбор языка"></a>
-          <figcaption><b>Приветствие.</b> Сначала язык; колонка слева показывает все шаги и где вы сейчас.</figcaption>
-        </figure>
         <figure>
-          <a href="../img/tui-network.webp"><img src="../img/tui-network.webp" width="1280" height="800" loading="lazy" alt="Шаг «Сеть»: скрытая сеть Wi-Fi с WPA Enterprise (802.1X), заполнены метод, логин и пароль, ниже необязательные поля"></a>
-          <figcaption><b>Сеть.</b> Кабель подключается сам. Подключение — форма, а не один пароль: WPA2, WPA3, WEP или 802.1X с логином, скрытые сети, кабель с адресом, DNS и MAC вручную, DSL / PPPoE. Подключение остаётся в установленной системе.</figcaption>
+          <a id="screenshot" href="../img/live.webp"><img src="../img/live.webp" width="1280" height="800" loading="lazy" alt="IWC + Caelestia"></a>
         </figure>
-        <figure>
-          <a href="../img/tui-timezone.webp"><img src="../img/tui-timezone.webp" width="1280" height="800" loading="lazy" alt="Шаг «Часовой пояс», поиск сужен до Берлина"></a>
-          <figcaption><b>Часовой пояс.</b> Наберите город, чтобы найти его; ниже — который там час.</figcaption>
-        </figure>
-        <figure>
-          <a href="../img/tui-user.webp"><img src="../img/tui-user.webp" width="1280" height="800" loading="lazy" alt="Шаг «Пользователь», заполненный для Ады Лавлейс"></a>
-          <figcaption><b>Пользователь.</b> Логин составляется из имени (кириллица транслитерируется); тот же пароль можно дать root.</figcaption>
-        </figure>
-        <figure>
-          <a href="../img/tui-init.webp"><img src="../img/tui-init.webp" width="1280" height="800" loading="lazy" alt="Шаг «Init-система»: выбран dinit, выше s6, внизу описание dinit"></a>
-          <figcaption><b>Init-система.</b> s6, dinit, runit, OpenRC или Finit.</figcaption>
-        </figure>
-        <figure>
-          <a href="../img/tui-summary.webp"><img src="../img/tui-summary.webp" width="1280" height="800" loading="lazy" alt="Шаг «Итог»: все ответы, среди них init-система dinit, и диск, который будет стёрт"></a>
-          <figcaption><b>Итог.</b> Все ответы на одном экране и то, что будет стёрто.</figcaption>
-        </figure>
-        <figure>
-          <a href="../img/tui-install.webp"><img src="../img/tui-install.webp" width="1280" height="800" loading="lazy" alt="Шаг «Установка» в процессе: этапы, слайд о том, как добавить стол, со скриншотом экрана входа ly, последние строки журнала"></a>
-          <figcaption><b>Установка.</b> Следите за этапами установки и открывайте журнал клавишей Tab.</figcaption>
-        </figure>
+        <div class="gallery">
+          <a href="../img/live.webp" aria-current="true">IWC + Caelestia</a>
+          <a href="../img/iwc.webp" aria-current="false">Рабочий стол live</a>
+          <a href="../img/welcome.webp" aria-current="false">Приветствие</a>
+          <a href="../img/tui-channel.webp" aria-current="false">Канал обновлений</a>
+          <a href="../img/tui-desktop.webp" aria-current="false">Рабочий стол</a>
+          <a href="../img/tui-init.webp" aria-current="false">Система инициализации</a>
+          <a href="../img/tui-profile.webp" aria-current="false">Профиль пакетов</a>
+          <a class="tour" href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261218.1/nixithos-tour.mp4">Скачать обзор · MP4</a>
+        </div>
       </div>
       <div class="choices">
         <div class="choice">
           <h3>Рабочий стол</h3>
           <ul>
+            <li>IWC + Caelestia <span>экспериментально</span></li>
             <li>IWC <span>входит в образ</span></li>
             <li>DWR <span>входит в образ</span></li>
-            <li>GNOME <span>50</span></li>
+            <li>GNOME</li>
             <li>KDE Plasma</li>
             <li>Hyprland</li>
             <li>niri</li>
@@ -182,6 +190,7 @@
             <li>dinit</li>
             <li>runit</li>
             <li>OpenRC</li>
+            <li>Finit <span>экспериментально</span></li>
           </ul>
         </div>
       </div>
@@ -189,40 +198,56 @@
 
     <section id="download">
       <div class="sec-head">
-        <h2>Скачать</h2>
-        <p>Один образ для UEFI и BIOS. В установщике выберите 26.11 stable или 27.05 unstable. Для 27.05 понадобится интернет. Запишите его на флешку (или положите на Ventoy) и загрузитесь с неё.</p>
+        <h2>Скачать NixithOS</h2>
+        <p>Оба образа поддерживают UEFI и BIOS. В установщике выбери 26.11 stable или 27.05 unstable. Для второго канала нужен интернет.</p>
       </div>
-      <div class="download">
-        <div>
-          <div class="actions">
-            <a class="btn primary" href="https://github.com/YoungEscapist/nixithos/releases">Выпуски ISO</a>
-            <a class="btn ghost" href="https://github.com/YoungEscapist/nixithos/releases/latest">О выпуске</a>
-          </div>
-          <p class="muted" style="margin-top:16px">Контрольная сумма — в SHA256SUMS рядом с образом. Образ можно и собрать из исходников одной командой.</p>
+      <div class="edition">
+        <div><h3>Консольный образ</h3><p>Сразу открывает установщик</p></div>
+        <a class="btn primary" href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261218.1/nixithos-26.11-x86_64-linux.iso">Скачать ISO · 1.47 GiB</a>
+      </div>
+      <div class="edition">
+        <div><h3>IWC + Caelestia</h3><p>Экспериментальный рабочий стол. Скачай обе части</p></div>
+        <div class="actions">
+          <a class="btn ghost" href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261218.1/nixithos-graphical-26.11-x86_64-linux.iso.part00">Часть 1 · 1.86 GiB</a>
+          <a class="btn ghost" href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261218.1/nixithos-graphical-26.11-x86_64-linux.iso.part01">Часть 2 · 236 MiB</a>
         </div>
-<pre class="term"><span class="p">$ </span>sha256sum -c SHA256SUMS
-<span class="p">$ </span>sudo dd if=nixithos-26.11-x86_64-linux.iso \
-      of=/dev/sdX bs=4M status=progress
-<span class="c"># или из исходников:</span>
-<span class="p">$ </span>nix-build -A iso</pre>
       </div>
+      <details>
+        <summary>Как собрать графический ISO и сверить SHA-256</summary>
+        <p>Сохрани обе части и SHA256SUMS в отдельный каталог. В Linux выполни команды из этого каталога. Для консольного ISO достаточно последней команды. Проверь, что у целого ISO стоит отметка OK.</p>
+        <pre class="term">iso=nixithos-graphical-26.11-x86_64-linux.iso
+cat "$iso.part00" "$iso.part01" &gt; "$iso"
+sha256sum --ignore-missing -c SHA256SUMS</pre>
+      </details>
+      <details>
+        <summary>Сборка из исходников и запуск в QEMU</summary>
+        <p>В каталоге проекта с Nix и KVM собери консольный образ и запусти его без дисков компьютера. Для рабочего стола замени iso на graphical в первой команде.</p>
+        <pre class="term">nix-build -A iso
+qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 5G -vga virtio -nic none -boot d -cdrom result/iso/*.iso</pre>
+      </details>
+      <p class="resources"><a href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261218.1/SHA256SUMS">SHA256SUMS</a><a href="https://github.com/YoungEscapist/nixithos/releases/latest">О релизе</a><a href="https://github.com/YoungEscapist/nixithos/releases">Все релизы</a></p>
     </section>
-
     <section id="tests">
       <div class="sec-head">
-        <h2>Тесты</h2>
-        <p>Каждая часть init проверяется в виртуальной машине, так же как в NixOS.</p>
+        <h2>Проверки загрузки</h2>
+        <p>GitHub Actions проверяет загрузку с пятью системами инициализации на обоих каналах.</p>
       </div>
-      <ul class="tests">
+      <div class="actions">
+        <a class="btn ghost" href="https://github.com/YoungEscapist/nixithos/blob/main/docs/compatibility.md">Матрица проверок</a>
+        <a class="btn ghost" href="https://github.com/YoungEscapist/nixithos/blob/main/docs/benchmarks.md">Замеры</a>
+        <a class="btn ghost" href="https://github.com/YoungEscapist/nixithos/discussions/3">Отчёты об оборудовании</a>
+        <a class="btn ghost" href="https://github.com/YoungEscapist/nixithos/blob/main/docs/ru/manual.md">Руководство</a>
+      </div>
+      <details><summary>Другие проверки в репозитории</summary><ul class="tests">
         <li>boot</li><li>units</li><li>switch</li><li>login</li><li>replace</li><li>elogind</li>
         <li>user-services</li><li>bootloader</li><li>sandbox</li><li>hardening</li><li>rollback</li><li>timesync</li><li>module</li>
-      </ul>
+      </ul></details>
     </section>
   </main>
 
   <footer>
-    <span>NixithOS основана на NixOS и nixpkgs и не связана с проектом NixOS.</span>
-    <span>MIT · <a href="https://github.com/YoungEscapist/nixithos">YoungEscapist/nixithos</a></span>
+    <span>NixithOS — независимый дистрибутив на базе NixOS и Nixpkgs.</span>
+    <span><a href="https://github.com/YoungEscapist/nixithos/blob/main/LICENSE">MIT</a> · <a href="https://github.com/YoungEscapist/nixithos">YoungEscapist/nixithos</a></span>
   </footer>
 </div>
 </body>
