@@ -26,7 +26,7 @@ qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 5G -vga virtio \
 ```
 
 * **Console** opens the installer. Press F1 for the manual or F10 for a shell. Preview a plan with `nixith-installer --dry`.
-* **Graphical** starts IWC with Caelestia. Follow the assembly instructions in the release and substitute the graphical ISO after `-cdrom`. Press Enter to install or Space then Enter to explore. Super+Enter opens a terminal.
+* [**Graphical ISO · 2.09 GiB**](https://13.143.234.233/nixithos/26.11-20261218.1/nixithos-graphical-26.11-x86_64-linux.iso) starts IWC with Caelestia. Download the single ISO and verify it with the same SHA256SUMS file. Use its name after `-cdrom`. Press Enter to open the installer or Space then Enter to explore. Super+Enter opens a terminal.
 * **26.11 stable** is the default. **27.05 unstable** requires networking. Extra packages may need a download on either channel. rEFInd is available on 26.11 with UEFI.
 
 Automatic partitioning erases the selected disk during a real install. [Disk layout, LUKS2 and btrfs](docs/installer-disk.md) · [Developer, gaming and custom profiles](docs/profiles.md)

@@ -203,21 +203,16 @@
       </div>
       <div class="edition">
         <div><h3>Консольный образ</h3><p>Сразу открывает установщик</p></div>
-        <a class="btn primary" href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261218.1/nixithos-26.11-x86_64-linux.iso">Скачать ISO · 1.47 GiB</a>
+        <a class="btn primary" href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261218.1/nixithos-26.11-x86_64-linux.iso">Скачать ISO · 1,47 ГиБ</a>
       </div>
       <div class="edition">
-        <div><h3>IWC + Caelestia</h3><p>Экспериментальный рабочий стол. Скачай обе части</p></div>
-        <div class="actions">
-          <a class="btn ghost" href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261218.1/nixithos-graphical-26.11-x86_64-linux.iso.part00">Часть 1 · 1.86 GiB</a>
-          <a class="btn ghost" href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261218.1/nixithos-graphical-26.11-x86_64-linux.iso.part01">Часть 2 · 236 MiB</a>
-        </div>
+        <div><h3>IWC + Caelestia</h3><p>Экспериментальный рабочий стол · прямая загрузка</p></div>
+        <a class="btn primary" href="https://13.143.234.233/nixithos/26.11-20261218.1/nixithos-graphical-26.11-x86_64-linux.iso">Скачать ISO · 2,09 ГиБ</a>
       </div>
       <details>
-        <summary>Как собрать графический ISO и сверить SHA-256</summary>
-        <p>Сохрани обе части и SHA256SUMS в отдельный каталог. В Linux выполни команды из этого каталога. Для консольного ISO достаточно последней команды. Проверь, что у целого ISO стоит отметка OK.</p>
-        <pre class="term">iso=nixithos-graphical-26.11-x86_64-linux.iso
-cat "$iso.part00" "$iso.part01" &gt; "$iso"
-sha256sum --ignore-missing -c SHA256SUMS</pre>
+        <summary>Проверка ISO по SHA-256</summary>
+        <p>Сохрани образ и SHA256SUMS в отдельный каталог. В Linux выполни в нём команду ниже. Рядом с именем ISO должна появиться отметка OK.</p>
+        <pre class="term">sha256sum --ignore-missing -c SHA256SUMS</pre>
       </details>
       <details>
         <summary>Сборка из исходников и запуск в QEMU</summary>

@@ -206,18 +206,13 @@
         <a class="btn primary" href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261218.1/nixithos-26.11-x86_64-linux.iso">Download ISO · 1.47 GiB</a>
       </div>
       <div class="edition">
-        <div><h3>IWC + Caelestia</h3><p>Experimental live desktop. Download both parts</p></div>
-        <div class="actions">
-          <a class="btn ghost" href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261218.1/nixithos-graphical-26.11-x86_64-linux.iso.part00">Part 1 · 1.86 GiB</a>
-          <a class="btn ghost" href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261218.1/nixithos-graphical-26.11-x86_64-linux.iso.part01">Part 2 · 236 MiB</a>
-        </div>
+        <div><h3>IWC + Caelestia</h3><p>Experimental live desktop · direct download</p></div>
+        <a class="btn primary" href="https://13.143.234.233/nixithos/26.11-20261218.1/nixithos-graphical-26.11-x86_64-linux.iso">Download ISO · 2.09 GiB</a>
       </div>
       <details>
-        <summary>Join the desktop image and verify SHA-256</summary>
-        <p>Save both parts and SHA256SUMS in a new directory. On Linux run these commands there. For the console ISO only the last command is needed. Look for OK next to the complete ISO.</p>
-        <pre class="term">iso=nixithos-graphical-26.11-x86_64-linux.iso
-cat "$iso.part00" "$iso.part01" &gt; "$iso"
-sha256sum --ignore-missing -c SHA256SUMS</pre>
+        <summary>Verify the downloaded ISO</summary>
+        <p>Save the ISO and SHA256SUMS in a new directory. On Linux, run this command there and look for OK next to the ISO filename.</p>
+        <pre class="term">sha256sum --ignore-missing -c SHA256SUMS</pre>
       </details>
       <details>
         <summary>Build from source or try QEMU</summary>
