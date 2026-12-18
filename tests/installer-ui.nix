@@ -4,5 +4,6 @@ pkgs.runCommand "nixith-installer-ui" {
   nativeBuildInputs = [ pkgs.python3 ];
 } ''
   python3 ${./installer-ui.py} ${installer}/bin/nixith-installer
+  bash ${./installer-profiles.sh} ${installer}
   touch "$out"
 ''

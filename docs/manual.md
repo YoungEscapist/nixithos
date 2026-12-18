@@ -6,7 +6,9 @@ differ from those in the upstream NixOS Manual.
 
 ## Start the live image
 
-The image logs in as `nixith` and opens the installer on tty1. Close it
+The graphical image opens IWC + Caelestia. Press Enter in the welcome terminal to install or type a space and press Enter to explore. Super+Enter opens a terminal.
+
+The console image logs in as `nixith` and opens the installer on tty1. Close it
 with F10 to get a console, and start it again with `sudo nixith-installer`.
 `nixith-net` opens the network screen, and `nmtui` opens NetworkManager's
 own interface. F1 opens this manual and F2 starts a shell. Type `exit` to
@@ -20,6 +22,8 @@ and needs network access.
 The image includes IWC, an infinite-canvas Wayland compositor, and DWR,
 a lightweight tiling compositor. Both use foot and fuzzel. With console
 login, DWR starts on tty1 and IWC can be started with `nixithos-iwc-session`.
+
+Choose an optional profile before disk setup. Developer adds Git, ripgrep, jq, Make, GCC and Python. Gaming adds MangoHud, Gamescope and SuperTuxKart. Packages may require a download.
 
 The summary shows the target disk before confirmation. Automatic
 partitioning erases the entire selected disk. On UEFI it creates the EFI

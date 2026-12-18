@@ -14,8 +14,7 @@ encrypted installation; the installer does not close it automatically.
 
 Both ext4 and btrfs can be encrypted. Automatic encrypted BIOS layouts are not
 supported. Manual partitioning keeps its existing workflow and hardware scan.
-The console TUI is the project's installer. Calamares and its graphical image
-have been retired.
+The graphical and console images share this installer.
 
 When automatically formatting btrfs the installer creates:
 

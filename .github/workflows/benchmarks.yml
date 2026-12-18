@@ -1,9 +1,6 @@
 name: Compare init systems
 on:
   workflow_dispatch:
-  push:
-    branches: [feature/live-profiles]
-    paths: ['benchmarks/**']
 permissions:
   contents: read
 jobs:

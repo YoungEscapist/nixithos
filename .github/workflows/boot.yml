@@ -2,10 +2,10 @@ name: Boot tests
 on:
   workflow_dispatch:
   pull_request:
-    paths-ignore: ['**.md', 'site/**', 'benchmarks/**', '.github/workflows/boot.yml']
+    paths-ignore: ['**.md', 'site/**', 'benchmarks/**']
   push:
-    branches: [main, feature/live-profiles]
-    paths-ignore: ['**.md', 'site/**', 'benchmarks/**', '.github/workflows/boot.yml']
+    branches: [main]
+    paths-ignore: ['**.md', 'site/**', 'benchmarks/**']
 permissions:
   contents: read
 concurrency:

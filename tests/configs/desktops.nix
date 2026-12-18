@@ -1,4 +1,4 @@
-# Every desktop at once, in QEMU with a screen (std VGA, software rendering),
+# Multiple desktop sessions, in QEMU with a screen (std VGA, software rendering),
 # for looking at them by hand: ly on tty1, user "yarik", password "yarik".
 #
 #   nix-build -A configs.desktops.vm && ./result/bin/run-desktops-vm
@@ -20,8 +20,8 @@
   users.users.root.initialPassword = "root";
 
   nixithos.desktop = {
-    dwl.enable = true;
-    parallax.enable = true;
+    dwr.enable = true;
+    iwc-caelestia.enable = true;
     gnome.enable = true;
     plasma.enable = true;
     hyprland.enable = true;
