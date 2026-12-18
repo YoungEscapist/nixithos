@@ -36,6 +36,14 @@ pub const DESKTOPS: &[Item] = &[
         preview: "",
     },
     Item {
+        id: "iwc-caelestia",
+        name: "IWC + Caelestia",
+        name_ru: "IWC + Caelestia",
+        en: "Experimental Wayland desktop with a dashboard (Super+A) and app launcher (Super+Space).",
+        ru: "Экспериментальный рабочий стол Wayland. Super+A открывает панель, Super+Space запускает приложения.",
+        preview: "",
+    },
+    Item {
         id: "gnome",
         name: "GNOME",
         name_ru: "GNOME",

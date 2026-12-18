@@ -1,0 +1,1338 @@
+diff --git a/components/misc/CustomShortcut.qml b/components/misc/CustomShortcut.qml
+index 9bbcf1f..358ff8b 100644
+--- a/components/misc/CustomShortcut.qml
++++ b/components/misc/CustomShortcut.qml
+@@ -1,7 +1,16 @@
+-import Quickshell.Hyprland
++import QtQuick
++import Quickshell
++import qs.services
+ 
+-// qmllint disable unresolved-type
+-GlobalShortcut {
+-    // qmllint enable unresolved-type
+-    appid: "caelestia"
++Scope {
++    id: root
++    property string name
++    property string description
++    signal pressed
++    signal released
++    Connections {
++        target: Hypr
++        function onShortcutPressed(name) { if (name === root.name) root.pressed(); }
++        function onShortcutReleased(name) { if (name === root.name) root.released(); }
++    }
+ }
+diff --git a/modules/IdleMonitors.qml b/modules/IdleMonitors.qml
+index 0ad7581..8d7d066 100644
+--- a/modules/IdleMonitors.qml
++++ b/modules/IdleMonitors.qml
+@@ -28,7 +28,7 @@ Scope {
+             return;
+ 
+         if (action === "lock")
+-            lock.lock.locked = true;
++            lock.requestLock();
+         else if (action === "unlock")
+             lock.lock.locked = false;
+         else if (typeof action === "string")
+@@ -40,11 +40,11 @@ Scope {
+     Connections {
+         function onAboutToSleep(): void {
+             if (GlobalConfig.general.idle.lockBeforeSleep)
+-                root.lock.lock.locked = true;
++                root.lock.requestLock();
+         }
+ 
+         function onLockRequested(): void {
+-            root.lock.lock.locked = true;
++            root.lock.requestLock();
+         }
+ 
+         function onUnlockRequested(): void {
+diff --git a/modules/areapicker/Picker.qml b/modules/areapicker/Picker.qml
+index 0804cfb..0e66e8a 100644
+--- a/modules/areapicker/Picker.qml
++++ b/modules/areapicker/Picker.qml
+@@ -101,8 +101,6 @@ MouseArea {
+     cursorShape: Qt.CrossCursor
+ 
+     Component.onCompleted: {
+-        Hypr.extras.refreshOptions();
+-
+         // Break binding if frozen
+         if (loader.freeze)
+             clients = clients;
+@@ -202,7 +200,7 @@ MouseArea {
+ 
+     Process {
+         running: true
+-        command: ["hyprctl", "cursorpos", "-j"]
++        command: ["iwc-caelestia", "cursor"]
+         stdout: StdioCollector {
+             onStreamFinished: {
+                 const pos = JSON.parse(text);
+diff --git a/modules/background/Background.qml b/modules/background/Background.qml
+index 9730f62..978c6a9 100644
+--- a/modules/background/Background.qml
++++ b/modules/background/Background.qml
+@@ -15,12 +15,14 @@ Variants {
+         id: win
+ 
+         required property ShellScreen modelData
++        readonly property bool externalWallpaper: Quickshell.env("IWC_PLX_WALL") === "1"
++        readonly property bool paintsWallpaper: contentItem.Config.background.wallpaperEnabled && !externalWallpaper
+ 
+         screen: modelData
+         name: "background"
+         WlrLayershell.exclusionMode: ExclusionMode.Ignore
+-        WlrLayershell.layer: contentItem.Config.background.wallpaperEnabled ? WlrLayer.Background : WlrLayer.Bottom
+-        color: contentItem.Config.background.wallpaperEnabled ? "black" : "transparent"
++        WlrLayershell.layer: paintsWallpaper ? WlrLayer.Background : WlrLayer.Bottom
++        color: paintsWallpaper ? "black" : "transparent"
+         surfaceFormat.opaque: false
+ 
+         anchors.top: true
+@@ -45,7 +47,7 @@ Variants {
+                 asynchronous: true
+ 
+                 anchors.fill: parent
+-                active: Config.background.wallpaperEnabled
++                active: Config.background.wallpaperEnabled && !win.externalWallpaper
+ 
+                 sourceComponent: Wallpaper {}
+             }
+diff --git a/modules/bar/components/OsIcon.qml b/modules/bar/components/OsIcon.qml
+index a4546fd..07c4447 100644
+--- a/modules/bar/components/OsIcon.qml
++++ b/modules/bar/components/OsIcon.qml
+@@ -1,4 +1,5 @@
+ import QtQuick
++import Quickshell
+ import Caelestia.Config
+ import qs.components
+ import qs.components.effects
+@@ -15,8 +16,7 @@ Item {
+         anchors.fill: parent
+         cursorShape: Qt.PointingHandCursor
+         onClicked: {
+-            const screenState = ShellState.forActive();
+-            screenState.launcher = !screenState.launcher;
++            Quickshell.execDetached(["fuzzel"]);
+         }
+     }
+ 
+diff --git a/modules/bar/components/workspaces/SpecialWorkspaces.qml b/modules/bar/components/workspaces/SpecialWorkspaces.qml
+index 5eb602f..74ad110 100644
+--- a/modules/bar/components/workspaces/SpecialWorkspaces.qml
++++ b/modules/bar/components/workspaces/SpecialWorkspaces.qml
+@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
+ 
+ import QtQuick
+ import Quickshell
+-import Quickshell.Hyprland
+ import Caelestia
+ import Caelestia.Components
+ import Caelestia.Config
+@@ -13,7 +12,7 @@ import qs.services
+ Item {
+     id: root
+ 
+-    required property HyprlandMonitor monitor
++    required property var monitor
+ 
+     readonly property int activeSpecialId: monitor?.lastIpcObject.specialWorkspace?.id ?? 0
+     readonly property var wsIds: {
+diff --git a/modules/bar/components/workspaces/Workspace.qml b/modules/bar/components/workspaces/Workspace.qml
+index af314c2..9722b4f 100644
+--- a/modules/bar/components/workspaces/Workspace.qml
++++ b/modules/bar/components/workspaces/Workspace.qml
+@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
+ import QtQuick
+ import QtQuick.Layouts
+ import Quickshell
+-import Quickshell.Hyprland
+ import M3Shapes
+ import Caelestia.Components
+ import Caelestia.Config
+@@ -18,7 +17,7 @@ Item {
+     required property int index
+     required property int activeWsId
+     required property int ws
+-    required property HyprlandMonitor monitor
++    required property var monitor
+ 
+     required property int displayType
+     required property bool showWindows
+@@ -27,7 +26,7 @@ Item {
+     property string occupiedLabel
+     property string label
+ 
+-    readonly property list<HyprlandToplevel> toplevels: Hypr.toplevelsForWs(ws, GlobalConfig.bar.workspaces.ignoredTags)
++    readonly property var toplevels: Hypr.toplevelsForWs(ws, GlobalConfig.bar.workspaces.ignoredTags)
+     readonly property bool isOccupied: toplevels.length > 0
+     readonly property bool hasWindows: isOccupied && showWindows && Config.bar.workspaces.maxWindowIcons > 0
+     readonly property bool focused: activeWsId === ws
+@@ -252,7 +251,7 @@ Item {
+ 
+         property string name
+         readonly property string icon: Icons.matchIconRuleList(Hypr.trimWsName(name), root.iconRules)
+-        readonly property HyprlandWorkspace wsObj: Hypr.workspaces.values.find(w => w.id === root.ws) ?? null
++        readonly property var wsObj: Hypr.workspaces.values.find(w => w.id === root.ws) ?? null
+ 
+         readonly property Connections conn: Connections {
+             function onNameChanged(): void {
+diff --git a/modules/bar/components/workspaces/Workspaces.qml b/modules/bar/components/workspaces/Workspaces.qml
+index 5352317..102d2de 100644
+--- a/modules/bar/components/workspaces/Workspaces.qml
++++ b/modules/bar/components/workspaces/Workspaces.qml
+@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
+ import QtQuick
+ import QtQuick.Effects
+ import Quickshell
+-import Quickshell.Hyprland
+ import Caelestia
+ import Caelestia.Components
+ import Caelestia.Config
+@@ -16,7 +15,7 @@ StyledClippingRect {
+     required property ShellScreen screen
+     required property bool fullscreen
+ 
+-    readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
++    readonly property var monitor: Hypr.monitorFor(screen)
+     readonly property bool onSpecial: monitor?.lastIpcObject.specialWorkspace?.name !== ""
+     readonly property int activeWsId: monitor.activeWorkspace?.id ?? 1
+     readonly property int activeWsIdx: workspaceIndex(activeWsId)
+diff --git a/modules/bar/popouts/ActiveWindow.qml b/modules/bar/popouts/ActiveWindow.qml
+index dc2ef8c..9d9eff6 100644
+--- a/modules/bar/popouts/ActiveWindow.qml
++++ b/modules/bar/popouts/ActiveWindow.qml
+@@ -83,6 +83,7 @@ Item {
+         }
+ 
+         ClippingWrapperRectangle {
++            visible: Hypr.activeToplevel?.wayland !== null
+             color: "transparent"
+             radius: Tokens.rounding.medium
+ 
+diff --git a/modules/bar/popouts/Wrapper.qml b/modules/bar/popouts/Wrapper.qml
+index c0772e6..e182815 100644
+--- a/modules/bar/popouts/Wrapper.qml
++++ b/modules/bar/popouts/Wrapper.qml
+@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
+ 
+ import QtQuick
+ import Quickshell
+-import Quickshell.Hyprland
++import qs.components.misc
+ import Quickshell.Wayland
+ import Caelestia.Config
+ import qs.components
+@@ -90,7 +90,7 @@ Item {
+         onDetachRequested: mode => root.detach(mode)
+     }
+ 
+-    HyprlandFocusGrab {
++    IwcFocusGrab {
+         active: root.isDetached
+         windows: [QsWindow.window]
+         onCleared: root.close()
+@@ -101,7 +101,7 @@ Item {
+ 
+         target: QsWindow.window
+         property: "WlrLayershell.keyboardFocus"
+-        value: WlrKeyboardFocus.OnDemand
++        value: root.isDetached ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+     }
+ 
+     Comp {
+diff --git a/modules/bar/popouts/kblayout/KbLayoutModel.qml b/modules/bar/popouts/kblayout/KbLayoutModel.qml
+index 26ab109..4b64f0b 100644
+--- a/modules/bar/popouts/kblayout/KbLayoutModel.qml
++++ b/modules/bar/popouts/kblayout/KbLayoutModel.qml
+@@ -1,225 +1,22 @@
+-pragma ComponentBehavior: Bound
+-
+ import QtQuick
+-import Quickshell.Io
+-import Caelestia
+-import Caelestia.Config
+-import Caelestia.I18n
+-
+-// TODO: handle this better later
++import qs.services
+ 
+ Item {
+-    id: model
+-
++    id: root
+     property alias visibleModel: visibleModel
+-    property string activeLabel: ""
+-    property int activeIndex: -1
+-    property var _xkbMap: ({})
+-    property bool _notifiedLimit: false
+-
+-    function start() {
+-        xkbXmlBase.running = true;
+-        getKbLayoutOpt.running = true;
+-    }
+-
++    readonly property int activeIndex: Hypr.keyboardState.active
++    readonly property string activeLabel: Hypr.kbLayoutFull
++    function start() { refresh(); }
+     function refresh() {
+-        _notifiedLimit = false;
+-        getKbLayoutOpt.running = true;
+-    }
+-
+-    function switchTo(idx) {
+-        switchProc.command = ["hyprctl", "switchxkblayout", "all", String(idx)];
+-        switchProc.running = true;
+-    }
+-
+-    function _buildXmlMap(xml) {
+-        const map = {};
+-
+-        const re = /<name>\s*([^<]+?)\s*<\/name>[\s\S]*?<description>\s*([^<]+?)\s*<\/description>/g;
+-
+-        let m;
+-        while ((m = re.exec(xml)) !== null) {
+-            const code = (m[1] || "").trim();
+-            const desc = (m[2] || "").trim();
+-            if (!code || !desc)
+-                continue;
+-            map[code] = _short(desc);
+-        }
+-
+-        if (Object.keys(map).length === 0)
+-            return;
+-
+-        _xkbMap = map;
+-
+-        if (layoutsModel.count > 0) {
+-            const tmp = [];
+-            for (let i = 0; i < layoutsModel.count; i++) {
+-                const it = layoutsModel.get(i);
+-                tmp.push({
+-                    layoutIndex: it.layoutIndex,
+-                    token: it.token,
+-                    label: _pretty(it.token)
+-                });
+-            }
+-            layoutsModel.clear();
+-            tmp.forEach(t => layoutsModel.append(t));
+-            fetchActiveLayouts.running = true;
+-        }
+-    }
+-
+-    function _short(desc) {
+-        const m = desc.match(/^(.*)\((.*)\)$/);
+-        if (!m)
+-            return desc;
+-        const lang = m[1].trim();
+-        const region = m[2].trim();
+-        const code = (region.split(/[,\s-]/)[0] || region).slice(0, 2).toUpperCase();
+-        // TRANSLATORS: %1 = language, %2 = layout code
+-        return Tr.trCtx("%1 (%2)", "keyboard layout language and code").arg(lang).arg(code);
+-    }
+-
+-    function _setLayouts(raw) {
+-        const parts = raw.split(",").map(s => s.trim()).filter(Boolean);
+-        layoutsModel.clear();
+-
+-        const seen = new Set();
+-        let idx = 0;
+-
+-        for (const p of parts) {
+-            if (seen.has(p))
+-                continue;
+-            seen.add(p);
+-            layoutsModel.append({
+-                layoutIndex: idx,
+-                token: p,
+-                label: _pretty(p)
+-            });
+-            idx++;
+-        }
+-    }
+-
+-    function _rebuildVisible() {
+         visibleModel.clear();
+-
+-        let arr = [];
+-        for (let i = 0; i < layoutsModel.count; i++)
+-            arr.push(layoutsModel.get(i));
+-
+-        arr = arr.filter(i => i.layoutIndex !== activeIndex);
+-        arr.forEach(i => visibleModel.append(i));
+-
+-        if (!GlobalConfig.utilities.toasts.kbLimit)
+-            return;
+-
+-        if (layoutsModel.count > 4) {
+-            Toaster.toast(Tr.tr("Keyboard layout limit"), Tr.tr("XKB supports only 4 layouts at a time"), "warning");
+-        }
+-    }
+-
+-    function _pretty(token) {
+-        const code = token.replace(/\(.*\)$/, "").trim();
+-        if (_xkbMap[code])
+-            // TRANSLATORS: %1 = layout code, %2 = layout name
+-            return Tr.trCtx("%1 - %2", "keyboard layout code and name").arg(code.toUpperCase()).arg(_xkbMap[code]);
+-        // TRANSLATORS: %1 = layout code, %2 = layout name
+-        return Tr.trCtx("%1 - %2", "keyboard layout code and name").arg(code.toUpperCase()).arg(code);
+-    }
+-
+-    visible: false
+-
+-    ListModel {
+-        id: visibleModel
+-    }
+-
+-    ListModel {
+-        id: layoutsModel
+-    }
+-
+-    Process {
+-        id: xkbXmlBase
+-
+-        command: ["xmllint", "--xpath", "//layout/configItem[name and description]", "/usr/share/X11/xkb/rules/base.xml"]
+-        stdout: StdioCollector {
+-            onStreamFinished: model._buildXmlMap(text)
+-        }
+-        onRunningChanged: if (!running && (typeof xkbXmlBase.exitCode !== "undefined") && xkbXmlBase.exitCode !== 0) // qmllint disable missing-property
+-            xkbXmlEvdev.running = true
+-    }
+-
+-    Process {
+-        id: xkbXmlEvdev
+-
+-        command: ["xmllint", "--xpath", "//layout/configItem[name and description]", "/usr/share/X11/xkb/rules/evdev.xml"]
+-        stdout: StdioCollector {
+-            onStreamFinished: model._buildXmlMap(text)
+-        }
+-    }
+-
+-    Process {
+-        id: getKbLayoutOpt
+-
+-        command: ["hyprctl", "-j", "getoption", "input:kb_layout"]
+-        stdout: StdioCollector {
+-            onStreamFinished: {
+-                try {
+-                    const j = JSON.parse(text);
+-                    const raw = (j?.str || j?.value || "").toString().trim();
+-                    if (raw.length) {
+-                        model._setLayouts(raw);
+-                        fetchActiveLayouts.running = true;
+-                        return;
+-                    }
+-                } catch (e) {}
+-                fetchLayoutsFromDevices.running = true;
+-            }
+-        }
+-    }
+-
+-    Process {
+-        id: fetchLayoutsFromDevices
+-
+-        command: ["hyprctl", "-j", "devices"]
+-        stdout: StdioCollector {
+-            onStreamFinished: {
+-                try {
+-                    const dev = JSON.parse(text);
+-                    const kb = dev?.keyboards?.find(k => k.main) || dev?.keyboards?.[0];
+-                    const raw = (kb?.layout || "").trim();
+-                    if (raw.length)
+-                        model._setLayouts(raw);
+-                } catch (e) {}
+-                fetchActiveLayouts.running = true;
+-            }
+-        }
+-    }
+-
+-    Process {
+-        id: fetchActiveLayouts
+-
+-        command: ["hyprctl", "-j", "devices"]
+-        stdout: StdioCollector {
+-            onStreamFinished: {
+-                try {
+-                    const dev = JSON.parse(text);
+-                    const kb = dev?.keyboards?.find(k => k.main) || dev?.keyboards?.[0];
+-                    const idx = kb?.active_layout_index ?? -1;
+-
+-                    model.activeIndex = idx >= 0 ? idx : -1;
+-                    model.activeLabel = (idx >= 0 && idx < layoutsModel.count) ? layoutsModel.get(idx).label : "";
+-                } catch (e) {
+-                    model.activeIndex = -1;
+-                    model.activeLabel = "";
+-                }
+-
+-                model._rebuildVisible();
+-            }
+-        }
+-    }
+-
+-    Process {
+-        id: switchProc
+-
+-        onRunningChanged: if (!running)
+-            fetchActiveLayouts.running = true
++        Hypr.keyboardState.layouts.forEach((name, index) => {
++            if (index !== activeIndex) visibleModel.append({ layoutIndex: index, token: name, label: name });
++        });
++    }
++    function switchTo(index) { Hypr.control("keyboard-layout " + index); }
++    ListModel { id: visibleModel }
++    Connections {
++        target: Hypr
++        function onKeyboardStateChanged() { root.refresh(); }
+     }
+ }
+diff --git a/modules/drawers/ContentWindow.qml b/modules/drawers/ContentWindow.qml
+index 212682f..4be763d 100644
+--- a/modules/drawers/ContentWindow.qml
++++ b/modules/drawers/ContentWindow.qml
+@@ -4,7 +4,7 @@ import QtQuick
+ import QtQuick.Controls
+ import QtQuick.Effects
+ import Quickshell
+-import Quickshell.Hyprland
++import qs.components.misc
+ import Quickshell.Wayland
+ import Caelestia.Blobs
+ import Caelestia.Config
+@@ -21,7 +21,7 @@ StyledWindow {
+ 
+     readonly property ScreenState screenState: ShellState.forScreen(screen)
+ 
+-    readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
++    readonly property var monitor: Hypr.monitorFor(screen)
+     readonly property bool hasSpecialWorkspace: (monitor?.lastIpcObject.specialWorkspace?.name.length ?? 0) > 0
+     readonly property bool hasFullscreenOnNormalWs: monitor?.activeWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false
+     readonly property bool hasFullscreen: {
+@@ -68,9 +68,9 @@ StyledWindow {
+     name: "drawers"
+     WlrLayershell.exclusionMode: ExclusionMode.Ignore
+     WlrLayershell.layer: (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (hasSpecialWorkspace && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
+-    WlrLayershell.keyboardFocus: screenState.launcher || screenState.session ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
++    WlrLayershell.keyboardFocus: focusGrab.active || panels.popouts.isDetached ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+ 
+-    mask: hasFullscreen ? emptyRegion : regions
++    mask: hasFullscreen ? emptyRegion : focusGrab.active || panels.popouts.isDetached ? modalRegion : regions
+ 
+     anchors.top: true
+     anchors.bottom: true
+@@ -85,6 +85,12 @@ StyledWindow {
+         CAnim {}
+     }
+ 
++    Region {
++        id: modalRegion
++        width: root.width
++        height: root.height
++    }
++
+     Region {
+         id: emptyRegion
+ 
+@@ -109,13 +115,13 @@ StyledWindow {
+         win: root
+     }
+ 
+-    HyprlandFocusGrab {
++    IwcFocusGrab {
+         id: focusGrab
+ 
+         active: {
+             const s = root.screenState;
+             const conf = root.contentItem.Config;
+-            if ((s.launcher && conf.launcher.enabled) || (s.session && conf.session.enabled) || (s.sidebar && conf.sidebar.enabled))
++            if ((s.launcher && conf.launcher.enabled) || (s.session && conf.session.enabled) || (s.sidebar && conf.sidebar.enabled) || (s.utilities && conf.utilities.enabled))
+                 return true;
+             if (!conf.dashboard.showOnHover && s.dashboard && conf.dashboard.enabled)
+                 return true;
+@@ -129,6 +135,7 @@ StyledWindow {
+             root.screenState.session = false;
+             root.screenState.sidebar = false;
+             root.screenState.dashboard = false;
++            root.screenState.utilities = false;
+             panels.popouts.hasCurrent = false;
+             bar.closeTray();
+         }
+@@ -251,6 +258,21 @@ StyledWindow {
+     Interactions {
+         id: interactions
+ 
++        onClicked: event => {
++            if (!focusGrab.active && !panels.popouts.isDetached)
++                return;
++            const inside = [panels.dashboard, panels.launcher, panels.sessionWrapper, panels.sidebar, panels.utilities, panels.popoutsWrapper].some(panel => {
++                if (!panel.visible)
++                    return false;
++                const point = panel.mapFromItem(interactions, event.x, event.y);
++                return point.x >= 0 && point.y >= 0 && point.x < panel.width && point.y < panel.height;
++            });
++            if (!inside && event.x > bar.implicitWidth) {
++                focusGrab.cleared();
++                panels.popouts.close();
++            }
++        }
++
+         screen: root.screen
+         popouts: panels.popouts
+         screenState: root.screenState
+diff --git a/modules/lock/Lock.qml b/modules/lock/Lock.qml
+index f852cb7..e07a331 100644
+--- a/modules/lock/Lock.qml
++++ b/modules/lock/Lock.qml
+@@ -4,11 +4,20 @@ import QtQuick
+ import Quickshell
+ import Quickshell.Io
+ import Quickshell.Wayland
++import Caelestia.Config
+ import qs.components.misc
+ 
+ Scope {
++    id: root
+     property alias lock: lock
+ 
++    function requestLock(): void {
++        if (GlobalConfig.lock.enabled)
++            lock.locked = true;
++        else
++            console.warn("Screen locking is disabled in this IWC session");
++    }
++
+     WlSessionLock {
+         id: lock
+ 
+@@ -45,7 +54,7 @@ Scope {
+         // qmllint enable unresolved-type
+         name: "lock"
+         description: "Lock the current session"
+-        onPressed: lock.locked = true
++        onPressed: root.requestLock()
+     }
+ 
+     // qmllint disable unresolved-type
+@@ -58,7 +67,7 @@ Scope {
+ 
+     IpcHandler {
+         function lock(): void {
+-            lock.locked = true;
++            root.requestLock();
+         }
+ 
+         function unlock(): void {
+diff --git a/modules/windowinfo/Buttons.qml b/modules/windowinfo/Buttons.qml
+index 0f11966..86a0821 100644
+--- a/modules/windowinfo/Buttons.qml
++++ b/modules/windowinfo/Buttons.qml
+@@ -124,7 +124,7 @@ ColumnLayout {
+ 
+         Loader {
+             asynchronous: true
+-            active: root.client?.lastIpcObject.floating ?? false
++            active: false
+             Layout.fillWidth: active
+             Layout.leftMargin: active ? 0 : -parent.spacing
+             Layout.rightMargin: active ? 0 : -parent.spacing
+diff --git a/modules/windowinfo/Details.qml b/modules/windowinfo/Details.qml
+index 21dbebe..01d6e80 100644
+--- a/modules/windowinfo/Details.qml
++++ b/modules/windowinfo/Details.qml
+@@ -1,6 +1,5 @@
+ import QtQuick
+ import QtQuick.Layouts
+-import Quickshell.Hyprland
+ import Caelestia.Config
+ import Caelestia.I18n
+ import qs.components
+@@ -9,7 +8,7 @@ import qs.services
+ ColumnLayout {
+     id: root
+ 
+-    required property HyprlandToplevel client
++    required property var client
+ 
+     anchors.fill: parent
+     spacing: Tokens.spacing.small
+diff --git a/modules/windowinfo/Preview.qml b/modules/windowinfo/Preview.qml
+index 7543a46..251671e 100644
+--- a/modules/windowinfo/Preview.qml
++++ b/modules/windowinfo/Preview.qml
+@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
+ import QtQuick
+ import QtQuick.Layouts
+ import Quickshell
+-import Quickshell.Hyprland
+ import Quickshell.Wayland
+ import Caelestia.Config
+ import Caelestia.I18n
+@@ -14,7 +13,7 @@ Item {
+     id: root
+ 
+     required property ShellScreen screen
+-    required property HyprlandToplevel client
++    required property var client
+ 
+     Layout.preferredWidth: preview.implicitWidth + Tokens.padding.extraLargeIncreased
+     Layout.fillHeight: true
+@@ -28,7 +27,7 @@ Item {
+         anchors.topMargin: Tokens.padding.large
+         anchors.bottomMargin: Tokens.spacing.medium
+ 
+-        implicitWidth: view.implicitWidth
++        implicitWidth: root.client?.wayland ? view.implicitWidth : 320
+ 
+         color: Colours.tPalette.m3surfaceContainer
+         radius: Tokens.rounding.medium
+@@ -36,7 +35,7 @@ Item {
+         Loader {
+             asynchronous: true
+             anchors.centerIn: parent
+-            active: !root.client
++            active: !root.client?.wayland
+ 
+             sourceComponent: ColumnLayout {
+                 spacing: 0
+@@ -50,14 +49,17 @@ Item {
+ 
+                 StyledText {
+                     Layout.alignment: Qt.AlignHCenter
+-                    text: Tr.tr("No active client")
++                    text: root.client ? Tr.tr("Preview unavailable") : Tr.tr("No active client")
+                     color: Colours.palette.m3outline
+                     font: Tokens.font.body.builders.large.size(28).weight(Font.Medium).build()
+                 }
+ 
+                 StyledText {
+                     Layout.alignment: Qt.AlignHCenter
+-                    text: Tr.tr("Try switching to a window")
++                    text: root.client ? Tr.tr("Per-window capture is not supported by this backend") : Tr.tr("Try switching to a window")
++                    width: 280
++                    wrapMode: Text.WordWrap
++                    horizontalAlignment: Text.AlignHCenter
+                     color: Colours.palette.m3outline
+                     font: Tokens.font.body.large
+                 }
+diff --git a/modules/windowinfo/WindowInfo.qml b/modules/windowinfo/WindowInfo.qml
+index a3e039e..4dbb6c7 100644
+--- a/modules/windowinfo/WindowInfo.qml
++++ b/modules/windowinfo/WindowInfo.qml
+@@ -1,7 +1,6 @@
+ import QtQuick
+ import QtQuick.Layouts
+ import Quickshell
+-import Quickshell.Hyprland
+ import Caelestia.Config
+ import qs.components
+ import qs.services
+@@ -10,7 +9,7 @@ Item {
+     id: root
+ 
+     required property ShellScreen screen
+-    required property HyprlandToplevel client
++    required property var client
+ 
+     implicitWidth: child.implicitWidth
+     implicitHeight: screen.height * Tokens.sizes.winfo.heightMult
+diff --git a/services/Colours.qml b/services/Colours.qml
+index 0b64400..a6b6736 100644
+--- a/services/Colours.qml
++++ b/services/Colours.qml
+@@ -25,8 +25,6 @@ Singleton {
+     readonly property Transparency transparency: Transparency {}
+     readonly property alias wallLuminance: analyser.luminance
+ 
+-    property bool cooldownPending
+-    property real lastBaseTransparency
+ 
+     function getLuminance(c: color): real {
+         if (c.r == 0 && c.g == 0 && c.b == 0)
+@@ -82,37 +80,6 @@ Singleton {
+         Quickshell.execDetached(["caelestia", "scheme", "set", "--notify", "-m", mode]);
+     }
+ 
+-    function reloadHyprRules(): void {
+-        let rule, trEnabled;
+-        if (Hypr.usingLua) {
+-            rule = `eval hl.layer_rule({ match = { namespace = "caelestia-drawers" }, %1 = %2 })`;
+-            trEnabled = transparency.enabled;
+-        } else {
+-            rule = "keyword layerrule %1 %2, match:namespace caelestia-drawers";
+-            trEnabled = transparency.enabled ? 1 : 0;
+-        }
+-        Hypr.extras.batchMessage([rule.arg("blur").arg(trEnabled), rule.arg("ignore_alpha").arg(Math.max(0, transparency.base - 0.03))]);
+-    }
+-
+-    function requestReloadHyprRules(): void {
+-        if (cooldownTimer.running) {
+-            root.cooldownPending = true;
+-        } else {
+-            root.reloadHyprRules();
+-            cooldownTimer.restart();
+-        }
+-    }
+-
+-    Component.onCompleted: root.requestReloadHyprRules()
+-
+-    Connections {
+-        function onConfigReloaded(): void {
+-            root.reloadHyprRules();
+-        }
+-
+-        target: Hypr
+-    }
+-
+     FileView {
+         path: `${Paths.state}/scheme.json`
+         watchChanges: true
+@@ -126,44 +93,11 @@ Singleton {
+         source: Wallpapers.current
+     }
+ 
+-    Timer {
+-        id: cooldownTimer
+-
+-        interval: 30
+-        onTriggered: {
+-            if (root.cooldownPending) {
+-                root.cooldownPending = false;
+-                root.reloadHyprRules();
+-                restart();
+-            }
+-        }
+-    }
+-
+-    Timer {
+-        id: cAnimCompleteTimer
+-
+-        interval: Tokens.anim.durations.expressiveSlowEffects
+-        onTriggered: root.requestReloadHyprRules()
+-    }
+-
+     component Transparency: QtObject {
+         readonly property bool enabled: Tokens.transparency.enabled
+         readonly property real base: Math.max(0, Math.min(1, Tokens.transparency.base - (root.light ? 0.1 : 0)))
+         readonly property real layers: Math.max(0, Math.min(1, Tokens.transparency.layers))
+ 
+-        onEnabledChanged: {
+-            if (enabled)
+-                root.requestReloadHyprRules();
+-            else
+-                cAnimCompleteTimer.start();
+-        }
+-        onBaseChanged: {
+-            if (root.lastBaseTransparency > base)
+-                root.requestReloadHyprRules();
+-            else
+-                cAnimCompleteTimer.start();
+-            root.lastBaseTransparency = base;
+-        }
+     }
+ 
+     component M3TPalette: QtObject {
+diff --git a/services/GameMode.qml b/services/GameMode.qml
+index 358ea39..cdf5106 100644
+--- a/services/GameMode.qml
++++ b/services/GameMode.qml
+@@ -14,27 +14,18 @@ Singleton {
+     property alias enabled: props.enabled
+ 
+     function setDynamicConfs(): void {
+-        Hypr.extras.applyOptions({
+-            "animations:enabled": 0,
+-            "decoration:shadow:enabled": 0,
+-            "decoration:blur:enabled": 0,
+-            "general:gaps_in": 0,
+-            "general:gaps_out": 0,
+-            "general:border_size": 1,
+-            "decoration:rounding": 0,
+-            "general:allow_tearing": 1
+-        });
++        Hypr.control("animations off");
+     }
+ 
+     onEnabledChanged: {
+         if (enabled) {
+             setDynamicConfs();
+             if (GlobalConfig.utilities.toasts.gameModeChanged)
+-                Toaster.toast(Tr.tr("Game mode enabled"), Tr.tr("Disabled Hyprland animations, blur, gaps and shadows"), "gamepad");
++                Toaster.toast(Tr.tr("Game mode enabled"), Tr.tr("IWC animations disabled"), "gamepad");
+         } else {
+-            Hypr.extras.message("reload");
++            Hypr.control("reload");
+             if (GlobalConfig.utilities.toasts.gameModeChanged)
+-                Toaster.toast(Tr.tr("Game mode disabled"), Tr.tr("Hyprland settings restored"), "gamepad");
++                Toaster.toast(Tr.tr("Game mode disabled"), Tr.tr("IWC session settings restored"), "gamepad");
+         }
+     }
+ 
+diff --git a/services/Hypr.qml b/services/Hypr.qml
+index 402417b..ed6c8e5 100644
+--- a/services/Hypr.qml
++++ b/services/Hypr.qml
+@@ -2,224 +2,245 @@ pragma Singleton
+ 
+ import QtQuick
+ import Quickshell
+-import Quickshell.Hyprland
+ import Quickshell.Io
+-import Caelestia.I18n
+-import Caelestia.Services
+-import qs.components.misc
++import qs.services
+ 
+ Singleton {
+     id: root
+ 
+-    readonly property var toplevels: Hyprland.toplevels
+-    readonly property var workspaces: Hyprland.workspaces
+-    readonly property var monitors: Hyprland.monitors
+-    readonly property bool usingLua: Hyprland.usingLua
+-
+-    readonly property HyprlandToplevel activeToplevel: {
+-        const t = Hyprland.activeToplevel;
+-        return t?.workspace?.name.startsWith("special:") || Hyprland.focusedWorkspace?.toplevels.values.length > 0 ? t : null;
+-    }
+-    readonly property HyprlandWorkspace focusedWorkspace: Hyprland.focusedWorkspace
+-    readonly property HyprlandMonitor focusedMonitor: Hyprland.focusedMonitor
++    readonly property bool usingLua: false
++    readonly property QtObject monitors: QtObject { property var values: [] }
++    readonly property QtObject workspaces: QtObject { property var values: [] }
++    readonly property QtObject toplevels: QtObject { property var values: [] }
++    property QtObject focusedMonitor: null
++    readonly property QtObject focusedWorkspace: focusedMonitor?.activeWorkspace ?? null
++    property QtObject activeToplevel: null
+     readonly property int activeWsId: focusedWorkspace?.id ?? 1
+-
+-    readonly property HyprKeyboard keyboard: extras.devices.keyboards.find(kb => kb.main) ?? null
+-    readonly property bool capsLock: keyboard?.capsLock ?? false
+-    readonly property bool numLock: keyboard?.numLock ?? false
+-    readonly property string defaultKbLayout: keyboard?.layout.split(",")[0] ?? "??"
+-    readonly property string kbLayoutFull: keyboard?.activeKeymap ?? Tr.trCtx("Unknown", "keyboard layout")
+-    readonly property string kbLayout: kbMap.get(kbLayoutFull) ?? "??"
+-    readonly property var kbMap: new Map()
+-
+-    readonly property alias extras: extras
+-    readonly property alias options: extras.options
+-    readonly property alias devices: extras.devices
+-
++    property var monitorObjects: ({})
++    property var workspaceObjects: ({})
++    property var clientObjects: ({})
++    property var cursor: [0, 0]
++    property bool connected: false
++    property int animationDuration: 180
++    property var keyboardState: ({ layouts: [], active: 0, capsLock: false, numLock: false })
++    readonly property string kbLayoutFull: keyboardState.layouts[keyboardState.active] ?? "Keyboard"
++    readonly property string kbLayout: kbLayoutFull.startsWith("English") ? "en" : kbLayoutFull.startsWith("Russian") ? "ru" : kbLayoutFull.slice(0, 2).toLowerCase()
++    readonly property string defaultKbLayout: kbLayout
++    readonly property bool capsLock: keyboardState.capsLock
++    readonly property bool numLock: keyboardState.numLock
+     property string lastSpecialWorkspace: ""
++    readonly property var options: ({ "general:border_size": focusedMonitor?.canvas ? 0 : 2, "decoration:rounding": 0, "animations:enabled": animationDuration > 0 ? 1 : 0 })
+ 
+     signal configReloaded
++    signal shortcutPressed(string name)
++    signal shortcutReleased(string name)
+ 
+-    function dispatch(request: string): void {
+-        Hyprland.dispatch(request);
++    function control(command) {
++        Quickshell.execDetached(["iwc", "--control", command]);
+     }
+ 
+-    function focusWorkspace(ws: var): void {
+-        dispatch(usingLua ? `hl.dsp.focus({ workspace = "${ws}" })` : `workspace ${ws}`);
++    function focusWorkspace(value) {
++        const number = Number(value);
++        if (number > 0) Quickshell.execDetached(["iwc-caelestia", "workspace", String(Math.floor((number - 1) / 9)), String(((number - 1) % 9) + 1)]);
+     }
+ 
+-    function toggleSpecial(name: string): void {
+-        dispatch(usingLua ? `hl.dsp.workspace.toggle_special("${name}")` : `togglespecialworkspace ${name}`);
++    function monitorNames() { return monitors.values.map(monitor => monitor.name); }
++    function monitorFor(screen) { return monitorObjects[screen?.name] ?? focusedMonitor; }
++    function trimWsName(name) { return name; }
++    function toggleSpecial(name) { console.warn("IWC does not support special workspaces"); }
++    function cycleSpecialWorkspace(direction) { console.warn("IWC does not support special workspaces"); }
++    function toplevelsForWs(workspace, ignoredTags = []) {
++        return toplevels.values.filter(client => client.workspace?.id === workspace);
+     }
++    function isToplevelIgnored(client, ignoredTags = []) { return !client?.lastIpcObject.mapped; }
+ 
+-    function cycleSpecialWorkspace(direction: string): void {
+-        const openSpecials = workspaces.values.filter(w => w.name.startsWith("special:") && w.lastIpcObject.windows > 0);
+-
+-        if (openSpecials.length === 0)
+-            return;
+-
+-        const activeSpecial = focusedMonitor.lastIpcObject.specialWorkspace.name ?? "";
+-
+-        if (!activeSpecial) {
+-            if (lastSpecialWorkspace) {
+-                const workspace = workspaces.values.find(w => w.name === lastSpecialWorkspace);
+-                if (workspace && workspace.lastIpcObject.windows > 0) {
+-                    focusWorkspace(lastSpecialWorkspace);
+-                    return;
+-                }
+-            }
+-            focusWorkspace(openSpecials[0].name);
++    function dispatch(request) {
++        const parts = request.trim().split(/\s+/);
++        const command = parts.shift();
++        if (command === "workspace") {
++            if (parts[0]?.startsWith("r")) control(parts[0].includes("-") ? "prev" : "next");
++            else focusWorkspace(parts[0]);
+             return;
+         }
+-
+-        const currentIndex = openSpecials.findIndex(w => w.name === activeSpecial);
+-        let nextIndex = 0;
+-
+-        if (currentIndex !== -1) {
+-            if (direction === "next")
+-                nextIndex = (currentIndex + 1) % openSpecials.length;
+-            else
+-                nextIndex = (currentIndex - 1 + openSpecials.length) % openSpecials.length;
++        const address = request.match(/address:0x([0-9a-f]+)/i);
++        const client = address ? parseInt(address[1], 16) : activeToplevel?.id;
++        const nativeCommands = { focuswindow: "focus", killwindow: "close", killactive: "close", togglefloating: "toggle-floating", fullscreen: "fullscreen" };
++        if (command in nativeCommands && client) {
++            Quickshell.execDetached(["iwc-caelestia", "control", String(client), nativeCommands[command]]);
++        } else if (command === "movetoworkspace" && client) {
++            const workspace = Number(parts[0].split(",")[0]);
++            if (workspace > 0) Quickshell.execDetached(["iwc-caelestia", "control", String(client), "tag", String(((workspace - 1) % 9) + 1)]);
++        } else if (command === "exit") {
++            control("quit");
++        } else if (command !== "dpms") {
++            console.warn("Unsupported IWC action:", request);
+         }
+-
+-        focusWorkspace(openSpecials[nextIndex].name);
+     }
+ 
+-    function monitorNames(): list<string> {
+-        return monitors.values.map(e => e.name);
+-    }
+-
+-    function monitorFor(screen: ShellScreen): HyprlandMonitor {
+-        return Hyprland.monitorFor(screen);
+-    }
+-
+-    function trimWsName(name: string): string {
+-        return name.startsWith("special:") ? name.slice("special:".length) : name;
+-    }
+-
+-    function toplevelsForWs(ws: int, ignoredTags = []): list<HyprlandToplevel> {
+-        return toplevels.values.filter(t => t.workspace && t.workspace.id === ws && !isToplevelIgnored(t, ignoredTags));
+-    }
+-
+-    function isToplevelIgnored(toplevel: HyprlandToplevel, ignoredTags = []): bool {
+-        const ipc = toplevel?.lastIpcObject;
+-        if (!ipc?.class || !ipc.mapped)
+-            return true;
+-
+-        return ipc.tags?.some(tag => ignoredTags.includes(tag.replace(/\*$/, ""))) ?? false;
+-    }
+-
+-    function reloadDynamicConfs(): void {
+-        if (usingLua) {
+-            extras.batchMessage(['eval hl.bind("Caps_Lock", hl.dsp.global("caelestia:refreshDevices"), { locked = true, non_consuming = true, ignore_mods = true, release = true })', 'eval hl.bind("Num_Lock", hl.dsp.global("caelestia:refreshDevices"), { locked = true, non_consuming = true, ignore_mods = true, release = true })']);
+-        } else {
+-            extras.batchMessage(["keyword bindlni ,Caps_Lock,global,caelestia:refreshDevices", "keyword bindlni ,Num_Lock,global,caelestia:refreshDevices"]);
++    function update(data) {
++        if (data.version !== 1 || !Array.isArray(data.monitors) || !Array.isArray(data.clients)) return;
++        const newMonitors = [];
++        const newWorkspaces = [];
++        const newClients = [];
++        for (let index = 0; index < data.monitors.length; index++) {
++            const value = data.monitors[index];
++            let monitor = monitorObjects[value.name];
++            if (!monitor) monitorObjects[value.name] = monitor = monitorComponent.createObject(root);
++            monitor.name = value.name;
++            monitor.id = index;
++            monitor.x = value.x;
++            monitor.y = value.y;
++            monitor.width = value.width;
++            monitor.height = value.height;
++            monitor.canvas = value.canvas;
++            monitor.camera = value.camera;
++            monitor.lastIpcObject = { specialWorkspace: { name: "" }, scale: 1, transform: 0 };
++            newMonitors.push(monitor);
++            for (let tag = 1; tag <= 9; tag++) {
++                const key = value.name + ":" + tag;
++                let workspace = workspaceObjects[key];
++                if (!workspace) workspaceObjects[key] = workspace = workspaceComponent.createObject(root);
++                workspace.id = index * 9 + tag;
++                workspace.name = String(tag);
++                workspace.monitor = monitor;
++                workspace.tag = tag;
++                workspace.active = (value.tags & (1 << (tag - 1))) !== 0;
++                workspace.lastIpcObject = { windows: 0 };
++                newWorkspaces.push(workspace);
++            }
++            monitor.activeWorkspace = newWorkspaces.find(workspace => workspace.monitor === monitor && workspace.active);
++            if (value.focused) focusedMonitor = monitor;
+         }
+-    }
+-
+-    onUsingLuaChanged: reloadDynamicConfs()
+-    Component.onCompleted: reloadDynamicConfs()
+-
+-    Connections {
+-        function onRawEvent(event: HyprlandEvent): void {
+-            const n = event.name;
+-            if (n.endsWith("v2"))
+-                return;
+-
+-            if (n === "configreloaded") {
+-                root.configReloaded();
+-                root.reloadDynamicConfs();
+-            } else if (["workspace", "moveworkspace", "activespecial", "focusedmon"].includes(n)) {
+-                Hyprland.refreshWorkspaces();
+-                Hyprland.refreshMonitors();
+-            } else if (["openwindow", "closewindow", "movewindow"].includes(n)) {
+-                Hyprland.refreshToplevels();
+-                Hyprland.refreshWorkspaces();
+-            } else if (n.includes("mon")) {
+-                Hyprland.refreshMonitors();
+-            } else if (n.includes("workspace")) {
+-                Hyprland.refreshWorkspaces();
+-            } else if (n.includes("window") || n.includes("group") || ["pin", "fullscreen", "changefloatingmode", "minimize"].includes(n)) {
+-                Hyprland.refreshToplevels();
++        let focusedClient = null;
++        for (const value of data.clients) {
++            let client = clientObjects[value.id];
++            if (!client) clientObjects[value.id] = client = clientComponent.createObject(root);
++            client.id = value.id;
++            client.address = value.id.toString(16);
++            client.title = value.title;
++            client.appId = value.appId;
++            client.identifier = value.identifier;
++            client.tags = value.tags;
++            const candidates = newWorkspaces.filter(workspace => workspace.monitor.name === value.monitor && (value.tags & (1 << (workspace.tag - 1))) !== 0);
++            client.workspace = candidates.find(workspace => workspace.active) ?? candidates[0] ?? null;
++            client.monitor = client.workspace?.monitor ?? null;
++            client.lastIpcObject = {
++                class: value.appId, title: value.title, mapped: true, tags: [],
++                size: value.geometry.slice(2).map(size => size * (client.monitor?.camera[2] ?? 1)),
++                at: value.geometry.slice(0, 2).map((position, axis) => (position - (client.monitor?.camera[axis] ?? 0)) * (client.monitor?.camera[2] ?? 1)),
++                fullscreen: value.fullscreen ? 2 : 0, floating: value.floating,
++                pinned: false, urgent: value.urgent, xwayland: false,
++                workspace: { id: client.workspace?.id ?? 1 },
++                address: "0x" + client.address, monitor: client.monitor?.id ?? 0
++            };
++            newClients.push(client);
++            if (value.focused) focusedClient = client;
++        }
++        for (const workspace of newWorkspaces) {
++            const members = newClients.filter(client => client.monitor === workspace.monitor && (client.tags & (1 << (workspace.tag - 1))) !== 0);
++            workspace.toplevels = { values: members };
++            workspace.lastIpcObject = { windows: members.length };
++        }
++        monitors.values = newMonitors;
++        workspaces.values = newWorkspaces;
++        toplevels.values = newClients;
++        activeToplevel = focusedClient;
++        cursor = data.cursor;
++        keyboardState = data.keyboard ?? keyboardState;
++        animationDuration = data.animationDuration ?? 180;
++        connected = true;
++        for (const key of Object.keys(clientObjects)) {
++            if (!newClients.includes(clientObjects[key])) {
++                clientObjects[key].destroy();
++                delete clientObjects[key];
+             }
+         }
+-
+-        target: Hyprland
+-    }
+-
+-    Connections {
+-        function onLastIpcObjectChanged(): void {
+-            const specialName = root.focusedMonitor.lastIpcObject.specialWorkspace.name;
+-
+-            if (specialName && specialName.startsWith("special:")) {
+-                root.lastSpecialWorkspace = specialName;
++        for (const key of Object.keys(workspaceObjects)) {
++            if (!newWorkspaces.includes(workspaceObjects[key])) {
++                workspaceObjects[key].destroy();
++                delete workspaceObjects[key];
+             }
+         }
+-
+-        target: root.focusedMonitor
++        for (const key of Object.keys(monitorObjects)) {
++            if (!newMonitors.includes(monitorObjects[key])) {
++                monitorObjects[key].destroy();
++                delete monitorObjects[key];
++            }
++        }
++        if (!newMonitors.includes(focusedMonitor)) focusedMonitor = newMonitors[0] ?? null;
+     }
+ 
+     FileView {
+-        id: kbLayoutFile
+-
+-        path: Quickshell.env("CAELESTIA_XKB_RULES_PATH") || "/usr/share/X11/xkb/rules/base.lst"
++        id: state
++        path: Quickshell.env("XDG_RUNTIME_DIR") + "/iwc-" + Quickshell.env("WAYLAND_DISPLAY").replace(/\//g, "_") + ".json"
++        watchChanges: true
++        onFileChanged: reload()
+         onLoaded: {
+-            const layoutMatch = text().match(/! layout\n([\s\S]*?)\n\n/);
+-            if (layoutMatch) {
+-                const lines = layoutMatch[1].split("\n");
+-                for (const line of lines) {
+-                    if (!line.trim() || line.trim().startsWith("!"))
+-                        continue;
+-
+-                    const match = line.match(/^\s*([a-z]{2,})\s+([a-zA-Z() ]+)$/);
+-                    if (match)
+-                        root.kbMap.set(match[2], match[1]);
+-                }
+-            }
+-
+-            const variantMatch = text().match(/! variant\n([\s\S]*?)\n\n/);
+-            if (variantMatch) {
+-                const lines = variantMatch[1].split("\n");
+-                for (const line of lines) {
+-                    if (!line.trim() || line.trim().startsWith("!"))
+-                        continue;
+-
+-                    const match = line.match(/^\s*([a-zA-Z0-9_-]+)\s+([a-z]{2,}): (.+)$/);
+-                    if (match)
+-                        root.kbMap.set(match[3], match[2]);
+-                }
+-            }
++            try { root.update(JSON.parse(text())); }
++            catch (error) { console.warn("IWC state:", error); }
+         }
++        onLoadFailed: root.connected = false
++    }
++
++    Timer {
++        interval: 2000
++        running: !root.connected
++        repeat: true
++        onTriggered: state.reload()
+     }
+ 
+     IpcHandler {
+-        function refreshDevices(): void {
+-            extras.refreshDevices();
++        target: "iwc"
++        function shortcut(name: string): void {
++            root.shortcutPressed(name);
++            root.shortcutReleased(name);
+         }
+-
+-        function cycleSpecialWorkspace(direction: string): void {
+-            root.cycleSpecialWorkspace(direction);
++        function state(): string {
++            const screen = ShellState.forActive();
++            return JSON.stringify({ connected: root.connected, monitors: root.monitors.values.length, clients: root.toplevels.values.length, windowCapture: false, workspace: root.activeWsId, drawers: ["dashboard", "session", "sidebar", "utilities", "launcher"].filter(name => screen?.[name]) });
+         }
++    }
+ 
+-        function listSpecialWorkspaces(): string {
+-            return root.workspaces.values.filter(w => w.name.startsWith("special:") && w.lastIpcObject.windows > 0).map(w => w.name).join("\n");
++    Component {
++        id: monitorComponent
++        QtObject {
++            property string name
++            property int id
++            property int x
++            property int y
++            property int width
++            property int height
++            property bool canvas
++            property var camera
++            property var lastIpcObject: ({ specialWorkspace: { name: "" } })
++            property QtObject activeWorkspace: null
+         }
+-
+-        target: "hypr"
+     }
+-
+-    // qmllint disable unresolved-type
+-    CustomShortcut {
+-        // qmllint enable unresolved-type
+-        name: "refreshDevices"
+-        description: "Reload devices"
+-        onPressed: extras.refreshDevices()
+-        onReleased: extras.refreshDevices()
++    Component {
++        id: workspaceComponent
++        QtObject {
++            property int id
++            property int tag
++            property string name
++            property bool active
++            property QtObject monitor
++            property var toplevels: ({ values: [] })
++            property var lastIpcObject: ({ windows: 0 })
++        }
+     }
+-
+-    HyprExtras {
+-        id: extras
+-
+-        usingLua: Hyprland.usingLua
++    Component {
++        id: clientComponent
++        QtObject {
++            property double id
++            property string address
++            property string title
++            property string appId
++            property string identifier
++            property int tags
++            property QtObject workspace
++            property QtObject monitor
++            property var lastIpcObject: ({})
++            readonly property var wayland: null
++        }
+     }
+ }
+diff --git a/services/Weather.qml b/services/Weather.qml
+index 27afd42..ae97706 100644
+--- a/services/Weather.qml
++++ b/services/Weather.qml
+@@ -40,6 +40,7 @@ Singleton {
+     }
+ 
+     function reload(): void {
++        if (Quickshell.env("IWC_WEATHER_ENABLED") !== "1") return;
+         const configLocation = GlobalConfig.services.weatherLocation;
+ 
+         if (configLocation) {
+diff --git a/components/misc/IwcFocusGrab.qml b/components/misc/IwcFocusGrab.qml
+new file mode 100644
+index 0000000..fdfbbe6
+--- /dev/null
++++ b/components/misc/IwcFocusGrab.qml
+@@ -0,0 +1,17 @@
++import QtQuick
++import Quickshell
++import Quickshell.Wayland
++
++Item {
++    id: root
++    property bool active: false
++    property var windows: []
++    signal cleared
++    parent: root.windows[0]?.contentItem ?? null
++    Shortcut {
++        enabled: root.active
++        sequence: "Escape"
++        context: Qt.WindowShortcut
++        onActivated: root.cleared()
++    }
++}

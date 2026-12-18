@@ -15,6 +15,7 @@
   gnugrep,
   less,
   libxcrypt,
+  profiles ? import ../../profiles,
   stablePkgs ? import (import ../../lib/pin.nix ../../lib/nixpkgs.json) {
     inherit (stdenv.hostPlatform) system;
     config = { };
@@ -28,6 +29,22 @@
 }:
 
 let
+  names = builtins.attrNames profiles;
+  validName = name: builtins.match "[a-z][a-z0-9_-]{0,47}" name != null;
+  installProfile = name: path: ''
+    dest="$out/libexec/nixith-installer/profiles/${name}"
+    mkdir -p "$dest"
+    if test -d ${path}; then
+      cp -r ${path}/. "$dest/"
+    else
+      install -m644 ${path} "$dest/default.nix"
+    fi
+    test -f "$dest/default.nix"
+    if [[ -n $(find "$dest" -type l -print -quit) ]]; then
+      echo "Profile ${name} contains a symlink" >&2
+      exit 1
+    fi
+  '';
   kernelNames = [
     "linuxPackages"
     "linuxPackages_latest"
@@ -54,6 +71,8 @@ let
     less
   ];
 in
+assert lib.assertMsg (builtins.all validName names)
+  "Use lowercase profile names with digits, underscores or hyphens (1–48 chars, letter first).";
 rustPlatform.buildRustPackage {
   pname = "nixith-installer";
   version = (lib.importTOML ./Cargo.toml).package.version;
@@ -72,6 +91,7 @@ rustPlatform.buildRustPackage {
   '';
 
   env = {
+    NIXITH_PROFILES = lib.concatStringsSep "|" names;
     NIXITH_STABLE = "${stablePkgs.lib.trivial.release} ${stablePkgs.lib.trivial.codeName} (stable)";
     NIXITH_UNSTABLE = "${unstablePkgs.lib.trivial.release} ${unstablePkgs.lib.trivial.codeName} (unstable)";
     NIXITH_KERNELS_STABLE = versions stablePkgs;
@@ -81,6 +101,7 @@ rustPlatform.buildRustPackage {
   postInstall = ''
     install -Dm755 ${./install.sh} "$out/libexec/nixith-installer/install.sh"
     patchShebangs "$out/libexec"
+    ${lib.concatStringsSep "\n" (lib.mapAttrsToList installProfile profiles)}
     install -Dm644 ${../../lib/nixpkgs.json} "$out/share/nixith-installer/pins/nixpkgs.json"
     install -Dm644 ${../../lib/nixpkgs-unstable.json} "$out/share/nixith-installer/pins/nixpkgs-unstable.json"
     mkdir -p "$out/share/nixith-installer/screenshots"

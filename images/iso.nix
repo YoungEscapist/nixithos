@@ -16,6 +16,11 @@ in
   imports = [
     "${modulesPath}/installer/cd-dvd/installation-cd-minimal.nix"
     {
+      options.nixithos.installer.profiles = lib.mkOption {
+        type = lib.types.attrsOf lib.types.path;
+        default = import ../profiles;
+        description = "Named Nix modules or directories with default.nix to offer in the installer.";
+      };
       options.nixithos.liveInstaller = lib.mkEnableOption "the console installer on tty1" // {
         default = true;
       };
@@ -104,8 +109,11 @@ in
   # it again.
   # Put the offline NixithOS handbook at the live image's standard help entry point.
   documentation.nixos.enable = lib.mkForce false;
+  system.build.nixithInstaller = pkgs.nixithos.installer.override {
+    inherit (config.nixithos.installer) profiles;
+  };
   environment.systemPackages = [
-    pkgs.nixithos.installer
+    config.system.build.nixithInstaller
     (pkgs.writeShellScriptBin "nixos-help" ''
       exec nixith manual "$@"
     '')

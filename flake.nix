@@ -1,5 +1,5 @@
 {
-  description = "NixithOS: NixOS without systemd, on s6, dinit, runit or OpenRC";
+  description = "NixithOS: NixOS without systemd, on s6, dinit, runit, OpenRC or Finit";
 
   # nixos-26.11; keep in step with lib/nixpkgs.json
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/dd3cfcafd3168dacca0c76edcb40f60247041ade";
@@ -59,7 +59,7 @@
 
       packages = forAllSystems (system: {
         vm = (tree system).configs.vm.vm;
-        inherit (tree system) iso installer;
+        inherit (tree system) iso installer graphical;
         musl-initrd = (tree system).musl.initrd;
         musl-disk = (tree system).musl.diskImage;
         musl-boot-disk = (tree system).musl.bootDiskImage;

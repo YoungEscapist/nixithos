@@ -1,0 +1,2172 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 3de6a57..8c6631c 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -116,14 +116,21 @@ dependencies = [
+  "either",
+ ]
+ 
++[[package]]
++name = "itoa"
++version = "1.0.19"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
++
+ [[package]]
+ name = "iwc"
+-version = "0.3.4"
++version = "0.4.0"
+ dependencies = [
+  "bindgen",
+  "libc",
+  "mlua",
+  "pkg-config",
++ "serde_json",
+ ]
+ 
+ [[package]]
+@@ -322,6 +329,15 @@ version = "1.2.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
+ 
++[[package]]
++name = "serde"
++version = "1.0.229"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba"
++dependencies = [
++ "serde_core",
++]
++
+ [[package]]
+ name = "serde_core"
+ version = "1.0.229"
+@@ -342,6 +358,19 @@ dependencies = [
+  "syn 3.0.10",
+ ]
+ 
++[[package]]
++name = "serde_json"
++version = "1.0.154"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
++dependencies = [
++ "itoa",
++ "memchr",
++ "serde",
++ "serde_core",
++ "zmij",
++]
++
+ [[package]]
+ name = "shlex"
+ version = "1.3.0"
+@@ -393,3 +422,9 @@ name = "windows-link"
+ version = "0.2.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5"
++
++[[package]]
++name = "zmij"
++version = "1.0.23"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+diff --git a/Cargo.toml b/Cargo.toml
+index 4cfda9e..27cad06 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -1,6 +1,6 @@
+ [package]
+ name = "iwc"
+-version = "0.3.4"
++version = "0.4.0"
+ edition = "2021"
+ description = "Rust Wayland compositor with Lua-configured tiling and an infinite floating canvas"
+ license = "GPL-3.0-only"
+@@ -13,9 +13,11 @@ path = "src/main.rs"
+ [features]
+ default = ["xwayland"]
+ xwayland = []
++effects = []
+ 
+ [dependencies]
+ libc = "0.2"
++serde_json = "1.0"
+ mlua = { version = "0.12.2", features = ["lua54"] }
+ 
+ [build-dependencies]
+diff --git a/build.rs b/build.rs
+index e85c577..f68abc6 100644
+--- a/build.rs
++++ b/build.rs
+@@ -50,6 +50,14 @@ fn main() {
+     }
+ 
+     let mut clang_args = vec![format!("-I{}", out.display())];
++    if env::var_os("CARGO_FEATURE_EFFECTS").is_some() {
++        clang_args.push("-DIWC_EFFECTS".into());
++        let effects = pkg_config::Config::new().probe("scenefx-0.5")
++            .expect("effects requires SceneFX 0.5 (wlroots 0.20)");
++        for include in effects.include_paths {
++            clang_args.push(format!("-I{}", include.display()));
++        }
++    }
+     for name in &pkgs {
+         let lib = pkg_config::Config::new()
+             // Only wlroots, libwayland, xkbcommon and libinput are called
+@@ -73,7 +81,7 @@ fn main() {
+         clang_args.push("-DXWAYLAND".into());
+     }
+ 
+-    let allow = "(wlr|wl|xkb|libinput|xdg|zwlr|ext|wp|xcb)_.*";
++    let allow = "(fx|wlr|wl|xkb|libinput|xdg|zwlr|ext|wp|xcb)_.*";
+     let allow_vars =
+         "(WLR|WL|XKB|LIBINPUT|XDG|ZWLR|EXT|WP|XCB|BTN|KEY)_.*";
+ 
+diff --git a/src/canvas_scene.rs b/src/canvas_scene.rs
+index c44bbba..57bb8ba 100644
+--- a/src/canvas_scene.rs
++++ b/src/canvas_scene.rs
+@@ -8,14 +8,86 @@ pub struct Projection {
+     world: *mut wlr_scene,
+     layers: [*mut wlr_scene_tree; 3],
+     copies: HashMap<usize, Box<CopyNode>>,
++    focus: [*mut wlr_scene_rect; 4],
+ }
+ 
+ struct CopyNode {
+     node: *mut wlr_scene_node,
+     source: *mut wlr_scene_node,
+     visited: bool,
++    monitor: *mut Monitor,
+     source_destroy: Listener,
+     copy_destroy: Listener,
++    #[cfg(feature = "effects")]
++    blur: *mut wlr_scene_blur,
++    #[cfg(feature = "effects")]
++    blur_destroy: Listener,
++}
++
++pub struct Snapshot {
++    tree: *mut wlr_scene_tree,
++    buffers: Vec<(*mut wlr_scene_buffer, f32)>,
++    rectangles: Vec<(*mut wlr_scene_rect, [f32; 4])>,
++}
++
++impl Snapshot {
++    #[cfg(test)]
++    pub fn len(&self) -> usize { self.buffers.len() + self.rectangles.len() }
++
++    pub unsafe fn opacity(&self, opacity: f32) {
++        for &(buffer, original) in &self.buffers { wlr_scene_buffer_set_opacity(buffer, original * opacity); }
++        for &(rectangle, mut color) in &self.rectangles {
++            color[3] *= opacity;
++            wlr_scene_rect_set_color(rectangle, color.as_ptr());
++        }
++    }
++}
++
++impl Drop for Snapshot {
++    fn drop(&mut self) {
++        unsafe { wlr_scene_node_destroy(&mut (*self.tree).node); }
++    }
++}
++
++pub unsafe fn snapshot(monitor: *mut Monitor) -> Snapshot {
++    let tree = wlr_scene_tree_create(&mut (*g!().scene).tree);
++    wlr_scene_node_place_above(&mut (*tree).node, &mut (*g!().canvas.projection.layers[2]).node);
++    let mut snapshot = Snapshot { tree, buffers: Vec::new(), rectangles: Vec::new() };
++    for layer in g!().canvas.projection.layers {
++        for node in wl_list_items!(&mut (*layer).children, wlr_scene_node, link) {
++            if !(*node).enabled || !g!().canvas.projection.copies.values().any(|copy| copy.node == node && copy.monitor == monitor) { continue; }
++            let cloned = if (*node).type_ == WLR_SCENE_NODE_BUFFER {
++                let source = wlr_scene_buffer_from_node(node);
++                if (*source).buffer.is_null() { continue; }
++                let buffer = wlr_scene_buffer_create(tree, (*source).buffer);
++                wlr_scene_buffer_set_dest_size(buffer, (*source).dst_width, (*source).dst_height);
++                wlr_scene_buffer_set_source_box(buffer, &(*source).src_box);
++                wlr_scene_buffer_set_transform(buffer, (*source).transform);
++                wlr_scene_buffer_set_filter_mode(buffer, WLR_SCALE_FILTER_BILINEAR);
++                wlr_scene_buffer_set_opacity(buffer, (*source).opacity);
++                wlr_scene_buffer_set_transfer_function(buffer, (*source).transfer_function);
++                wlr_scene_buffer_set_primaries(buffer, (*source).primaries);
++                wlr_scene_buffer_set_color_encoding(buffer, (*source).color_encoding);
++                wlr_scene_buffer_set_color_range(buffer, (*source).color_range);
++                #[cfg(feature = "effects")]
++                wlr_scene_buffer_set_corner_radii(buffer, (*source).corners);
++                snapshot.buffers.push((buffer, (*source).opacity));
++                &mut (*buffer).node
++            } else if (*node).type_ == WLR_SCENE_NODE_RECT {
++                let source = wlr_scene_rect_from_node(node);
++                let rectangle = wlr_scene_rect_create(tree, (*source).width, (*source).height, (*source).color.as_ptr());
++                #[cfg(feature = "effects")]
++                {
++                    wlr_scene_rect_set_corner_radii(rectangle, (*source).corners);
++                    wlr_scene_rect_set_clipped_region(rectangle, (*source).clipped_region);
++                }
++                snapshot.rectangles.push((rectangle, (*source).color));
++                &mut (*rectangle).node
++            } else { continue; };
++            wlr_scene_node_set_position(cloned, (*node).x, (*node).y);
++        }
++    }
++    snapshot
+ }
+ 
+ unsafe fn destroy_source(copy: *mut CopyNode, _: *mut c_void) {
+@@ -34,10 +106,22 @@ unsafe fn destroy_source(copy: *mut CopyNode, _: *mut c_void) {
+ unsafe fn destroy_copy(copy: *mut CopyNode, _: *mut c_void) {
+     (*copy).node = null_mut();
+     (*copy).copy_destroy.remove();
++    #[cfg(feature = "effects")]
++    if !(*copy).blur.is_null() {
++        wlr_scene_node_destroy(&mut (*(*copy).blur).node);
++    }
++}
++
++#[cfg(feature = "effects")]
++unsafe fn destroy_blur(copy: *mut CopyNode, _: *mut c_void) {
++    (*copy).blur = null_mut();
++    (*copy).blur_destroy.remove();
+ }
+ 
+ pub unsafe fn init() {
+     g!().canvas.projection.world = wlr_scene_create();
++    #[cfg(feature = "effects")]
++    wlr_scene_set_blur_data(g!().scene, 2, 5, 0.015, 1.0, 1.0, 1.0);
+     for (index, layer) in LAYERS.into_iter().enumerate() {
+         let original = g!().layers[layer];
+         let projected = wlr_scene_tree_create(&mut (*g!().scene).tree);
+@@ -48,6 +132,9 @@ pub unsafe fn init() {
+         );
+         g!().canvas.projection.layers[index] = projected;
+     }
++    for index in 0..4 {
++        g!().canvas.projection.focus[index] = wlr_scene_rect_create(g!().canvas.projection.layers[1], 0, 0, FOCUSCOLOR.as_ptr());
++    }
+ }
+ 
+ unsafe fn copy_node(
+@@ -79,8 +166,13 @@ unsafe fn copy_node(
+         node: projected,
+         source,
+         visited: true,
++        monitor: null_mut(),
+         source_destroy: Listener::none(),
+         copy_destroy: Listener::none(),
++        #[cfg(feature = "effects")]
++        blur: null_mut(),
++        #[cfg(feature = "effects")]
++        blur_destroy: Listener::none(),
+     });
+     let owner = &mut *copy as *mut CopyNode;
+     copy.source_destroy = Listener::new(&mut (*source).events.destroy, owner, destroy_source);
+@@ -96,26 +188,26 @@ unsafe fn project(
+     y: f64,
+     enabled: bool,
+     monitor: *mut Monitor,
++    client: *mut Client,
+     previous: &mut *mut wlr_scene_node,
+ ) {
+-    let monitor = if !(*source).data.is_null() && LAYERS.iter().any(|layer| (*source).parent == g!().layers[*layer]) {
+-        let client = (*source).data as *mut Client;
+-        (*client).mon
+-    } else { monitor };
++    let client = if !(*source).data.is_null() && LAYERS.iter().any(|layer| (*source).parent == g!().layers[*layer]) {
++        (*source).data as *mut Client
++    } else { client };
++    let monitor = if client.is_null() { monitor } else { (*client).mon };
+     let x = x + (*source).x as f64;
+     let y = y + (*source).y as f64;
+     let enabled = enabled && (*source).enabled;
+     if (*source).type_ == WLR_SCENE_NODE_TREE {
+         let tree = wlr_scene_tree_from_node(source);
+         for child in wl_list_items!(&mut (*tree).children, wlr_scene_node, link) {
+-            project(child, parent, x, y, enabled, monitor, previous);
++            project(child, parent, x, y, enabled, monitor, client, previous);
+         }
+         return;
+     }
+     let projected = copy_node(source, parent);
++    g!().canvas.projection.copies.get_mut(&(source as usize)).unwrap().monitor = monitor;
+     let (camera, scale) = crate::workspace::camera(monitor);
+-    let left = ((x - camera.x) * scale).round() as i32;
+-    let top = ((y - camera.y) * scale).round() as i32;
+     if previous.is_null() {
+         if (*parent).children.next != &mut (*projected).link {
+             wlr_scene_node_lower_to_bottom(projected);
+@@ -125,7 +217,7 @@ unsafe fn project(
+     }
+     *previous = projected;
+     let rectangle = (*source).type_ == WLR_SCENE_NODE_RECT;
+-    let (width, height) = if rectangle {
++    let (mut width, mut height) = if rectangle {
+         let rect = wlr_scene_rect_from_node(source);
+         ((*rect).width, (*rect).height)
+     } else {
+@@ -140,25 +232,106 @@ unsafe fn project(
+         }
+         (width, height)
+     };
+-    let frame = wlr_box(left, top,
+-        (((x + width as f64 - camera.x) * scale).round() as i32 - left).max(1),
+-        (((y + height as f64 - camera.y) * scale).round() as i32 - top).max(1));
++    #[cfg(feature = "effects")]
++    let border_radius = {
++        let radius = crate::visuals::rule(client).0;
++        if rectangle && !client.is_null() && (*client).bw > 0 && radius > 0 {
++            if source != &mut (*(*client).border[0]).node {
++                wlr_scene_node_set_enabled(projected, false);
++                return;
++            }
++            width = (*client).geom.width;
++            height = (*client).geom.height;
++            radius
++        } else { 0 }
++    };
++    if width <= 0 || height <= 0 {
++        wlr_scene_node_set_enabled(projected, false);
++        return;
++    }
++    let (x, y, width, height) = if client.is_null() || !crate::animation::resizing(client) { (x, y, width as f64, height as f64) } else {
++        let visual = crate::animation::size(client);
++        let geometry = if rectangle { (*client).geom } else {
++            let geometry = client_get_geometry(client);
++            wlr_box(0, 0, geometry.width + 2 * (*client).bw, geometry.height + 2 * (*client).bw)
++        };
++        let horizontal = visual.x / geometry.width.max(1) as f64;
++        let vertical = visual.y / geometry.height.max(1) as f64;
++        let root = &(*(*client).scene).node;
++        (root.x as f64 + (x - root.x as f64) * horizontal,
++            root.y as f64 + (y - root.y as f64) * vertical, width as f64 * horizontal, height as f64 * vertical)
++    };
++    let frame = projected_frame(x, y, width, height, camera, scale);
+     let mut clipped = frame;
+     let intersects = monitor.is_null() || wlr_box_intersection(&mut clipped, &frame, &(*monitor).m);
+     wlr_scene_node_set_enabled(projected, enabled && intersects);
++    #[cfg(feature = "effects")]
++    {
++        let copy = g!().canvas.projection.copies.get_mut(&(source as usize)).unwrap();
++        if !copy.blur.is_null() { wlr_scene_node_set_enabled(&mut (*copy.blur).node, false); }
++    }
+     if !intersects { return; }
+     wlr_scene_node_set_position(projected, clipped.x, clipped.y);
+     if rectangle {
+         let copy = wlr_scene_rect_from_node(projected);
+         wlr_scene_rect_set_size(copy, clipped.width, clipped.height);
+-        wlr_scene_rect_set_color(copy, (*wlr_scene_rect_from_node(source)).color.as_ptr());
++        let mut color = (*wlr_scene_rect_from_node(source)).color;
++        color[3] *= crate::animation::opacity(client);
++        wlr_scene_rect_set_color(copy, color.as_ptr());
++        #[cfg(feature = "effects")]
++        {
++            wlr_scene_rect_set_corner_radius(copy, (border_radius as f64 * scale).round() as i32);
++            let clip = if border_radius > 0 {
++                let inset = ((*client).bw as f64 * scale).round() as i32;
++                let radius = (((border_radius - (*client).bw).max(0) as f64 * scale).round() as u16)
++                    .min((frame.width.min(frame.height) / 2).max(0) as u16);
++                clipped_region {
++                    area: wlr_box(frame.x + inset - clipped.x, frame.y + inset - clipped.y,
++                        (frame.width - 2 * inset).max(0), (frame.height - 2 * inset).max(0)),
++                    corners: fx_corner_radii { top_left: radius, top_right: radius, bottom_right: radius, bottom_left: radius },
++                }
++            } else { clipped_region::default() };
++            wlr_scene_rect_set_clipped_region(copy, clip);
++        }
+     } else {
+         let buffer = wlr_scene_buffer_from_node(source);
+         let copy = wlr_scene_buffer_from_node(projected);
+         wlr_scene_buffer_set_dest_size(copy, clipped.width, clipped.height);
+         wlr_scene_buffer_set_source_box(copy, &crop(buffer, frame, clipped));
+         wlr_scene_buffer_set_transform(copy, (*buffer).transform);
+-        wlr_scene_buffer_set_opacity(copy, (*buffer).opacity);
++        wlr_scene_buffer_set_opacity(copy, (*buffer).opacity * crate::animation::opacity(client));
++        #[cfg(feature = "effects")]
++        {
++            let surface = wlr_scene_surface_try_from_buffer(buffer);
++            let primary = !client.is_null() && !surface.is_null() && (*surface).surface == client_surface(client);
++            let (radius, blur) = if primary { crate::visuals::rule(client) } else { (0, false) };
++            let radius = if primary { (radius - (*client).bw).max(0) } else { radius };
++            let radius = ((radius as f64 * scale).round() as u16).min((clipped.width.min(clipped.height) / 2) as u16);
++            let corners = fx_corner_radii {
++                top_left: if clipped.x == frame.x && clipped.y == frame.y { radius } else { 0 },
++                top_right: if clipped.x + clipped.width == frame.x + frame.width && clipped.y == frame.y { radius } else { 0 },
++                bottom_left: if clipped.x == frame.x && clipped.y + clipped.height == frame.y + frame.height { radius } else { 0 },
++                bottom_right: if clipped.x + clipped.width == frame.x + frame.width && clipped.y + clipped.height == frame.y + frame.height { radius } else { 0 },
++            };
++            wlr_scene_buffer_set_corner_radii(copy, corners);
++            let owner = &mut **g!().canvas.projection.copies.get_mut(&(source as usize)).unwrap() as *mut CopyNode;
++            if blur && (*owner).blur.is_null() {
++                (*owner).blur = wlr_scene_blur_create(parent, clipped.width, clipped.height);
++                if !(*owner).blur.is_null() {
++                    (*owner).blur_destroy = Listener::new(&mut (*(*owner).blur).node.events.destroy, owner, destroy_blur);
++                }
++            }
++            if blur && !(*owner).blur.is_null() {
++                let node = (*owner).blur;
++                wlr_scene_node_reparent(&mut (*node).node, parent);
++                wlr_scene_blur_set_size(node, clipped.width, clipped.height);
++                wlr_scene_blur_set_corner_radii(node, corners);
++                wlr_scene_blur_set_transparency_mask_source(node, copy);
++                wlr_scene_node_set_position(&mut (*node).node, clipped.x, clipped.y);
++                wlr_scene_node_place_below(&mut (*node).node, projected);
++                wlr_scene_node_set_enabled(&mut (*node).node, enabled);
++            }
++        }
+         wlr_scene_buffer_set_filter_mode(copy, WLR_SCALE_FILTER_BILINEAR);
+         wlr_scene_buffer_set_transfer_function(copy, (*buffer).transfer_function);
+         wlr_scene_buffer_set_primaries(copy, (*buffer).primaries);
+@@ -192,6 +365,67 @@ unsafe fn crop(buffer: *mut wlr_scene_buffer, frame: wlr_box, clipped: wlr_box)
+     source
+ }
+ 
++fn projected_frame(x: f64, y: f64, width: f64, height: f64, camera: crate::infinity::Point, scale: f64) -> wlr_box {
++    let coordinate = |value: f64| value.round().clamp(-(1 << 29) as f64, (1 << 29) as f64) as i32;
++    let left = coordinate((x - camera.x) * scale);
++    let top = coordinate((y - camera.y) * scale);
++    let right = coordinate((x + width - camera.x) * scale);
++    let bottom = coordinate((y + height - camera.y) * scale);
++    wlr_box(left, top, (right - left).max(1), (bottom - top).max(1))
++}
++
++unsafe fn focus() {
++    let client = g!().focused_client;
++    for rectangle in g!().canvas.projection.focus { wlr_scene_node_set_enabled(&mut (*rectangle).node, false); }
++    if client.is_null() || g!().locked || (*client).isfullscreen || client_is_unmanaged(client)
++        || !crate::workspace::floating((*client).mon) || !visibleon(client, (*client).mon) { return; }
++    let scene = &(*(*client).scene).node;
++    let visual = if crate::animation::resizing(client) { crate::animation::size(client) } else {
++        let geometry = client_get_geometry(client);
++        crate::infinity::Point {
++            x: geometry.width.min((*client).geom.width).max(1) as f64,
++            y: geometry.height.min((*client).geom.height).max(1) as f64,
++        }
++    };
++    let (camera, scale) = crate::workspace::camera((*client).mon);
++    let frame = projected_frame(scene.x as f64, scene.y as f64, visual.x, visual.y, camera, scale);
++    let thickness = BORDERPX.min(frame.width / 2).min(frame.height / 2);
++    if thickness <= 0 { return; }
++    let frames = [wlr_box(frame.x, frame.y, frame.width, thickness),
++        wlr_box(frame.x, frame.y + frame.height - thickness, frame.width, thickness),
++        wlr_box(frame.x, frame.y + thickness, thickness, frame.height - 2 * thickness),
++        wlr_box(frame.x + frame.width - thickness, frame.y + thickness, thickness, frame.height - 2 * thickness)];
++    let mut color = FOCUSCOLOR;
++    color[3] *= crate::animation::opacity(client);
++    for (index, area) in frames.into_iter().enumerate() {
++        let rectangle = g!().canvas.projection.focus[index];
++        #[cfg(feature = "effects")]
++        let radius = crate::visuals::rule(client).0;
++        #[cfg(feature = "effects")]
++        if radius > 0 && index > 0 { continue; }
++        #[cfg(feature = "effects")]
++        let area = if radius > 0 { frame } else { area };
++        let mut clipped = wlr_box::default();
++        if !wlr_box_intersection(&mut clipped, &area, &(*(*client).mon).m) { continue; }
++        wlr_scene_rect_set_size(rectangle, clipped.width, clipped.height);
++        wlr_scene_rect_set_color(rectangle, color.as_ptr());
++        wlr_scene_node_set_position(&mut (*rectangle).node, clipped.x, clipped.y);
++        wlr_scene_node_set_enabled(&mut (*rectangle).node, true);
++        wlr_scene_node_raise_to_top(&mut (*rectangle).node);
++        #[cfg(feature = "effects")]
++        {
++            let outer = ((radius as f64 * scale).round() as i32).min(frame.width.min(frame.height) / 2).max(0);
++            wlr_scene_rect_set_corner_radius(rectangle, outer);
++            let inner = (outer - thickness).clamp(0, u16::MAX as i32) as u16;
++            wlr_scene_rect_set_clipped_region(rectangle, if radius > 0 { clipped_region {
++                area: wlr_box(frame.x + thickness - clipped.x, frame.y + thickness - clipped.y,
++                    frame.width - 2 * thickness, frame.height - 2 * thickness),
++                corners: fx_corner_radii { top_left: inner, top_right: inner, bottom_left: inner, bottom_right: inner },
++            } } else { clipped_region::default() });
++        }
++    }
++}
++
+ pub unsafe fn sync() {
+     for copy in g!().canvas.projection.copies.values_mut() {
+         copy.visited = false;
+@@ -205,6 +439,7 @@ pub unsafe fn sync() {
+             0.0,
+             true,
+             null_mut(),
++            null_mut(),
+             &mut previous,
+         );
+     }
+@@ -221,6 +456,7 @@ pub unsafe fn sync() {
+             wlr_scene_node_destroy(copy.node);
+         }
+     }
++    focus();
+ }
+ 
+ pub unsafe fn finish() {
+@@ -228,10 +464,31 @@ pub unsafe fn finish() {
+     g!().canvas.projection.world = null_mut();
+ }
+ 
++#[cfg(test)]
++pub unsafe fn projected_enabled(source: *mut wlr_scene_node) -> bool {
++    g!().canvas.projection.copies.get(&(source as usize))
++        .is_some_and(|copy| !copy.node.is_null() && (*copy.node).enabled)
++}
++
++#[cfg(test)]
++pub unsafe fn focus_visible() -> bool {
++    g!().canvas.projection.focus.iter().any(|rectangle| (**rectangle).node.enabled)
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+ 
++    #[test]
++    fn projection_handles_unbounded_zoom_without_integer_overflow() {
++        for scale in [1e-200, 0.01, 100.0, 1e200, f64::MAX] {
++            let frame = projected_frame(-500.0, -300.0, 1000.0, 600.0, crate::infinity::Point::default(), scale);
++            assert!(frame.width > 0 && frame.height > 0);
++            assert!(frame.x.checked_add(frame.width).is_some());
++            assert!(frame.y.checked_add(frame.height).is_some());
++        }
++    }
++
+     #[test]
+     fn projection_clips_rectangles_and_rotated_buffers_to_their_output() {
+         unsafe {
+diff --git a/src/client.rs b/src/client.rs
+index e144e07..16f65c4 100644
+--- a/src/client.rs
++++ b/src/client.rs
+@@ -4,6 +4,7 @@
+ use crate::prelude::*;
+ 
+ pub struct Client {
++    pub id: u64,
+     pub kind: i32, // XDG_SHELL or X11
+     pub mon: *mut Monitor,
+     pub scene: *mut wlr_scene_tree,
+@@ -12,6 +13,7 @@ pub struct Client {
+     pub geom: wlr_box,   // layout-relative, includes border
+     pub prev: wlr_box,   // layout-relative, includes border
+     pub floating_geom: wlr_box,
++    pub tiling_float_geom: wlr_box,
+     pub bounds: wlr_box, // only width and height are used
+     pub xdg: *mut wlr_xdg_surface,
+     #[cfg(feature = "xwayland")]
+@@ -53,7 +55,9 @@ pub struct Client {
+ 
+ impl Client {
+     pub fn new(kind: i32) -> Self {
++        static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+         Client {
++            id: NEXT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+             kind,
+             mon: null_mut(),
+             scene: null_mut(),
+@@ -62,6 +66,7 @@ impl Client {
+             geom: wlr_box::default(),
+             prev: wlr_box::default(),
+             floating_geom: wlr_box::default(),
++            tiling_float_geom: wlr_box::default(),
+             bounds: wlr_box::default(),
+             xdg: null_mut(),
+             #[cfg(feature = "xwayland")]
+diff --git a/src/config.rs b/src/config.rs
+index 479a37a..91d20a5 100644
+--- a/src/config.rs
++++ b/src/config.rs
+@@ -140,6 +140,13 @@ pub const BUTTON_MAP: libinput_config_tap_button_map = LIBINPUT_CONFIG_TAP_MAP_L
+ pub enum Action {
+     Spawn(&'static [&'static str]),
+     FocusStack(i32),
++    FocusClient(u64),
++    CloseClient(u64),
++    FocusOutput(usize),
++    KeyboardLayout(u32),
++    PrintStatus,
++    SetAnimations(bool),
++    ShellShortcut(&'static str),
+     FocusDirection(i32, i32),
+     Pan(i32, i32),
+     CanvasZoom(i32),
+@@ -159,6 +166,7 @@ pub enum Action {
+     CycleLayout,
+     ReloadConfig,
+     ToggleFloating,
++    TileWindow,
+     ToggleFullscreen,
+     FocusMon(wlr_direction),
+     TagMon(wlr_direction),
+@@ -215,6 +223,7 @@ pub fn keys() -> Vec<Key> {
+         k(MODKEY, XKB_KEY_d, CycleLayout),
+         k(MODKEY | SHIFT, XKB_KEY_d, SetLayout(Some(1))),
+         k(MODKEY, XKB_KEY_t, SetLayout(Some(0))),
++        k(MODKEY, XKB_KEY_v, TileWindow),
+         k(MODKEY | SHIFT, XKB_KEY_r, ReloadConfig),
+         k(MODKEY, XKB_KEY_Home, CenterWindow),
+         k(MODKEY, XKB_KEY_Tab, FocusStack(1)),
+diff --git a/src/desktop.rs b/src/desktop.rs
+index 8a5966d..61878d2 100644
+--- a/src/desktop.rs
++++ b/src/desktop.rs
+@@ -1,16 +1,20 @@
+ //! Small desktop integration: local control socket, touch and touchpad swipes.
+ use crate::prelude::*;
++use std::fs::{File, OpenOptions};
++use std::io::Write;
+ use std::os::fd::AsRawFd;
+-use std::os::unix::fs::PermissionsExt;
++use std::os::unix::fs::{FileTypeExt, MetadataExt, OpenOptionsExt, PermissionsExt};
+ use std::os::unix::net::UnixDatagram;
+-use std::path::PathBuf;
++use std::path::{Path, PathBuf};
+ use std::time::{Duration, Instant};
+ 
+ pub struct Desktop {
+     socket: UnixDatagram,
++    _socket_lock: File,
+     source: *mut wl_event_source,
+     path: PathBuf,
+     pub status: String,
++    json_status: String,
+     swipe: Option<WindowGesture>,
+     scroll_drag: Option<WindowGesture>,
+     scroll_at: Instant,
+@@ -25,10 +29,56 @@ pub fn runtime_path(suffix: &str) -> PathBuf {
+         .join(format!("iwc-{}.{suffix}", display.replace('/', "_")))
+ }
+ 
++fn bind_control_socket(path: &Path) -> std::io::Result<(UnixDatagram, File)> {
++    let lock = OpenOptions::new()
++        .read(true)
++        .write(true)
++        .create(true)
++        .truncate(false)
++        .mode(0o600)
++        .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
++        .open(path.with_extension("sock.lock"))?;
++    let lock_metadata = lock.metadata()?;
++    if !lock_metadata.is_file() || lock_metadata.uid() != unsafe { libc::geteuid() } {
++        return Err(std::io::Error::new(
++            std::io::ErrorKind::PermissionDenied,
++            "control socket lock has an unexpected type or owner",
++        ));
++    }
++    if unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
++        return Err(std::io::Error::last_os_error());
++    }
++    let socket = match UnixDatagram::bind(path) {
++        Ok(socket) => socket,
++        Err(error) if error.kind() == std::io::ErrorKind::AddrInUse => {
++            let original = std::fs::symlink_metadata(path)?;
++            if !original.file_type().is_socket()
++                || original.uid() != unsafe { libc::geteuid() }
++            {
++                return Err(error);
++            }
++            let probe = UnixDatagram::unbound()?;
++            match probe.connect(path) {
++                Err(probe_error)
++                    if probe_error.kind() == std::io::ErrorKind::ConnectionRefused => {}
++                _ => return Err(error),
++            }
++            let current = std::fs::symlink_metadata(path)?;
++            if (current.dev(), current.ino()) != (original.dev(), original.ino()) {
++                return Err(error);
++            }
++            std::fs::remove_file(path)?;
++            UnixDatagram::bind(path)?
++        }
++        Err(error) => return Err(error),
++    };
++    Ok((socket, lock))
++}
++
+ impl Desktop {
+     pub unsafe fn new() -> std::io::Result<Self> {
+         let path = runtime_path("sock");
+-        let socket = UnixDatagram::bind(&path)?;
++        let (socket, socket_lock) = bind_control_socket(&path)?;
+         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
+         socket.set_nonblocking(true)?;
+         let source = wl_event_loop_add_fd(
+@@ -44,9 +94,11 @@ impl Desktop {
+         }
+         Ok(Self {
+             socket,
++            _socket_lock: socket_lock,
+             source,
+             path,
+             status: String::new(),
++            json_status: String::new(),
+             swipe: None,
+             scroll_drag: None,
+             scroll_at: Instant::now(),
+@@ -64,6 +116,7 @@ impl Drop for Desktop {
+         }
+         let _ = std::fs::remove_file(&self.path);
+         let _ = std::fs::remove_file(runtime_path("status"));
++        let _ = std::fs::remove_file(runtime_path("json"));
+     }
+ }
+ 
+@@ -95,6 +148,24 @@ pub fn parse_command(command: &str) -> Option<Action> {
+         return None;
+     }
+     match (cmd, arg) {
++        ("focus", Some(value)) => Some(Action::FocusClient(value.parse().ok()?)),
++        ("close", Some(value)) => Some(Action::CloseClient(value.parse().ok()?)),
++        ("monitor", Some(value)) => Some(Action::FocusOutput(value.parse().ok()?)),
++        ("keyboard-layout", Some(value)) => Some(Action::KeyboardLayout(value.parse().ok()?)),
++        ("status", None) => Some(Action::PrintStatus),
++        ("animations", Some("on")) => Some(Action::SetAnimations(true)),
++        ("animations", Some("off")) => Some(Action::SetAnimations(false)),
++        ("quit", None) => Some(Action::Quit),
++        ("shell", Some(name)) => Some(Action::ShellShortcut(match name {
++            "dashboard" => "dashboard",
++            "session" => "session",
++            "sidebar" => "sidebar",
++            "utilities" => "utilities",
++            "launcher" => "launcher",
++            "wallpaper" => "wallpaper",
++            "wallpaper-next" => "wallpaper-next",
++            _ => return None,
++        })),
+         ("view", Some(n)) | ("tag", Some(n)) => {
+             let n: u32 = n.parse().ok()?;
+             if !(1..=TAGCOUNT).contains(&n) {
+@@ -114,6 +185,7 @@ pub fn parse_command(command: &str) -> Option<Action> {
+         ("tiling", None) => Some(Action::SetLayout(Some(0))),
+         ("floating", None) => Some(Action::SetLayout(Some(1))),
+         ("toggle-floating", None) => Some(Action::ToggleFloating),
++        ("tile-window", None) => Some(Action::TileWindow),
+         ("reload", None) => Some(Action::ReloadConfig),
+         ("focus-left", None) => Some(Action::FocusDirection(-1, 0)),
+         ("focus-right", None) => Some(Action::FocusDirection(1, 0)),
+@@ -146,6 +218,7 @@ pub unsafe fn step_tag(step: i32) {
+ }
+ 
+ pub unsafe fn publish(status: &str) {
++    publish_json();
+     let Some(desktop) = g!().desktop.as_mut() else {
+         return;
+     };
+@@ -160,6 +233,66 @@ pub unsafe fn publish(status: &str) {
+     }
+ }
+ 
++unsafe fn publish_json() {
++    if g!().desktop.is_none() { return; }
++    let monitors: Vec<_> = g!().mons.iter().map(|&monitor| {
++        let output = (*monitor).wlr_output;
++        let camera = crate::workspace::camera(monitor);
++        serde_json::json!({
++            "name": cstr((*output).name),
++            "x": (*monitor).m.x, "y": (*monitor).m.y,
++            "width": (*monitor).m.width, "height": (*monitor).m.height,
++            "refreshHz": (*(*monitor).wlr_output).refresh as f64 / 1000.0,
++            "tags": (*monitor).tagset[(*monitor).seltags],
++            "focused": monitor == g!().selmon,
++            "canvas": crate::workspace::floating(monitor),
++            "camera": [camera.0.x, camera.0.y, camera.1]
++        })
++    }).collect();
++    let clients: Vec<_> = g!().clients.iter().map(|&client| {
++        let monitor = (*client).mon;
++        serde_json::json!({
++            "id": (*client).id,
++            "identifier": if (*client).foreign_toplevel_handle.is_null() { String::new() } else { cstr((*(*client).foreign_toplevel_handle).identifier).into_owned() },
++            "title": client_get_title(client), "appId": client_get_appid(client),
++            "monitor": if monitor.is_null() { String::new() } else { cstr((*(*monitor).wlr_output).name).into_owned() },
++            "tags": (*client).tags, "focused": client == g!().focused_client,
++            "fullscreen": (*client).isfullscreen,
++            "floating": (*client).isfloating || crate::workspace::floating(monitor),
++            "urgent": (*client).isurgent,
++            "geometry": [(*client).geom.x, (*client).geom.y, (*client).geom.width, (*client).geom.height]
++        })
++    }).collect();
++    let keyboard = wlr_seat_get_keyboard(g!().seat);
++    let layouts: Vec<_> = if keyboard.is_null() { Vec::new() } else {
++        (0..xkb_keymap_num_layouts((*keyboard).keymap))
++            .map(|index| cstr(xkb_keymap_layout_get_name((*keyboard).keymap, index)).into_owned()).collect()
++    };
++    let data = serde_json::json!({
++        "version": 1, "monitors": monitors, "clients": clients,
++        "animationDuration": g!().settings.animation_ms,
++        "cursor": [(*g!().cursor).x, (*g!().cursor).y],
++        "keyboard": {
++            "layouts": layouts,
++            "active": if keyboard.is_null() { 0 } else { (*keyboard).modifiers.group },
++            "capsLock": !keyboard.is_null() && xkb_state_mod_name_is_active((*keyboard).xkb_state, c"Lock".as_ptr(), XKB_STATE_MODS_LOCKED) > 0,
++            "numLock": !keyboard.is_null() && xkb_state_mod_name_is_active((*keyboard).xkb_state, c"Mod2".as_ptr(), XKB_STATE_MODS_LOCKED) > 0
++        }
++    });
++    let text = data.to_string();
++    if g!().desktop.as_ref().unwrap().json_status == text { return; }
++    let path = runtime_path("json");
++    let temporary = path.with_extension("json.tmp");
++    let written = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600)
++        .open(&temporary).and_then(|mut file| {
++            file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
++            file.write_all(text.as_bytes())
++        });
++    if written.is_ok() {
++        if std::fs::rename(temporary, path).is_ok() { g!().desktop.as_mut().unwrap().json_status = text; }
++    }
++}
++
+ #[derive(Clone, Copy)]
+ struct WindowGesture {
+     client: *mut Client,
+@@ -200,6 +333,7 @@ unsafe fn begin_window_gesture(resize: bool) -> Option<WindowGesture> {
+     if c.is_null() || (*c).isfullscreen {
+         return None;
+     }
++    crate::animation::interrupt(c);
+     let geom = (*c).geom;
+     let origin = crate::infinity::origin(c);
+     Some(WindowGesture {
+@@ -645,6 +779,95 @@ pub unsafe fn cancel_touches() {
+ #[cfg(test)]
+ mod tests {
+     use super::*;
++    use std::os::unix::fs::{symlink, DirBuilderExt};
++    use std::sync::atomic::{AtomicU64, Ordering};
++
++    struct ControlRuntime(PathBuf);
++
++    impl ControlRuntime {
++        fn new() -> Self {
++            static NEXT_RUNTIME: AtomicU64 = AtomicU64::new(0);
++            let path = std::env::temp_dir().join(format!(
++                "iwc-control-{}-{}",
++                std::process::id(),
++                NEXT_RUNTIME.fetch_add(1, Ordering::Relaxed),
++            ));
++            std::fs::DirBuilder::new().mode(0o700).create(&path).unwrap();
++            Self(path)
++        }
++
++        fn socket(&self) -> PathBuf {
++            self.0.join("iwc-wayland-0.sock")
++        }
++    }
++
++    impl Drop for ControlRuntime {
++        fn drop(&mut self) {
++            std::fs::remove_dir_all(&self.0).unwrap();
++        }
++    }
++
++    #[test]
++    fn control_socket_recovers_after_unclean_exit() {
++        let runtime = ControlRuntime::new();
++        let path = runtime.socket();
++        drop(UnixDatagram::bind(&path).unwrap());
++        let (socket, lock) = bind_control_socket(&path).unwrap();
++        let sender = UnixDatagram::unbound().unwrap();
++        sender.send_to(b"status", &path).unwrap();
++        let mut command = [0; 6];
++        assert_eq!(socket.recv(&mut command).unwrap(), command.len());
++        assert_eq!(&command, b"status");
++        drop((socket, lock));
++        assert!(bind_control_socket(&path).is_ok());
++    }
++
++    #[test]
++    fn control_socket_preserves_live_owner() {
++        let runtime = ControlRuntime::new();
++        let path = runtime.socket();
++        let owner = UnixDatagram::bind(&path).unwrap();
++        let original = std::fs::symlink_metadata(&path).unwrap();
++        assert!(bind_control_socket(&path).is_err());
++        assert_eq!(std::fs::symlink_metadata(&path).unwrap().ino(), original.ino());
++        let sender = UnixDatagram::unbound().unwrap();
++        sender.send_to(b"alive", &path).unwrap();
++        let mut command = [0; 5];
++        assert_eq!(owner.recv(&mut command).unwrap(), command.len());
++        assert_eq!(&command, b"alive");
++    }
++
++    #[test]
++    fn control_socket_serializes_recovery() {
++        let runtime = ControlRuntime::new();
++        let path = runtime.socket();
++        let (socket, lock) = bind_control_socket(&path).unwrap();
++        drop(socket);
++        assert!(bind_control_socket(&path).is_err());
++        drop(lock);
++        assert!(bind_control_socket(&path).is_ok());
++    }
++
++    #[test]
++    fn control_socket_preserves_files_and_rejects_symlinks() {
++        let runtime = ControlRuntime::new();
++        let path = runtime.socket();
++        std::fs::write(&path, b"preserve").unwrap();
++        assert!(bind_control_socket(&path).is_err());
++        assert_eq!(std::fs::read(&path).unwrap(), b"preserve");
++        std::fs::remove_file(&path).unwrap();
++        let target = runtime.0.join("target");
++        drop(UnixDatagram::bind(&target).unwrap());
++        symlink(&target, &path).unwrap();
++        assert!(bind_control_socket(&path).is_err());
++        assert!(std::fs::symlink_metadata(&path).unwrap().file_type().is_symlink());
++        std::fs::remove_file(&path).unwrap();
++        std::fs::remove_file(path.with_extension("sock.lock")).unwrap();
++        symlink(&target, path.with_extension("sock.lock")).unwrap();
++        assert!(bind_control_socket(&path).is_err());
++        assert!(target.exists());
++    }
++
+     #[test]
+     fn commands_validate_tag_range_and_arguments() {
+         assert!(matches!(parse_command("view 2"), Some(Action::View(2))));
+@@ -655,14 +878,29 @@ mod tests {
+         assert!(matches!(parse_command("layout"), Some(Action::CycleLayout)));
+         assert!(matches!(parse_command("tiling"), Some(Action::SetLayout(Some(0)))));
+         assert!(matches!(parse_command("floating"), Some(Action::SetLayout(Some(1)))));
++        assert!(matches!(parse_command("tile-window"), Some(Action::TileWindow)));
+         assert!(matches!(parse_command("reload"), Some(Action::ReloadConfig)));
++        assert!(matches!(parse_command("quit"), Some(Action::Quit)));
++        assert!(matches!(parse_command("status"), Some(Action::PrintStatus)));
++        assert!(matches!(parse_command("focus 42"), Some(Action::FocusClient(42))));
++        assert!(matches!(parse_command("close 42"), Some(Action::CloseClient(42))));
++        assert!(matches!(parse_command("monitor 1"), Some(Action::FocusOutput(1))));
++        assert!(matches!(parse_command("keyboard-layout 1"), Some(Action::KeyboardLayout(1))));
++        assert!(matches!(parse_command("animations off"), Some(Action::SetAnimations(false))));
++        assert!(matches!(parse_command("shell dashboard"), Some(Action::ShellShortcut("dashboard"))));
+         for cmd in [
+             "view 0",
+             "view 32",
+             "tag -1",
+             "close extra",
+             "view 1 extra",
+-            "quit",
++            "quit extra",
++            "animations yes",
++            "monitor -1",
++            "focus invalid",
++            "keyboard-layout -1",
++            "shell arbitrary",
++            "shell dashboard extra",
+             "move-left",
+             "move-right",
+             "move-up",
+@@ -983,8 +1221,10 @@ mod tests {
+             (*kb).modifiers = modifiers;
+ 
+             setlayout(Some(0));
+-            assert!(!(*c).isfloating, "transient resizing must retile on mode switch");
++            assert!((*c).isfloating, "completed resizing must stay floating on mode switch");
+             assert!(!(*c).float_pinned);
++            tilewindow();
++            assert!(!(*c).isfloating);
+             let tiled = (*c).geom;
+             wlr_cursor_warp(g!().cursor, null_mut(), (tiled.x + 100) as f64, (tiled.y + 100) as f64);
+             (*kb).modifiers.depressed = 1 << (*kb).mod_indexes[6];
+diff --git a/src/dwl.rs b/src/dwl.rs
+index 8ebf1aa..59c1c3d 100644
+--- a/src/dwl.rs
++++ b/src/dwl.rs
+@@ -75,6 +75,44 @@ pub unsafe fn run_action(a: Action) {
+     match a {
+         Action::Spawn(argv) => spawn(argv),
+         Action::FocusStack(i) => crate::infinity::cycle(i),
++        Action::FocusClient(id) => {
++            if let Some(client) = g!().clients.iter().copied().find(|client| (**client).id == id) {
++                g!().selmon = (*client).mon;
++                if !g!().selmon.is_null() {
++                    if !visibleon(client, g!().selmon) { view((*client).tags); }
++                    focusclient(client, true);
++                    crate::infinity::center(client);
++                }
++            }
++        }
++        Action::ShellShortcut(name) => spawn(&["iwc-caelestia", "shortcut", name]),
++        Action::CloseClient(id) => {
++            if let Some(client) = g!().clients.iter().copied().find(|client| (**client).id == id) {
++                client_send_close(client);
++            }
++        }
++        Action::FocusOutput(index) => {
++            if let Some(monitor) = g!().mons.clone().get(index).copied() {
++                g!().selmon = monitor;
++                focusclient(focustop(monitor), true);
++                printstatus();
++            }
++        }
++        Action::KeyboardLayout(layout) => {
++            let keyboard = seat_keyboard();
++            if !keyboard.is_null() && layout < xkb_keymap_num_layouts((*keyboard).keymap) {
++                let modifiers = (*keyboard).modifiers;
++                wlr_keyboard_notify_modifiers(keyboard, modifiers.depressed, modifiers.latched, modifiers.locked, layout);
++                printstatus();
++            }
++        }
++        Action::PrintStatus => printstatus(),
++        Action::SetAnimations(enabled) => {
++            crate::animation::settle();
++            g!().settings.animation_ms = if enabled { 180 } else { 0 };
++            crate::canvas_scene::sync();
++            printstatus();
++        }
+         Action::FocusDirection(horizontal, vertical) => crate::infinity::focus_direction(horizontal, vertical),
+         Action::Pan(horizontal, vertical) => crate::infinity::step(horizontal, vertical),
+         Action::CanvasZoom(step) => crate::infinity::zoom_by(step),
+@@ -92,6 +130,7 @@ pub unsafe fn run_action(a: Action) {
+         Action::CycleLayout => setlayout(None),
+         Action::ReloadConfig => crate::lua_config::reload(),
+         Action::ToggleFloating => togglefloating(),
++        Action::TileWindow => tilewindow(),
+         Action::ToggleFullscreen => togglefullscreen(),
+         Action::FocusMon(dir) => { focusmon(dir); crate::infinity::center(focustop(g!().selmon)); },
+         Action::TagMon(dir) => tagmon(dir),
+@@ -174,6 +213,11 @@ pub unsafe fn arrange(m: *mut Monitor) {
+     for c in g!().clients.clone() {
+         if (*c).mon == m {
+             let visible = visibleon(c, m);
++            let border = if (*c).isfullscreen || crate::workspace::floating(m) { 0 } else { BORDERPX };
++            if visible && (*c).bw != border {
++                (*c).bw = border;
++                resize(c, (*c).geom, false);
++            }
+             wlr_scene_node_set_enabled(node((*c).scene), visible);
+             let src = (*c).image_capture_source;
+             client_set_suspended(
+@@ -427,6 +471,8 @@ pub unsafe fn checkidleinhibitor(exclude: *mut wlr_surface) {
+ }
+ 
+ pub unsafe fn cleanup() {
++    g!().settings.animation_ms = 0;
++    crate::animation::finish();
+     g!().desktop.take();
+     g!().listeners.clear(); // cleanuplisteners()
+     g!().gpu_reset.remove();
+@@ -829,7 +875,7 @@ pub unsafe fn createmon(_: *mut c_void, data: *mut c_void) {
+      * supports only a specific set of modes. We just pick the monitor's
+      * preferred mode; a more sophisticated compositor would let the user
+      * configure it. */
+-    let mode = wlr_output_preferred_mode(wlr_output);
++    let mode = crate::visuals::mode(wlr_output);
+     if !mode.is_null() {
+         wlr_output_state_set_mode(&mut state, mode);
+     }
+@@ -840,6 +886,11 @@ pub unsafe fn createmon(_: *mut c_void, data: *mut c_void) {
+     (*m).request_state = Listener::new(&mut (*wlr_output).events.request_state, m, requestmonstate);
+ 
+     wlr_output_state_set_enabled(&mut state, true);
++    if mode != wlr_output_preferred_mode(wlr_output) && !wlr_output_test_state(wlr_output, &state) {
++        let preferred = wlr_output_preferred_mode(wlr_output);
++        if !preferred.is_null() { wlr_output_state_set_mode(&mut state, preferred); }
++        eprintln!("iwc: requested output mode failed its test; using preferred mode");
++    }
+     wlr_output_commit_state(wlr_output, &state);
+     wlr_output_state_finish(&mut state);
+ 
+@@ -1191,6 +1242,10 @@ pub unsafe fn focusclient(c: *mut Client, lift: bool) {
+     if !old.is_null()
+         && (c.is_null() || client_surface(c) != old)
+         && old_client_type == LAYER_SHELL
++        && !old_l.is_null()
++        && (*old_l).mapped
++        && !(*old_l).scene.is_null()
++        && !(*old_l).layer_surface.is_null()
+         && wlr_scene_node_coords(node((*old_l).scene), &mut unused_lx, &mut unused_ly)
+         && (*(*old_l).layer_surface).current.layer >= ZWLR_LAYER_SHELL_V1_LAYER_TOP
+         && (*(*old_l).layer_surface).current.keyboard_interactive
+@@ -1216,6 +1271,7 @@ pub unsafe fn focusclient(c: *mut Client, lift: bool) {
+         /* With no client, all we have left is to clear focus */
+         input_method_relay_set_focus(g!().input_method_relay, null_mut());
+         wlr_seat_keyboard_notify_clear_focus(seat);
++        crate::canvas_scene::sync();
+         return;
+     }
+ 
+@@ -1233,6 +1289,7 @@ pub unsafe fn focusclient(c: *mut Client, lift: bool) {
+     if !client_is_unmanaged(c) {
+         g!().focused_client = c;
+     }
++    crate::canvas_scene::sync();
+ }
+ 
+ pub unsafe fn focusmon(dir: wlr_direction) {
+@@ -1295,7 +1352,7 @@ pub unsafe fn gpureset(_: *mut c_void, _: *mut c_void) {
+     let old_drw = g!().drw;
+     let old_alloc = g!().alloc;
+ 
+-    g!().drw = wlr_renderer_autocreate(g!().backend);
++    g!().drw = crate::visuals::renderer(g!().backend);
+     if g!().drw.is_null() {
+         die("couldn't recreate renderer");
+     }
+@@ -1430,6 +1487,7 @@ pub unsafe fn keypressmod(group: *mut KeyboardGroup, _: *mut c_void) {
+     crate::desktop::modifiers_changed();
+     /* Send modifiers to the client. */
+     wlr_seat_keyboard_notify_modifiers(g!().seat, &mut (*kb).modifiers);
++    printstatus();
+ }
+ 
+ unsafe extern "C" fn keyrepeat(data: *mut c_void) -> libc::c_int {
+@@ -1825,6 +1883,7 @@ pub unsafe fn moveresize(mode: CursorMode) {
+     if grabc.is_null() || client_is_unmanaged(grabc) || (*grabc).isfullscreen {
+         return;
+     }
++    crate::animation::interrupt(grabc);
+ 
+     /* Float the window and tell motionnotify to grab it */
+     if !crate::workspace::floating((*grabc).mon) { setfloating(grabc, true); }
+@@ -2093,13 +2152,16 @@ pub unsafe fn resize(c: *mut Client, geo: wlr_box, interact: bool) {
+ 
+     let bbox = if interact { g!().sgeom } else { (*(*c).mon).w };
+ 
++    let fresh = (*c).geom.width == 0;
++    let previous_size = crate::animation::size(c);
+     client_set_bounds(c, geo.width, geo.height);
+     (*c).geom = geo;
+     applybounds(c, &bbox);
+ 
+     /* Update scene-graph, including borders */
+     let (gm, bw) = ((*c).geom, (*c).bw);
+-    wlr_scene_node_set_position(node((*c).scene), gm.x, gm.y);
++    crate::animation::resize(c, previous_size);
++    crate::animation::position(c, crate::infinity::Point { x: gm.x as f64, y: gm.y as f64 }, fresh, interact);
+     wlr_scene_node_set_position(node((*c).scene_surface), bw, bw);
+     wlr_scene_rect_set_size((*c).border[0], gm.width, bw);
+     wlr_scene_rect_set_size((*c).border[1], gm.width, bw);
+@@ -2250,7 +2312,7 @@ pub unsafe fn setfullscreen(c: *mut Client, fullscreen: bool) {
+     if (*c).mon.is_null() || !client_mapped(c) {
+         return;
+     }
+-    (*c).bw = if fullscreen { 0 } else { BORDERPX };
++    (*c).bw = if fullscreen || crate::workspace::floating((*c).mon) { 0 } else { BORDERPX };
+     client_set_fullscreen(c, fullscreen);
+     let layer = if (*c).isfullscreen {
+         LYR_FS
+@@ -2377,7 +2439,7 @@ pub unsafe fn setup() {
+      * can also specify a renderer using the WLR_RENDERER env var.
+      * The renderer is responsible for defining the various pixel formats it
+      * supports for shared memory, this configures that for clients. */
+-    g!().drw = wlr_renderer_autocreate(backend);
++    g!().drw = crate::visuals::renderer(backend);
+     if g!().drw.is_null() {
+         die("couldn't create renderer");
+     }
+@@ -2664,9 +2726,34 @@ pub unsafe fn togglefloating() {
+     let sel = focustop(g!().selmon);
+     /* return if fullscreen */
+     if !sel.is_null() && !(*sel).isfullscreen {
++        let canvas = crate::workspace::floating((*sel).mon);
++        if !canvas && (*sel).isfloating {
++            (*sel).tiling_float_geom = (*sel).geom;
++        }
+         setfloating(sel, !(*sel).isfloating);
+         (*sel).float_pinned = (*sel).isfloating;
++        if !canvas && (*sel).isfloating && (*sel).tiling_float_geom.width > 0 {
++            resize(sel, (*sel).tiling_float_geom, false);
++        }
++    }
++}
++
++pub unsafe fn tilewindow() {
++    if g!().locked || g!().cursor_mode != CursorMode::Normal
++        || !g!().active_constraint.is_null() || !(*g!().seat).drag.is_null() {
++        return;
++    }
++    crate::desktop::cancel_gestures();
++    let selected = focustop(g!().selmon);
++    if selected.is_null() || (*selected).isfullscreen || client_is_unmanaged(selected) {
++        return;
++    }
++    if !crate::workspace::floating((*selected).mon) && (*selected).isfloating {
++        (*selected).tiling_float_geom = (*selected).geom;
+     }
++    (*selected).float_pinned = false;
++    setfloating(selected, false);
++    setlayout(Some(0));
+ }
+ 
+ pub unsafe fn togglefullscreen() {
+@@ -2701,6 +2788,7 @@ pub unsafe fn toggleview(ui: u32) {
+     if newtagset == 0 {
+         return;
+     }
++    crate::animation::workspace(selmon);
+     (*selmon).tagset[(*selmon).seltags] = newtagset;
+     crate::workspace::activate(selmon);
+     focusclient(focustop(selmon), true);
+@@ -2732,7 +2820,8 @@ pub unsafe fn unmaplayersurfacenotify(l: *mut LayerSurface, _: *mut c_void) {
+ }
+ 
+ pub unsafe fn unmapnotify(c: *mut Client, _: *mut c_void) {
+-    let was_focused = c == g!().focused_client;
++    crate::animation::remove(c);
++    if c == g!().focused_client { crate::animation::cancel_camera(); }
+     /* Called when the surface is unmapped, and should no longer be shown. */
+     if c == g!().grabc {
+         g!().cursor_mode = CursorMode::Normal;
+@@ -2774,9 +2863,6 @@ pub unsafe fn unmapnotify(c: *mut Client, _: *mut c_void) {
+     (*client_surface(c)).data = null_mut();
+     printstatus();
+     motionnotify0();
+-    if was_focused {
+-        crate::infinity::center(g!().focused_client);
+-    }
+ }
+ 
+ pub unsafe fn updatemons(_: *mut c_void, _: *mut c_void) {
+@@ -2929,6 +3015,7 @@ pub unsafe fn view(ui: u32) {
+     if selmon.is_null() || (ui & TAGMASK) == (*selmon).tagset[(*selmon).seltags] {
+         return;
+     }
++    crate::animation::workspace(selmon);
+     (*selmon).seltags ^= 1; /* toggle sel tagset */
+     if ui & TAGMASK != 0 {
+         (*selmon).tagset[(*selmon).seltags] = ui & TAGMASK;
+@@ -3002,6 +3089,7 @@ pub unsafe fn xytonode(x: f64, y: f64) -> NodeHit {
+                 let client = (*root).data as *mut Client;
+                 if !client.is_null() && !(*client).mon.is_null() && (*client).mon != xytomon(x, y) { continue; }
+                 let point = crate::infinity::world((*root).data.cast(), x, y);
++                let point = crate::animation::input(client, point);
+                 hit = wlr_scene_node_at(root, point.x, point.y, &mut nx, &mut ny);
+                 if !hit.is_null() { break; }
+             }
+diff --git a/src/infinity.rs b/src/infinity.rs
+index 4c741e1..329ca36 100644
+--- a/src/infinity.rs
++++ b/src/infinity.rs
+@@ -11,7 +11,7 @@ pub struct Point {
+ }
+ 
+ impl Point {
+-    fn bounded(self) -> Self {
++    pub(crate) fn bounded(self) -> Self {
+         Self {
+             x: self.x.clamp(-LIMIT, LIMIT),
+             y: self.y.clamp(-LIMIT, LIMIT),
+@@ -155,7 +155,7 @@ pub unsafe fn zoom_to(target: f64, anchor: Point) {
+     {
+         return;
+     }
+-    let target = target.clamp(0.25, 3.0);
++    crate::animation::cancel_camera();
+     let before = world(null_mut(), anchor.x, anchor.y);
+     g!().canvas.scale = target;
+     g!().canvas.position = Point {
+@@ -171,9 +171,9 @@ pub unsafe fn zoom_by(step: i32) {
+     let target = if step == 0 {
+         1.0
+     } else {
+-        g!().canvas.scale * 1.2_f64.powi(step)
++        crate::animation::zoom_target() * 1.2_f64.powi(step)
+     };
+-    zoom_to(
++    zoom_animated(
+         target,
+         Point {
+             x: (*cursor).x,
+@@ -182,6 +182,16 @@ pub unsafe fn zoom_by(step: i32) {
+     );
+ }
+ 
++unsafe fn zoom_animated(target: f64, anchor: Point) {
++    if g!().settings.animation_ms == 0 {
++        zoom_to(target, anchor);
++    } else if crate::workspace::floating(g!().selmon) && allowed()
++        && target.is_finite() && target > 0.0 && anchor.x.is_finite() && anchor.y.is_finite()
++    {
++        crate::animation::zoom_to(target, anchor);
++    }
++}
++
+ pub unsafe fn pinch_begin(event: &wlr_pointer_pinch_begin_event) {
+     let modifiers = cleanmask(keyboard_mods());
+     let empty = xytonode((*g!().cursor).x, (*g!().cursor).y).c.is_null();
+@@ -243,6 +253,7 @@ pub unsafe fn cancel_gestures() {
+ }
+ 
+ pub unsafe fn pan(horizontal: f64, vertical: f64) {
++    crate::animation::cancel_camera();
+     if !crate::workspace::floating(g!().selmon) { return; }
+     if !allowed() || !horizontal.is_finite() || !vertical.is_finite() {
+         return;
+@@ -271,7 +282,7 @@ pub unsafe fn center(c: *mut Client) {
+     if c.is_null() || (*c).mon.is_null() || (*c).isfullscreen || !allowed() {
+         return;
+     }
+-    g!().canvas.position = centered((*c).geom, (*(*c).mon).w, g!().canvas.scale);
++    crate::animation::camera_to(centered((*c).geom, (*(*c).mon).w, g!().canvas.scale));
+     apply();
+ }
+ 
+@@ -393,10 +404,14 @@ pub unsafe fn motion(horizontal: f64, vertical: f64) -> bool {
+ pub unsafe fn axis(event: &wlr_pointer_axis_event) -> bool {
+     if !crate::workspace::floating(g!().selmon) { return false; }
+     let modifiers = cleanmask(keyboard_mods());
+-    if event.source != WL_POINTER_AXIS_SOURCE_FINGER && modifiers == MODKEY && allowed() {
++    if event.source != WL_POINTER_AXIS_SOURCE_FINGER
++        && [MODKEY, WLR_MODIFIER_ALT].contains(&modifiers)
++        && event.orientation == WL_POINTER_AXIS_VERTICAL_SCROLL
++        && allowed()
++    {
+         if event.orientation == WL_POINTER_AXIS_VERTICAL_SCROLL {
+-            zoom_to(
+-                g!().canvas.scale * (-event.delta * 0.015).exp(),
++            zoom_animated(
++                crate::animation::zoom_target() * (-event.delta * 0.015).exp(),
+                 Point {
+                     x: (*g!().cursor).x,
+                     y: (*g!().cursor).y,
+@@ -664,7 +679,7 @@ mod tests {
+             let original: Vec<_> = windows.iter().map(|client| (**client).geom).collect();
+             let anchor = Point { x: 600.0, y: 320.0 };
+             let anchored = world(third, anchor.x, anchor.y);
+-            for target in [0.5, 2.0, 0.25, 3.0] {
++            for target in [0.5, 2.0, 0.01, 100.0, 0.25, 3.0] {
+                 zoom_to(target, anchor);
+                 pump();
+                 let point = world(third, anchor.x, anchor.y);
+@@ -967,6 +982,29 @@ mod tests {
+             let modifiers = (*keyboard).modifiers;
+             (*keyboard).modifiers.depressed = 1 << (*keyboard).mod_indexes[3];
+             assert_eq!(keyboard_mods(), WLR_MODIFIER_ALT);
++            for modifier_index in [3, 6] {
++                (*keyboard).modifiers.depressed = 1 << (*keyboard).mod_indexes[modifier_index];
++                let before_zoom = g!().canvas.scale;
++                let anchor = world(third, (*g!().cursor).x, (*g!().cursor).y);
++                assert!(axis(&wlr_pointer_axis_event {
++                    source: WL_POINTER_AXIS_SOURCE_WHEEL,
++                    orientation: WL_POINTER_AXIS_VERTICAL_SCROLL,
++                    delta: -15.0,
++                    ..Default::default()
++                }));
++                assert!((g!().canvas.scale - before_zoom * 0.225_f64.exp()).abs() < 0.0001);
++                let after_anchor = world(third, (*g!().cursor).x, (*g!().cursor).y);
++                assert!((anchor.x - after_anchor.x).abs() < 0.0001);
++                assert!((anchor.y - after_anchor.y).abs() < 0.0001);
++                assert!(axis(&wlr_pointer_axis_event {
++                    source: WL_POINTER_AXIS_SOURCE_WHEEL,
++                    orientation: WL_POINTER_AXIS_VERTICAL_SCROLL,
++                    delta: 15.0,
++                    ..Default::default()
++                }));
++                assert!((g!().canvas.scale - before_zoom).abs() < 0.0001);
++            }
++            (*keyboard).modifiers.depressed = 1 << (*keyboard).mod_indexes[3];
+             let before_scroll = g!().canvas.position;
+             assert!(axis(&wlr_pointer_axis_event {
+                 source: WL_POINTER_AXIS_SOURCE_FINGER,
+@@ -1165,8 +1203,18 @@ mod tests {
+                 "returning to the acknowledged size must replace a stale scheduled configure");
+             for _ in 0..5 {
+                 setlayout(Some(1));
++                for &client in &windows {
++                    assert_eq!((*client).bw, 0, "canvas must not retain tiling borders");
++                    assert_eq!((*(*client).border[0]).height, 0);
++                    assert_eq!((*(*client).border[2]).width, 0);
++                    crate::canvas_scene::sync();
++                    for border in (*client).border {
++                        assert!(!crate::canvas_scene::projected_enabled(&mut (*border).node));
++                    }
++                }
+                 setlayout(Some(0));
+                 for (client, expected) in windows.iter().zip(&master) {
++                    assert_eq!((**client).bw, BORDERPX);
+                     focusclient(*client, true);
+                     wlr_cursor_warp(g!().cursor, null_mut(), (expected.x + 20) as f64, (expected.y + 20) as f64);
+                     motionnotify(1500, null_mut(), 0.0, 0.0, 0.0, 0.0);
+@@ -1182,6 +1230,65 @@ mod tests {
+                         ((**client).geom.width - 2 * (**client).bw, (**client).geom.height - 2 * (**client).bw));
+                 }
+             }
++            let geometry_key = |geometry: wlr_box| (geometry.x, geometry.y, geometry.width, geometry.height);
++            focusclient(first, true);
++            togglefloating();
++            resize(first, wlr_box(viewport.x + 80, viewport.y + 70, 400, 260), true);
++            setfloating(second, true);
++            resize(second, wlr_box(viewport.x + 140, viewport.y + 100, 360, 240), true);
++            let first_float = (*first).geom;
++            let second_float = (*second).geom;
++            assert!((*first).float_pinned && !(*second).float_pinned);
++            for _ in 0..5 {
++                setlayout(Some(1));
++                resize(first, wlr_box(-2200, 1400, 520, 350), true);
++                resize(second, wlr_box(1800, -1500, 480, 320), true);
++                let canvas_first = (*first).geom;
++                let canvas_second = (*second).geom;
++                setfullscreen(first, true);
++                crate::dwl::tilewindow();
++                assert_eq!(crate::workspace::layout(monitor), 1, "fullscreen blocks tile-window");
++                setlayout(Some(0));
++                assert!((*first).isfullscreen && (*first).isfloating);
++                assert_eq!(geometry_key((*first).prev), geometry_key(first_float));
++                setfullscreen(first, false);
++                assert_eq!(geometry_key((*first).geom), geometry_key(first_float));
++                assert_eq!(geometry_key((*second).geom), geometry_key(second_float));
++                assert!((*first).isfloating && (*second).isfloating && !(*third).isfloating);
++                setlayout(Some(1));
++                assert_eq!(geometry_key((*first).geom), geometry_key(canvas_first));
++                assert_eq!(geometry_key((*second).geom), geometry_key(canvas_second));
++                assert_eq!((g!().canvas.position, g!().canvas.scale), camera);
++                setlayout(Some(0));
++            }
++            focusclient(first, true);
++            togglefloating();
++            togglefloating();
++            assert_eq!(geometry_key((*first).geom), geometry_key(first_float));
++            setlayout(Some(1));
++            let remembered_canvas = (*first).geom;
++            let tile_binding = crate::config::keys().into_iter().find(|key|
++                key.modifiers == MODKEY && key.keysym == XKB_KEY_v).unwrap();
++            children.0.push(std::process::Command::new("wtype")
++                .args(["-M", "logo", "-k", "v", "-m", "logo"]).spawn().unwrap());
++            pump();
++            assert_eq!(crate::workspace::layout(monitor), 0);
++            assert!(!(*first).isfloating && !(*first).float_pinned);
++            assert!((*second).isfloating, "tile-window must not retile other float windows");
++            assert_eq!(geometry_key((*second).geom), geometry_key(second_float));
++            let restored_tile = (*first).geom;
++            run_action(tile_binding.action);
++            assert!(!(*first).isfloating, "tile-window must be idempotent");
++            assert_eq!(geometry_key((*first).geom), geometry_key(restored_tile));
++            setlayout(Some(1));
++            assert_eq!(geometry_key((*first).geom), geometry_key(remembered_canvas));
++            setlayout(Some(0));
++            focusclient(second, true);
++            run_action(crate::desktop::parse_command("tile-window").unwrap());
++            for (client, expected) in windows.iter().zip(&master) {
++                assert!(!(**client).isfloating);
++                assert_eq!(geometry_key((**client).geom), geometry_key(*expected));
++            }
+             for client in &windows {
+                 let actual = (**client).geom;
+                 assert!(actual.x >= viewport.x && actual.y >= viewport.y);
+@@ -1225,9 +1332,92 @@ mod tests {
+             for output in g!().mons.clone() {
+                 assert!(!wlr_scene_output_needs_frame((*output).scene_output), "unchanged projection must not keep damaging the output");
+             }
++            g!().selmon = monitor;
++            focusclient(first, true);
++            center(first);
++            pan(120.0, -80.0);
++            let before_close = crate::workspace::camera(monitor);
++            let third_geometry = (*third).geom;
++            killclient();
++            pump();
++            assert!(!g!().clients.contains(&first));
++            assert_eq!(crate::workspace::camera(monitor), before_close,
++                "closing a focused canvas window must not recenter the camera");
++            assert_eq!(((*third).geom.x, (*third).geom.y), (third_geometry.x, third_geometry.y));
++            assert!(!crate::animation::active(), "default IWC must never start animations");
++            g!().settings.animation_ms = 80;
++            let scene_before = ((*(*third).scene).node.x, (*(*third).scene).node.y);
++            resize(third, wlr_box(third_geometry.x + 300, third_geometry.y + 100,
++                third_geometry.width, third_geometry.height), false);
++            assert!(crate::animation::active());
++            assert_eq!(((*(*third).scene).node.x, (*(*third).scene).node.y), scene_before);
++            pump();
++            assert_eq!(((*(*third).scene).node.x, (*(*third).scene).node.y), ((*third).geom.x, (*third).geom.y));
++            assert!(!crate::animation::active());
++            let camera_before = g!().canvas.position;
++            center(third);
++            assert_eq!(g!().canvas.position, camera_before);
++            pump();
++            assert_eq!(g!().canvas.position, centered((*third).geom, (*monitor).w, g!().canvas.scale));
++            let point = screen(third, ((*third).geom.x + 30) as f64, ((*third).geom.y + 30) as f64);
++            assert_eq!(xytonode(point.x, point.y).c, third);
++            pan(300.0, 100.0);
++            center(third);
++            pan(-50.0, 25.0);
++            let interrupted = g!().canvas.position;
++            pump();
++            assert_eq!(g!().canvas.position, interrupted, "direct pan must cancel camera easing");
++            let anchor = Point { x: 600.0, y: 320.0 };
++            let before_zoom = world(null_mut(), anchor.x, anchor.y);
++            let initial_scale = g!().canvas.scale;
++            zoom_animated(0.75, anchor);
++            assert_eq!(g!().canvas.scale, initial_scale, "animated zoom must not snap");
++            assert!(crate::animation::active());
++            pump();
++            assert_eq!(g!().canvas.scale, 0.75);
++            let after_zoom = world(null_mut(), anchor.x, anchor.y);
++            assert!((after_zoom.x - before_zoom.x).abs() < 1e-8);
++            assert!((after_zoom.y - before_zoom.y).abs() < 1e-8);
++            assert!(!crate::animation::active());
++            zoom_animated(0.5, anchor);
++            pan(10.0, 20.0);
++            let cancelled = (g!().canvas.position, g!().canvas.scale);
++            pump();
++            assert_eq!((g!().canvas.position, g!().canvas.scale), cancelled);
++            zoom_animated(1.0, anchor);
++            crate::animation::settle();
++            assert_eq!(g!().canvas.scale, 1.0);
++            assert!(!crate::animation::active());
++            assert!(crate::canvas_scene::focus_visible(), "focused canvas window needs a non-geometric outline");
++            assert_eq!((*third).bw, 0);
++            let before_size = crate::animation::size(third);
++            let geometry = (*third).geom;
++            resize(third, wlr_box(geometry.x, geometry.y, geometry.width + 240, geometry.height + 100), true);
++            let during_size = crate::animation::size(third);
++            assert!(during_size.x >= before_size.x && during_size.x < (*third).geom.width as f64);
++            assert!(crate::animation::active());
++            pump();
++            assert_eq!(crate::animation::size(third).x, (*third).geom.width as f64);
++            assert!(!crate::animation::active());
++            let previous_tags = (*monitor).tagset[(*monitor).seltags];
++            view(if previous_tags != 1 << 8 { 1 << 8 } else { 1 });
++            assert!(crate::animation::active());
++            assert!(crate::animation::workspace_snapshot_nodes() > 0, "outgoing workspace must keep locked buffer snapshots");
++            assert!(!crate::canvas_scene::focus_visible());
++            pump();
++            assert!(!crate::animation::active());
++            assert_eq!(crate::animation::workspace_snapshot_nodes(), 0);
++            view(previous_tags);
++            pump();
++            assert!(crate::canvas_scene::focus_visible());
++            let json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(crate::desktop::runtime_path("json")).unwrap()).unwrap();
++            assert_eq!(json["version"], 1);
++            assert_eq!(json["clients"].as_array().unwrap().len(), g!().clients.len());
++            resize(third, wlr_box(third_geometry.x, third_geometry.y, third_geometry.width, third_geometry.height), false);
+             drop(children);
+             pump();
+             assert!(g!().clients.is_empty());
++            assert!(!crate::animation::active());
+             cleanup();
+             let _ = std::fs::remove_dir_all(directory);
+         }
+diff --git a/src/lua_config.rs b/src/lua_config.rs
+index c8025c3..54ae995 100644
+--- a/src/lua_config.rs
++++ b/src/lua_config.rs
+@@ -3,6 +3,10 @@ use mlua::{Lua, Result, Table};
+ use std::path::PathBuf;
+ 
+ pub struct Settings {
++    pub animation_ms: u32,
++    pub corner_radius: i32,
++    pub window_rules: Vec<WindowRule>,
++    pub outputs: Vec<OutputRule>,
+     pub niri: bool,
+     pub gaps: i32,
+     pub column_width: f64,
+@@ -10,9 +14,24 @@ pub struct Settings {
+     pub keys: Vec<Key>,
+ }
+ 
++pub struct WindowRule {
++    pub app_id: String,
++    pub corner_radius: Option<i32>,
++    pub blur: bool,
++}
++
++pub struct OutputRule {
++    pub name: String,
++    pub refresh_hz: f64,
++}
++
+ impl Default for Settings {
+     fn default() -> Self {
+         Self {
++            animation_ms: 0,
++            corner_radius: 0,
++            window_rules: Vec::new(),
++            outputs: Vec::new(),
+             niri: false,
+             gaps: 16,
+             column_width: 0.5,
+@@ -26,6 +45,41 @@ fn parse(source: &str) -> Result<Settings> {
+     let lua = Lua::new();
+     let table: Table = lua.load(source).set_name("iwc/config.lua").eval()?;
+     let mut settings = Settings::default();
++    let duration = table.get::<Option<u32>>("animation_duration")?.unwrap_or(180);
++    if !(40..=1000).contains(&duration) {
++        return Err(mlua::Error::external("animation_duration must be 40..1000 milliseconds"));
++    }
++    if table.get::<Option<bool>>("animations")?.unwrap_or(false) {
++        settings.animation_ms = duration;
++    }
++    settings.corner_radius = table.get::<Option<i32>>("corner_radius")?.unwrap_or(0);
++    if !(0..=64).contains(&settings.corner_radius) {
++        return Err(mlua::Error::external("corner_radius must be 0..64"));
++    }
++    if let Some(rules) = table.get::<Option<Table>>("window_rules")? {
++        for rule in rules.sequence_values::<Table>() {
++            let rule = rule?;
++            let app_id = rule.get::<String>("app_id")?;
++            let corner_radius = rule.get::<Option<i32>>("corner_radius")?;
++            if app_id.is_empty() || corner_radius.is_some_and(|radius| !(0..=64).contains(&radius)) {
++                return Err(mlua::Error::external("window rule needs app_id and corner_radius 0..64"));
++            }
++            settings.window_rules.push(WindowRule {
++                app_id, corner_radius, blur: rule.get::<Option<bool>>("blur")?.unwrap_or(false),
++            });
++        }
++    }
++    if let Some(outputs) = table.get::<Option<Table>>("outputs")? {
++        for output in outputs.sequence_values::<Table>() {
++            let output = output?;
++            let name = output.get::<String>("name")?;
++            let refresh_hz = output.get::<f64>("refresh_hz")?;
++            if name.is_empty() || !refresh_hz.is_finite() || !(20.0..=1000.0).contains(&refresh_hz) {
++                return Err(mlua::Error::external("output needs name and refresh_hz 20..1000"));
++            }
++            settings.outputs.push(OutputRule { name, refresh_hz });
++        }
++    }
+     let layout = table
+         .get::<Option<String>>("layout")?
+         .unwrap_or("master".into());
+@@ -106,9 +160,11 @@ pub fn load() -> Result<Settings> {
+ pub unsafe fn reload() {
+     match load() {
+         Ok(settings) => {
++            crate::animation::settle();
+             crate::desktop::cancel_gestures();
+             g!().settings = settings;
+             for monitor in g!().mons.clone() {
++                crate::visuals::refresh((*monitor).wlr_output);
+                 arrange(monitor);
+             }
+             printstatus();
+@@ -121,6 +177,23 @@ pub unsafe fn reload() {
+ mod tests {
+     use super::*;
+ 
++    #[test]
++    fn effects_and_output_rules_are_opt_in_and_validated() {
++        let plain = parse("return {}").unwrap();
++        assert_eq!(plain.corner_radius, 0);
++        assert!(plain.window_rules.is_empty());
++        assert!(plain.outputs.is_empty());
++        let rice = parse("return {corner_radius=16, window_rules={{app_id='com.mitchellh.ghostty',blur=true}},outputs={{name='DP-2',refresh_hz=200}}}").unwrap();
++        assert_eq!(rice.corner_radius, 16);
++        assert_eq!(rice.window_rules[0].app_id, "com.mitchellh.ghostty");
++        assert!(rice.window_rules[0].blur);
++        assert_eq!(rice.outputs[0].refresh_hz, 200.0);
++        assert!(parse("return {corner_radius=-1}").is_err());
++        assert!(parse("return {window_rules={{app_id='',blur=true}}}").is_err());
++        assert!(parse("return {outputs={{name='DP-2',refresh_hz=0/0}}}").is_err());
++        assert!(parse("return {outputs={{name='DP-2',refresh_hz=2000}}}").is_err());
++    }
++
+     #[test]
+     fn lua_layout_and_bindings() {
+         let settings = parse("local gap = 8; return {layout='master', gaps=gap*2, column_width=2/3, binds={['Super+t']='floating'}}").unwrap();
+@@ -143,6 +216,18 @@ mod tests {
+                     && matches!(key.action, Action::SetLayout(Some(1))))
+         );
+         assert!(!Settings::default().niri);
++        assert_eq!(Settings::default().animation_ms, 0);
++        assert_eq!(parse("return {}").unwrap().animation_ms, 0);
++        let defaults = parse("return {}").unwrap();
++        assert!(defaults.keys.iter().any(|key| key.modifiers == MODKEY
++            && key.keysym == XKB_KEY_v && matches!(key.action, Action::TileWindow)));
++        let custom = parse("return {binds={['Super+v']='tile-window'}}").unwrap();
++        assert_eq!(custom.keys.iter().filter(|key| key.modifiers == MODKEY
++            && key.keysym == XKB_KEY_v && matches!(key.action, Action::TileWindow)).count(), 1);
++        assert_eq!(parse(include_str!("../config.lua")).unwrap().animation_ms, 0);
++        assert_eq!(parse("return {animations=true}").unwrap().animation_ms, 180);
++        assert_eq!(parse("return {animations=true,animation_duration=240}").unwrap().animation_ms, 240);
++        assert!(parse("return {animation_duration=0}").is_err());
+         assert!(!parse("return {}").unwrap().niri);
+         assert!(!parse(include_str!("../config.lua")).unwrap().niri);
+         assert!(parse("return {layout='niri'}").unwrap().niri);
+diff --git a/src/main.rs b/src/main.rs
+index 004ae81..69150ce 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -7,6 +7,8 @@
+ 
+ #![allow(clippy::missing_safety_doc, clippy::too_many_arguments)]
+ 
++mod animation;
++mod visuals;
+ mod canvas_scene;
+ mod client;
+ mod config;
+diff --git a/src/state.rs b/src/state.rs
+index 9dc813f..6ed7394 100644
+--- a/src/state.rs
++++ b/src/state.rs
+@@ -128,6 +128,7 @@ pub struct Popup {
+ }
+ 
+ pub struct Dwl {
++    pub animations: crate::animation::Animations,
+     pub canvas: crate::infinity::Canvas,
+     pub desktop: Option<crate::desktop::Desktop>,
+     pub child_pid: libc::pid_t,
+@@ -256,6 +257,7 @@ impl Dwl {
+             selmon: null_mut(),
+             consumed: vec![false; KEY_MAX as usize + 1],
+             settings: Default::default(),
++            animations: Default::default(),
+             listeners: Vec::new(),
+             gpu_reset: Listener::none(),
+             input_method_manager: null_mut(),
+diff --git a/src/workspace.rs b/src/workspace.rs
+index 43fc96e..b1c87de 100644
+--- a/src/workspace.rs
++++ b/src/workspace.rs
+@@ -73,12 +73,14 @@ unsafe fn load(monitor: *mut Monitor) {
+ pub unsafe fn activate(monitor: *mut Monitor) {
+     let tag = if monitor.is_null() { 0 } else { index(monitor) };
+     if g!().canvas.workspace != (monitor, tag) {
++        crate::animation::cancel_camera();
+         save();
+         load(monitor);
+     }
+ }
+ 
+ pub unsafe fn forget(monitor: *mut Monitor) {
++    crate::animation::forget_monitor(monitor);
+     if g!().canvas.workspace.0 == monitor {
+         load(null_mut());
+     }
+@@ -98,6 +100,7 @@ pub unsafe fn camera(monitor: *mut Monitor) -> (Point, f64) {
+ }
+ 
+ pub unsafe fn set_layout(target: Option<usize>) {
++    crate::animation::cancel_camera();
+     let monitor = g!().selmon;
+     if monitor.is_null() || g!().locked || g!().cursor_mode != CursorMode::Normal
+         || !g!().active_constraint.is_null() || !(*g!().seat).drag.is_null() {
+@@ -118,19 +121,22 @@ pub unsafe fn set_layout(target: Option<usize>) {
+         .filter(|client| visibleon(*client, monitor))
+         .collect();
+     for &client in &windows {
++        let geometry = if (*client).isfullscreen { (*client).prev } else { (*client).geom };
+         if previous == 1 {
+-            (*client).floating_geom = if (*client).isfullscreen {
+-                (*client).prev
+-            } else {
+-                (*client).geom
+-            };
++            (*client).floating_geom = geometry;
++        } else if (*client).isfloating {
++            (*client).tiling_float_geom = geometry;
+         }
+     }
+     (*monitor).workspaces[index(monitor)].layout = target;
+     load(monitor);
+     for (index, &client) in windows.iter().enumerate() {
+-        if target == 0 && !(*client).float_pinned {
+-            (*client).isfloating = false;
++        if target == 0 && (*client).isfloating && (*client).tiling_float_geom.width > 0 {
++            if (*client).isfullscreen {
++                (*client).prev = (*client).tiling_float_geom;
++            } else {
++                resize(client, (*client).tiling_float_geom, false);
++            }
+         }
+         if target == 1 {
+             if (*client).floating_geom.width == 0 {
+diff --git a/wrapper.h b/wrapper.h
+index fa7d42c..c79d985 100644
+--- a/wrapper.h
++++ b/wrapper.h
+@@ -8,6 +8,7 @@
+ #include <wayland-server-protocol.h>
+ #include <wlr/backend.h>
+ #include <wlr/backend/libinput.h>
++#include <wlr/interfaces/wlr_keyboard.h>
+ #include <wlr/render/allocator.h>
+ #include <wlr/render/swapchain.h>
+ #include <wlr/render/wlr_renderer.h>
+@@ -46,7 +47,12 @@
+ #include <wlr/types/wlr_primary_selection.h>
+ #include <wlr/types/wlr_primary_selection_v1.h>
+ #include <wlr/types/wlr_relative_pointer_v1.h>
++#ifdef IWC_EFFECTS
++#include <scenefx/types/wlr_scene.h>
++struct wlr_renderer *fx_renderer_create(struct wlr_backend *backend);
++#else
+ #include <wlr/types/wlr_scene.h>
++#endif
+ #include <wlr/types/wlr_screencopy_v1.h>
+ #include <wlr/types/wlr_seat.h>
+ #include <wlr/types/wlr_server_decoration.h>
+diff --git a/src/animation.rs b/src/animation.rs
+new file mode 100644
+index 0000000..13491ef
+--- /dev/null
++++ b/src/animation.rs
+@@ -0,0 +1,314 @@
++use crate::infinity::Point;
++use crate::prelude::*;
++use std::time::Instant;
++
++struct Slide {
++    client: *mut Client,
++    from: Point,
++    to: Point,
++    started: Instant,
++    opening: bool,
++}
++
++struct Zoom {
++    workspace: (*mut Monitor, usize),
++    from: f64,
++    to: f64,
++    anchor: Point,
++    world: Point,
++    started: Instant,
++}
++
++struct Camera {
++    workspace: (*mut Monitor, usize),
++    from: Point,
++    to: Point,
++    started: Instant,
++}
++
++struct Resize {
++    client: *mut Client,
++    from: Point,
++    to: Point,
++    started: Instant,
++}
++
++struct WorkspaceFade {
++    monitor: *mut Monitor,
++    snapshot: crate::canvas_scene::Snapshot,
++    started: Instant,
++}
++
++pub struct Animations {
++    timer: *mut wl_event_source,
++    slides: Vec<Slide>,
++    camera: Option<Camera>,
++    zoom: Option<Zoom>,
++    sizes: Vec<Resize>,
++    workspaces: Vec<WorkspaceFade>,
++}
++
++impl Default for Animations {
++    fn default() -> Self {
++        Self { timer: null_mut(), slides: Vec::new(), camera: None, zoom: None, sizes: Vec::new(), workspaces: Vec::new() }
++    }
++}
++
++fn progress(elapsed: f64, duration: u32) -> f64 {
++    let fraction = if duration == 0 { 1.0 } else { (elapsed * 1000.0 / duration as f64).clamp(0.0, 1.0) };
++    1.0 - (1.0 - fraction).powi(3)
++}
++
++fn interpolate(from: Point, to: Point, fraction: f64) -> Point {
++    Point { x: from.x + (to.x - from.x) * fraction, y: from.y + (to.y - from.y) * fraction }
++}
++
++unsafe fn arm() {
++    if g!().animations.timer.is_null() {
++        g!().animations.timer = wl_event_loop_add_timer(g!().event_loop, Some(tick), null_mut());
++    }
++    if !g!().animations.timer.is_null() {
++        let refresh = g!().mons.iter().map(|monitor| (*(**monitor).wlr_output).refresh).max().unwrap_or(60_000);
++        wl_event_source_timer_update(g!().animations.timer, (1_000_000 / refresh.max(1)).clamp(4, 16));
++    } else {
++        settle();
++    }
++}
++
++pub unsafe fn position(client: *mut Client, target: Point, fresh: bool, interact: bool) {
++    let scene = &mut (*(*client).scene).node;
++    if g!().settings.animation_ms == 0 || interact || (*client).isfullscreen || client_is_unmanaged(client) {
++        g!().animations.slides.retain(|slide| slide.client != client);
++        wlr_scene_node_set_position(scene, target.x.round() as i32, target.y.round() as i32);
++        return;
++    }
++    if g!().animations.slides.iter().any(|slide| slide.client == client && slide.to == target) {
++        return;
++    }
++    g!().animations.slides.retain(|slide| slide.client != client);
++    let from = if fresh {
++        Point { x: target.x, y: target.y + 16.0 }
++    } else {
++        Point { x: (*scene).x as f64, y: (*scene).y as f64 }
++    };
++    if from == target { return; }
++    wlr_scene_node_set_position(scene, from.x.round() as i32, from.y.round() as i32);
++    g!().animations.slides.push(Slide { client, from, to: target, started: Instant::now(), opening: fresh });
++    arm();
++}
++
++pub unsafe fn camera_to(target: Point) {
++    g!().animations.zoom = None;
++    if g!().settings.animation_ms == 0 {
++        g!().canvas.position = target;
++        return;
++    }
++    g!().animations.camera = Some(Camera {
++        workspace: g!().canvas.workspace,
++        from: g!().canvas.position,
++        to: target,
++        started: Instant::now(),
++    });
++    arm();
++}
++
++pub unsafe fn cancel_camera() {
++    g!().animations.camera = None;
++    g!().animations.zoom = None;
++}
++
++pub unsafe fn zoom_target() -> f64 {
++    g!().animations.zoom.as_ref().map_or(g!().canvas.scale, |zoom| zoom.to)
++}
++
++pub unsafe fn zoom_to(target: f64, anchor: Point) {
++    let world = crate::infinity::world(null_mut(), anchor.x, anchor.y);
++    cancel_camera();
++    g!().animations.zoom = Some(Zoom {
++        workspace: g!().canvas.workspace, from: g!().canvas.scale, to: target,
++        anchor, world, started: Instant::now(),
++    });
++    arm();
++}
++
++pub unsafe fn opacity(client: *mut Client) -> f32 {
++    let opening = g!().animations.slides.iter().find(|slide| slide.client == client && slide.opening)
++        .map_or(1.0, |slide| progress(slide.started.elapsed().as_secs_f64(), g!().settings.animation_ms) as f32);
++    let workspace = if client.is_null() || client_is_unmanaged(client) { 1.0 } else {
++        g!().animations.workspaces.iter().find(|fade| fade.monitor == (*client).mon)
++            .map_or(1.0, |fade| progress(fade.started.elapsed().as_secs_f64(), g!().settings.animation_ms) as f32)
++    };
++    opening * workspace
++}
++
++pub unsafe fn size(client: *mut Client) -> Point {
++    g!().animations.sizes.iter().find(|resize| resize.client == client).map_or_else(
++        || Point { x: (*client).geom.width as f64, y: (*client).geom.height as f64 },
++        |resize| interpolate(resize.from, resize.to, progress(resize.started.elapsed().as_secs_f64(), g!().settings.animation_ms)))
++}
++
++pub unsafe fn resizing(client: *mut Client) -> bool {
++    g!().animations.sizes.iter().any(|resize| resize.client == client)
++}
++
++pub unsafe fn resize(client: *mut Client, from: Point) {
++    let to = Point { x: (*client).geom.width as f64, y: (*client).geom.height as f64 };
++    if g!().animations.sizes.iter().any(|resize| resize.client == client && resize.to == to) { return; }
++    g!().animations.sizes.retain(|resize| resize.client != client);
++    if g!().settings.animation_ms == 0 || (*client).isfullscreen || client_is_unmanaged(client)
++        || from.x <= 0.0 || from.y <= 0.0 || from == to { return; }
++    g!().animations.sizes.push(Resize { client, from, to, started: Instant::now() });
++    arm();
++}
++
++pub unsafe fn input(client: *mut Client, point: Point) -> Point {
++    if client.is_null() || !resizing(client) { return point; }
++    let visual = size(client);
++    let scene = &(*(*client).scene).node;
++    let geometry = client_get_geometry(client);
++    Point {
++        x: scene.x as f64 + (point.x - scene.x as f64) * (geometry.width + 2 * (*client).bw) as f64 / visual.x.max(1.0),
++        y: scene.y as f64 + (point.y - scene.y as f64) * (geometry.height + 2 * (*client).bw) as f64 / visual.y.max(1.0),
++    }
++}
++
++pub unsafe fn workspace(monitor: *mut Monitor) {
++    if g!().settings.animation_ms == 0 || g!().locked { return; }
++    forget_monitor(monitor);
++    let snapshot = crate::canvas_scene::snapshot(monitor);
++    g!().animations.workspaces.push(WorkspaceFade { monitor, snapshot, started: Instant::now() });
++    arm();
++}
++
++pub unsafe fn forget_monitor(monitor: *mut Monitor) {
++    g!().animations.workspaces.retain(|fade| fade.monitor != monitor);
++}
++
++#[cfg(test)]
++pub unsafe fn workspace_snapshot_nodes() -> usize {
++    g!().animations.workspaces.iter().map(|fade| fade.snapshot.len()).sum()
++}
++
++fn zoom_scale(from: f64, to: f64, fraction: f64) -> f64 {
++    if fraction <= 0.0 { from } else if fraction >= 1.0 { to }
++    else { (from.ln() + (to.ln() - from.ln()) * fraction).exp() }
++}
++
++unsafe fn apply_zoom(zoom: &Zoom, fraction: f64) {
++    g!().canvas.scale = zoom_scale(zoom.from, zoom.to, fraction);
++    g!().canvas.position = Point {
++        x: zoom.world.x - zoom.anchor.x / g!().canvas.scale,
++        y: zoom.world.y - zoom.anchor.y / g!().canvas.scale,
++    }.bounded();
++}
++
++pub unsafe fn remove(client: *mut Client) {
++    g!().animations.slides.retain(|slide| slide.client != client);
++    g!().animations.sizes.retain(|resize| resize.client != client);
++}
++
++pub unsafe fn interrupt(client: *mut Client) {
++    if g!().animations.slides.iter().any(|slide| slide.client == client) {
++        let scene = &(*(*client).scene).node;
++        (*client).geom.x = scene.x;
++        (*client).geom.y = scene.y;
++        remove(client);
++    }
++    cancel_camera();
++}
++
++pub unsafe fn active() -> bool {
++    !g!().animations.slides.is_empty() || !g!().animations.sizes.is_empty()
++        || !g!().animations.workspaces.is_empty() || g!().animations.camera.is_some() || g!().animations.zoom.is_some()
++}
++
++pub unsafe fn settle() {
++    g!().animations.sizes.clear();
++    g!().animations.workspaces.clear();
++    for slide in std::mem::take(&mut g!().animations.slides) {
++        wlr_scene_node_set_position(&mut (*(*slide.client).scene).node, slide.to.x.round() as i32, slide.to.y.round() as i32);
++    }
++    if let Some(camera) = g!().animations.camera.take() {
++        if camera.workspace == g!().canvas.workspace { g!().canvas.position = camera.to; }
++    }
++    if let Some(zoom) = g!().animations.zoom.take() {
++        if zoom.workspace == g!().canvas.workspace { apply_zoom(&zoom, 1.0); }
++    }
++    if !g!().animations.timer.is_null() { wl_event_source_timer_update(g!().animations.timer, 0); }
++}
++
++pub unsafe fn finish() {
++    g!().animations.sizes.clear();
++    g!().animations.workspaces.clear();
++    g!().animations.slides.clear();
++    cancel_camera();
++    if !g!().animations.timer.is_null() {
++        wl_event_source_remove(g!().animations.timer);
++        g!().animations.timer = null_mut();
++    }
++}
++
++unsafe extern "C" fn tick(_: *mut c_void) -> i32 {
++    let duration = g!().settings.animation_ms;
++    g!().animations.sizes.retain(|resize| progress(resize.started.elapsed().as_secs_f64(), duration) < 1.0);
++    g!().animations.workspaces.retain_mut(|fade| {
++        let fraction = progress(fade.started.elapsed().as_secs_f64(), duration);
++        fade.snapshot.opacity(if g!().locked { 0.0 } else { 1.0 - fraction as f32 });
++        fraction < 1.0 && !g!().locked
++    });
++    for slide in std::mem::take(&mut g!().animations.slides) {
++        let fraction = progress(slide.started.elapsed().as_secs_f64(), duration);
++        let point = interpolate(slide.from, slide.to, fraction);
++        wlr_scene_node_set_position(&mut (*(*slide.client).scene).node, point.x.round() as i32, point.y.round() as i32);
++        if fraction < 1.0 { g!().animations.slides.push(slide); }
++    }
++    if let Some(camera) = g!().animations.camera.take() {
++        if camera.workspace == g!().canvas.workspace && !g!().locked {
++            let fraction = progress(camera.started.elapsed().as_secs_f64(), duration);
++            g!().canvas.position = interpolate(camera.from, camera.to, fraction);
++            if fraction < 1.0 { g!().animations.camera = Some(camera); }
++        }
++    }
++    if let Some(zoom) = g!().animations.zoom.take() {
++        if zoom.workspace == g!().canvas.workspace && !g!().locked {
++            let fraction = progress(zoom.started.elapsed().as_secs_f64(), duration);
++            apply_zoom(&zoom, fraction);
++            if fraction < 1.0 { g!().animations.zoom = Some(zoom); }
++        }
++    }
++    crate::canvas_scene::sync();
++    printstatus();
++    for monitor in g!().mons.clone() {
++        if (*(*monitor).wlr_output).enabled && !(*monitor).asleep {
++            wlr_output_schedule_frame((*monitor).wlr_output);
++        }
++    }
++    if active() { arm(); }
++    0
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn easing_is_bounded_and_has_exact_endpoints() {
++        assert_eq!(progress(0.0, 180), 0.0);
++        assert_eq!(progress(0.18, 180), 1.0);
++        assert_eq!(progress(2.0, 180), 1.0);
++        assert_eq!(progress(0.0, 0), 1.0);
++        assert!(progress(0.09, 180) > 0.5);
++        let from = Point { x: -2000.0, y: 30.0 };
++        let to = Point { x: 0.0, y: -600.0 };
++        assert_eq!(interpolate(from, to, 0.0), from);
++        assert_eq!(interpolate(from, to, 1.0), to);
++        for (from, to) in [(0.25, 3.0), (3.0, 0.25), (1.0, 1.2)] {
++            assert_eq!(zoom_scale(from, to, 0.0), from);
++            assert_eq!(zoom_scale(from, to, 1.0), to);
++            assert!((zoom_scale(from, to, 0.5) - (from * to).sqrt()).abs() < 1e-12);
++        }
++        for (from, to) in [(1e-200, 1e200), (1e200, 1e-200)] {
++            assert!((zoom_scale(from, to, 0.5) - 1.0).abs() < 1e-12);
++        }
++    }
++}
+diff --git a/src/visuals.rs b/src/visuals.rs
+new file mode 100644
+index 0000000..27a42e2
+--- /dev/null
++++ b/src/visuals.rs
+@@ -0,0 +1,59 @@
++use crate::prelude::*;
++
++pub unsafe fn renderer(backend: *mut wlr_backend) -> *mut wlr_renderer {
++    #[cfg(feature = "effects")]
++    { fx_renderer_create(backend) }
++    #[cfg(not(feature = "effects"))]
++    { wlr_renderer_autocreate(backend) }
++}
++
++pub unsafe fn mode(output: *mut wlr_output) -> *mut wlr_output_mode {
++    let preferred = wlr_output_preferred_mode(output);
++    let name = CStr::from_ptr((*output).name).to_string_lossy();
++    let Some(rule) = g!().settings.outputs.iter().find(|rule| rule.name == name) else {
++        return preferred;
++    };
++    for candidate in wl_list_items!(&mut (*output).modes, wlr_output_mode, link) {
++        if !preferred.is_null()
++            && (*candidate).width == (*preferred).width
++            && (*candidate).height == (*preferred).height
++            && ((*candidate).refresh as f64 / 1000.0 - rule.refresh_hz).abs() <= 0.5
++        {
++            return candidate;
++        }
++    }
++    eprintln!("iwc: no advertised native-resolution {} Hz mode for {name}; keeping preferred mode", rule.refresh_hz);
++    preferred
++}
++
++pub unsafe fn refresh(output: *mut wlr_output) {
++    let name = CStr::from_ptr((*output).name).to_string_lossy();
++    if !g!().settings.outputs.iter().any(|rule| rule.name == name) { return; }
++    let selected = mode(output);
++    if selected.is_null() || selected == (*output).current_mode { return; }
++    let mut state = wlr_output_state::default();
++    wlr_output_state_init(&mut state);
++    wlr_output_state_set_mode(&mut state, selected);
++    if !wlr_output_test_state(output, &state) || !wlr_output_commit_state(output, &state) {
++        eprintln!("iwc: requested output mode rejected; existing mode preserved");
++    }
++    wlr_output_state_finish(&mut state);
++}
++
++#[cfg(feature = "effects")]
++pub unsafe fn rule(client: *mut Client) -> (i32, bool) {
++    if client.is_null() || (*client).isfullscreen || client_is_unmanaged(client) { return (0, false); }
++    let mut radius = g!().settings.corner_radius;
++    let mut blur = false;
++    let app_id = client_get_appid_ptr(client);
++    if !app_id.is_null() {
++        let app_id = CStr::from_ptr(app_id).to_string_lossy();
++        for rule in &g!().settings.window_rules {
++            if rule.app_id == app_id {
++                radius = rule.corner_radius.unwrap_or(radius);
++                blur = rule.blur;
++            }
++        }
++    }
++    (radius, blur)
++}

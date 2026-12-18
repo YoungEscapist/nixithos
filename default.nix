@@ -230,7 +230,7 @@ in
     # module list plus `nixosModules.default`
     installer-ui = import ./tests/installer-ui.nix {
       pkgs = hostPkgs;
-      installer = image.pkgs.nixithos.installer;
+      installer = image.config.system.build.nixithInstaller;
     };
     module = runModule ./tests/boot.nix;
     module-units = runModule ./tests/units.nix;
@@ -344,7 +344,8 @@ in
 
   # the installation/live ISO (images/iso.nix)
   iso = image.config.system.build.isoImage;
-  inherit (image.pkgs.nixithos) installer;
+  graphical = (eval { modules = [ ./images/graphical.nix ]; }).config.system.build.isoImage;
+  installer = image.config.system.build.nixithInstaller;
 
   configs = lib.mapAttrs (_: sample) {
     minimal = ./tests/configs/minimal.nix;

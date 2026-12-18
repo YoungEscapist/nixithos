@@ -121,6 +121,9 @@ def encrypted_plan(binary, directory, unstable):
         press()
         wait_for("Allow unfree packages")
         press()
+        wait_for("No extra profile")
+        wait_for("developer")
+        press(b"\x1b[B\r" if unstable else b"\r")
         wait_for("Simulated disk")
         press(b"\x1b[F\x1b[A\r")
         wait_for("btrfs")
@@ -155,6 +158,7 @@ def encrypted_plan(binary, directory, unstable):
         assert f'system.stateVersion = "{release}";' in plan
         assert any("a copy of " in line and line.endswith("/" + pin) for line in plan.splitlines())
         assert 'boot.loader.systemd-boot.enable = true;' in plan
+        assert ("./profiles/developer" in plan) == unstable
         assert "mkfs.btrfs" in plan and "/dev/example" in plan
         assert "cryptsetup luksFormat --type luks2" in plan
         assert "hashedPassword" not in plan

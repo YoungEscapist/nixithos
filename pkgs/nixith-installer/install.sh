@@ -49,6 +49,7 @@ set -euo pipefail
 : "${NI_UNFREE:=0}"
 : "${NI_NM_KEEP:=}"          # NetworkManager profiles to keep, a file a line
 : "${NI_DRY:=0}"
+: "${NI_PROFILE:=}"
 root=/mnt
 
 step() { echo "::step $1 $2"; }
@@ -60,6 +61,15 @@ run() {
     echo "\$ $*"
     if [ "$NI_DRY" != 1 ]; then "$@"; fi
 }
+
+# Check the selected module before any disk operation.
+profile_import=
+if [ -n "$NI_PROFILE" ]; then
+    [[ "$NI_PROFILE" =~ ^[a-z][a-z0-9_-]{0,47}$ ]] || fail "Invalid installation profile"
+    profile_dir=$(dirname "${BASH_SOURCE[0]}")/profiles/$NI_PROFILE
+    [ -r "$profile_dir/default.nix" ] || fail "Unknown installation profile: $NI_PROFILE"
+    profile_import="./profiles/$NI_PROFILE"
+fi
 
 # (goes into configuration.nix as it is)
 case $NI_KERNEL in
@@ -144,7 +154,8 @@ config() {
 {
   imports =
     [ # Include the results of the hardware scan.
-      ./hardware-configuration.nix
+      ./hardware-configuration.nix${profile_import:+
+      $profile_import}
     ];
 
 EOF
@@ -498,6 +509,15 @@ if [ "$NI_DRY" = 1 ]; then
     config | sed '/hashedPassword\|initialHashedPassword/d'
     if [ -n "$pin" ]; then echo "== $root/etc/nixith/nixpkgs.json: a copy of $pin"; fi
 else
+    if [ -n "$profile_import" ]; then
+        profiles="$root/etc/nixith/profiles"
+        [ ! -L "$profiles" ] || fail "Profiles directory cannot be a symbolic link"
+        mkdir -p "$profiles"
+        dest="$profiles/$NI_PROFILE"
+        [ ! -e "$dest" ] && [ ! -L "$dest" ] || fail "Profile already exists: $dest"
+        cp -r "$profile_dir" "$dest"
+        chmod -R u+w "$dest"
+    fi
     config > "$root/etc/nixith/configuration.nix"
     # the release: `nixith install` and every later `nixith switch` build
     # with the nixpkgs this file names (`nixith channel` changes it)

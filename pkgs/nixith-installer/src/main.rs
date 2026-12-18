@@ -34,6 +34,7 @@ const STEPS: &[(&str, &str)] = &[
     ("Kernel", "Ядро"),
     ("Init system", "Init-система"),
     ("Software", "Программы"),
+    ("Profile", "Профиль"),
     ("Disk", "Диск"),
     ("Summary", "Итог"),
     ("Install", "Установка"),
@@ -64,6 +65,7 @@ struct Plan {
     kernel: usize,
     init: usize,
     unfree: usize,
+    profile: usize,
     target: Option<disk::Target>,
     network: network::Network,
 }
@@ -99,7 +101,21 @@ fn choose(
     ui.menu(title, intro, &choices, selected)
 }
 
+fn profiles() -> impl Iterator<Item = &'static str> {
+    option_env!("NIXITH_PROFILES")
+        .unwrap_or("")
+        .split('|')
+        .filter(|s| !s.is_empty())
+}
+
 impl Plan {
+    fn profile_name(&self) -> &'static str {
+        std::iter::once("")
+            .chain(profiles())
+            .nth(self.profile)
+            .unwrap_or("")
+    }
+
     fn new(dry: bool, efi: bool) -> Self {
         Self {
             dry,
@@ -119,13 +135,15 @@ impl Plan {
             kernel: 0,
             init: 0,
             unfree: 0,
+            profile: 0,
             target: None,
             network: network::Network::default(),
         }
     }
 
     fn skip(&self, step: usize) -> bool {
-        step == 9 && DESKTOPS[self.desktop].id == "none"
+        (step == 9 && DESKTOPS[self.desktop].id == "none")
+            || (step == 15 && profiles().next().is_none())
     }
 
     fn kernels(&self) -> Vec<(usize, String)> {
@@ -333,8 +351,21 @@ impl Plan {
                     self.unfree,
                 )??;
             }
-            15 => self.target = Some(disk::select(ui, self.efi, self.dry, self.target.as_ref())??),
-            16 => self.confirm(ui)?,
+            15 => {
+                let mut options = vec![Choice::from(
+                    l.t("No extra profile", "Без дополнительного профиля"),
+                )];
+                options.extend(profiles().map(Choice::from));
+                self.profile = ui.menu(
+                    title,
+                    l.t("Optional module added to the installed system. Extra packages may need a network connection.",
+                        "Дополнительный модуль установленной системы. Для загрузки пакетов может потребоваться сеть."),
+                    &options,
+                    self.profile,
+                )??;
+            }
+            16 => self.target = Some(disk::select(ui, self.efi, self.dry, self.target.as_ref())??),
+            17 => self.confirm(ui)?,
             _ => unreachable!("installation is handled after confirmation"),
         }
         Ok(())
@@ -407,6 +438,15 @@ impl Plan {
                         "GRUB (BIOS)"
                     }
                 ),
+            ),
+            (
+                l.t("Profile", "Профиль"),
+                if self.profile == 0 {
+                    "—"
+                } else {
+                    self.profile_name()
+                }
+                .into(),
             ),
             (
                 l.t("Unfree packages", "Несвободные пакеты"),
@@ -557,6 +597,7 @@ impl Plan {
                 }
                 .into(),
             ),
+            ("NI_PROFILE", self.profile_name().into()),
             ("NI_UNFREE", flag(self.unfree == 1).into()),
             ("NI_NM_KEEP", self.network.kept_files()),
         ])

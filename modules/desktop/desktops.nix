@@ -29,6 +29,7 @@ let
   dmcfg = config.services.displayManager;
   compositors = pkgs.callPackage ../../pkgs/nixith-compositors { };
 
+  caelestia = import ../../pkgs/iwc-caelestia { inherit pkgs lib; compositor = compositors.iwc; };
   rustSession =
     name: label:
     let
@@ -141,6 +142,7 @@ let
   '';
 
   enabled = lib.filter (name: cfg.${name}.enable) [
+    "iwc-caelestia"
     "iwc"
     "parallax"
     "gnome"
@@ -153,6 +155,7 @@ let
   # the session each one adds (share/wayland-sessions/<name>.desktop)
   sessionOf = {
     iwc = "iwc";
+    iwc-caelestia = "iwc-caelestia";
     dwr = "dwr";
     parallax = "parallax";
     gnome = "gnome";
@@ -170,6 +173,7 @@ let
 in
 {
   options.nixithos.desktop = {
+    iwc-caelestia.enable = enableOption "IWC with Caelestia Shell";
     iwc.enable = enableOption "IWC (an infinite-canvas Wayland compositor)";
     dwr.enable = lib.mkEnableOption "DWR (a lightweight tiling Wayland compositor)";
     imagePackages = lib.mkOption {
@@ -276,7 +280,7 @@ in
       services.getty.autologinUser = lib.mkDefault dmcfg.autoLogin.user;
     })
 
-    (lib.mkIf (cfg.iwc.enable || cfg.dwr.enable) {
+    (lib.mkIf (cfg.iwc.enable || cfg.iwc-caelestia.enable || cfg.dwr.enable) {
       xdg.portal = {
         enable = true;
         wlr.enable = true;
@@ -288,6 +292,20 @@ in
         });
       };
       environment.systemPackages = rustDesktopTools;
+    })
+
+    (lib.mkIf cfg.iwc-caelestia.enable {
+      environment.systemPackages = caelestia.packages;
+      services.displayManager.sessionPackages = [ caelestia.desktop ];
+      programs.xwayland.enable = true;
+      services.upower.enable = true;
+      services.power-profiles-daemon.enable = lib.mkDefault true;
+      services.udev.packages = [ pkgs.brightnessctl ];
+      environment.sessionVariables.XCURSOR_THEME = lib.mkDefault "Bibata-Modern-Ice";
+      assertions = [ {
+        assertion = !cfg.iwc.enable;
+        message = "Select either IWC or IWC with Caelestia, which includes its own IWC build.";
+      } ];
     })
 
     (lib.mkIf cfg.iwc.enable {
