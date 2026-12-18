@@ -30,7 +30,7 @@ let
       "systemd-boot"
     else if bl.limine.enable then
       "limine"
-    else if bl.refind.enable then
+    else if bl.refind.enable or false then
       "refind"
     else if bl.grub.enable then
       "grub"

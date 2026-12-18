@@ -9,6 +9,7 @@
 # systemd-boot has no look to set: its menu is text on the firmware's console.
 {
   config,
+  options,
   lib,
   pkgs,
   ...
@@ -77,7 +78,8 @@ in
       backgroundColor = over "#0A0A0B";
     };
 
-    boot.loader.refind = {
+    # The 27.05 module set only has a removed-option stub here.
+    boot.loader.refind = lib.mkIf (options.boot.loader.refind ? enable) {
       extraConfig = lib.mkBefore ''
         # NixithOS: the mark, white on black
         banner nixithos/background.png

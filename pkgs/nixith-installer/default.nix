@@ -15,12 +15,11 @@
   gnugrep,
   less,
   libxcrypt,
-  linuxPackages,
-  linuxPackages_latest,
-  linuxPackages_6_12,
-  linuxPackages_6_6,
-  linuxPackages_zen ? null,
-  linuxPackages_xanmod_latest ? null,
+  stablePkgs ? import (import ../../lib/pin.nix ../../lib/nixpkgs.json) {
+    inherit (stdenv.hostPlatform) system;
+    config = { };
+    overlays = [ ];
+  },
   unstablePkgs ? import (import ../../lib/pin.nix ../../lib/nixpkgs-unstable.json) {
     inherit (stdenv.hostPlatform) system;
     config = { };
@@ -73,11 +72,9 @@ rustPlatform.buildRustPackage {
   '';
 
   env = {
-    NIXITH_STABLE = "${lib.trivial.release} ${lib.trivial.codeName}";
-    NIXITH_UNSTABLE = "nixos-unstable · ${unstablePkgs.lib.trivial.release} ${unstablePkgs.lib.trivial.codeName}";
-    NIXITH_KERNELS_STABLE = versions {
-      inherit linuxPackages linuxPackages_latest linuxPackages_6_12 linuxPackages_6_6 linuxPackages_zen linuxPackages_xanmod_latest;
-    };
+    NIXITH_STABLE = "${stablePkgs.lib.trivial.release} ${stablePkgs.lib.trivial.codeName} (stable)";
+    NIXITH_UNSTABLE = "${unstablePkgs.lib.trivial.release} ${unstablePkgs.lib.trivial.codeName} (unstable)";
+    NIXITH_KERNELS_STABLE = versions stablePkgs;
     NIXITH_KERNELS_UNSTABLE = versions unstablePkgs;
   };
 

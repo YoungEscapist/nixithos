@@ -58,7 +58,7 @@ class Terminal:
         return ["".join(row) for row in self.screen]
 
 
-def encrypted_plan(binary, directory):
+def encrypted_plan(binary, directory, unstable):
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 35, 120, 0, 0))
     tty_before = termios.tcgetattr(slave)
@@ -104,13 +104,16 @@ def encrypted_plan(binary, directory):
         wait_for("Leave the two root fields empty")
         press(b"test-user-pass\ttest-user-pass\r")
         wait_for("Base packages")
-        wait_for("26.11 Zokor")
-        press()
+        wait_for("26.11 Zokor (stable)")
+        wait_for("27.05")
+        wait_for("(unstable)")
+        press(b"\x1b[B\r" if unstable else b"\r")
         wait_for("No desktop")
         press(b"\x1b[F\r")
         wait_for("Nushell")
         press()
         wait_for("UEFI boot menu")
+        assert any("rEFInd" in row for row in terminal.display) == (not unstable)
         press()
         wait_for(" LTS")
         press()
@@ -147,7 +150,10 @@ def encrypted_plan(binary, directory):
         assert logs[0].parent.stat().st_mode & 0o777 == 0o700
         plan = logs[0].read_text()
         assert "::done" in plan and "::fail" not in plan
-        assert 'system.stateVersion = "26.11";' in plan
+        release = "27.05" if unstable else "26.11"
+        pin = "nixpkgs-unstable.json" if unstable else "nixpkgs.json"
+        assert f'system.stateVersion = "{release}";' in plan
+        assert any("a copy of " in line and line.endswith("/" + pin) for line in plan.splitlines())
         assert 'boot.loader.systemd-boot.enable = true;' in plan
         assert "mkfs.btrfs" in plan and "/dev/example" in plan
         assert "cryptsetup luksFormat --type luks2" in plan
@@ -163,6 +169,7 @@ def encrypted_plan(binary, directory):
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory() as directory:
-        encrypted_plan(sys.argv[1], directory)
-    print("PASS: Rust installer PTY, empty/mismatched key rejection, terminal cleanup and 26.11 LUKS2/btrfs plan")
+    for unstable in (False, True):
+        with tempfile.TemporaryDirectory() as directory:
+            encrypted_plan(sys.argv[1], directory, unstable)
+    print("PASS: encrypted UEFI plans, channel pins and loaders for 26.11 stable and 27.05 unstable")

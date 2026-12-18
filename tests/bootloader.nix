@@ -4,6 +4,10 @@
 # to it by QEMU.  GRUB (BIOS and UEFI), Limine, systemd-boot and rEFInd (all
 # UEFI): the boot loaders the installer offers.  systemd-boot's installer,
 # `bootctl`, is the only piece of systemd on the system.
+{ lib, ... }:
+let
+  hasRefind = lib.versionOlder lib.trivial.release "27.05";
+in
 {
   name = "bootloader";
 
@@ -59,7 +63,7 @@
       boot.loader.timeout = 0;
     };
 
-  nodes.refind =
+  nodes.${if hasRefind then "refind" else null} =
     { ... }:
     {
       imports = [ ./configs/minimal-node.nix ];
@@ -74,7 +78,7 @@
     };
 
   testScript = ''
-    for machine in (grub, limine, sdboot, grubefi, refind):
+    for machine in (grub, limine, sdboot, grubefi${lib.optionalString hasRefind ", refind"}):
         machine.start(allow_reboot=True)
         machine.wait_for_unit("multi-user.target")
 

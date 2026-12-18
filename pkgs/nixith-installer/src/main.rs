@@ -221,27 +221,54 @@ impl Plan {
             }
             6 => self.account.edit(ui)??,
             7 => {
-                let stable = format!("{STABLE} ({})", l.t("stable", "стабильный"));
                 let releases = [
-                    Choice { label: &stable, detail: l.t("The release used to build this image.", "Выпуск, из которого собран этот образ."), preview: "" },
-                    Choice { label: UNSTABLE, detail: l.t("Rolling development branch. Installation requires network access and downloads more packages.",
-                        "Ветка разработки. Установке потребуется сеть и загрузка дополнительных пакетов."), preview: "" },
+                    Choice {
+                        label: STABLE,
+                        detail: l.t(
+                            "Stable packages used by the live image. Some options require a download.",
+                            "Стабильные пакеты с установочного образа. Для некоторых вариантов потребуется сеть.",
+                        ),
+                        preview: "",
+                    },
+                    Choice {
+                        label: UNSTABLE,
+                        detail: l.t(
+                            "Development packages. Requires a network connection. rEFInd is unavailable.",
+                            "Ветка разработки. Нужен доступ к сети. Загрузчик rEFInd недоступен.",
+                        ),
+                        preview: "",
+                    },
                 ];
-                let options = if self.dry || self.network.online {
-                    &releases[..]
-                } else {
-                    &releases[..1]
+                let selected = loop {
+                    let choice = ui.menu(
+                        title,
+                        l.t(
+                            "Base packages for the installed system",
+                            "База пакетов установленной системы",
+                        ),
+                        &releases,
+                        self.unstable,
+                    )??;
+                    if choice == 0 || self.dry || self.network.online {
+                        break choice;
+                    }
+                    ui.info(
+                        title,
+                        l.t(
+                            "Connect to the network for unstable, or continue offline and choose stable.",
+                            "Для unstable подключитесь к сети. Без подключения можно выбрать stable.",
+                        ),
+                    )?;
+                    match self.network.screen(ui, false, false)? {
+                        Ok(()) if self.network.online => break choice,
+                        Ok(()) | Err(Nav::Back) => continue,
+                        Err(nav) => return Err(nav.into()),
+                    }
                 };
-                let selected = ui.menu(
-                    title,
-                    l.t(
-                        "Base packages for the installed system",
-                        "База пакетов установленной системы",
-                    ),
-                    options,
-                    self.unstable.min(options.len() - 1),
-                )??;
                 if selected != self.unstable {
+                    if selected == 1 && LOADERS[self.loader].id == "refind" {
+                        self.loader = 0;
+                    }
                     self.kernel = 0;
                     self.unstable = selected;
                 }
@@ -251,7 +278,17 @@ impl Plan {
             10 => self.shell = choose(ui, title, "", SHELLS, self.shell)??,
             11 => {
                 if self.efi {
-                    self.loader = choose(ui, title, "UEFI", LOADERS, self.loader)??;
+                    let loaders: Vec<_> = LOADERS
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, item)| self.unstable == 0 || item.id != "refind")
+                        .collect();
+                    let items: Vec<_> = loaders.iter().map(|(_, item)| item.choice(l)).collect();
+                    let current = loaders
+                        .iter()
+                        .position(|(id, _)| *id == self.loader)
+                        .unwrap_or(0);
+                    self.loader = loaders[ui.menu(title, "UEFI", &items, current)??].0;
                 } else {
                     ui.menu(
                         title,

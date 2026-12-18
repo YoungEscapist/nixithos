@@ -479,8 +479,9 @@ The Rust installer supports English and Russian. It offers network setup
 (Wi-Fi including hidden networks, WPA2, WPA3, WEP and 802.1X, Ethernet and
 PPPoE), previews for desktop and login choices, and an installation log.
 Network profiles can be copied to the installed system. Use `nixith-net`
-for standalone network setup. The default release is 26.11 Zokor. The
-alternative `nixos-unstable` pin needs network access.
+for standalone network setup. The default release is 26.11 Zokor (stable).
+Installing 27.05 Axolotl (unstable) requires a network connection, which
+you can set up when selecting the channel. rEFInd is available only on 26.11.
 
 The installer shows the target and layout before confirmation. It then
 runs [install.sh](pkgs/nixith-installer/install.sh) to partition and format

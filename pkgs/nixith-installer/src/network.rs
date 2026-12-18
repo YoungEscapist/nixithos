@@ -200,6 +200,7 @@ impl Network {
             let blank = Scan::default();
             let scanned = if dry { Ok(blank) } else { Scan::run(rescan) };
             rescan = false;
+            self.online = false;
             let (intro, scan) = match scanned {
                 Ok(scan) if !dry => {
                     let connected = !scan.connected.is_empty();

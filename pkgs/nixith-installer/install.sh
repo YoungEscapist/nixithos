@@ -71,10 +71,17 @@ case $NI_INIT in
     *) fail "NI_INIT: $NI_INIT is not an init system of NixithOS (s6, dinit, runit, openrc, finit)" ;;
 esac
 case $NI_CHANNEL in
-    stable) pin= ;;
+    stable)
+        pin=
+        if [ -n "$NI_PINS" ]; then
+            pin=$NI_PINS/nixpkgs.json
+            [ -r "$pin" ] || fail "NI_CHANNEL=stable: no $pin (NI_PINS)"
+        fi
+        ;;
     unstable)
         pin=$NI_PINS/nixpkgs-unstable.json
-        [ -e "$pin" ] || [ "$NI_DRY" = 1 ] || fail "NI_CHANNEL=unstable: no $pin (NI_PINS)"
+        [ "$NI_LOADER" != refind ] || fail "rEFInd is unavailable on unstable"
+        [ -r "$pin" ] || fail "NI_CHANNEL=unstable: no $pin (NI_PINS)"
         ;;
     *) fail "NI_CHANNEL: $NI_CHANNEL is not a release of NixithOS (stable, unstable)" ;;
 esac

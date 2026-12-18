@@ -23,11 +23,11 @@ use crate::ui::{Choice, Nav, Result, Ui, section};
 
 pub const STABLE: &str = match option_env!("NIXITH_STABLE") {
     Some(release) => release,
-    None => "26.11 Zokor",
+    None => "26.11 Zokor (stable)",
 };
 pub const UNSTABLE: &str = match option_env!("NIXITH_UNSTABLE") {
     Some(release) => release,
-    None => "nixos-unstable",
+    None => "27.05 (unstable)",
 };
 
 pub fn hash(secret: &str, dry: bool) -> Result<String> {
