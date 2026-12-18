@@ -2,6 +2,8 @@
 
 **English** · [Русский](ru/status.md)
 
+[Current boot results for all five init systems on 26.11 and 27.05](compatibility.md)
+
 The original QEMU results below were recorded on nixpkgs `nixos-26.05`.
 The build now defaults to 26.11. Use `nix-build -A tests.<name>` to
 check the current revision.
