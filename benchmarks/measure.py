@@ -22,10 +22,8 @@ def config(init, value):
       system.stateVersion = "26.11";
       boot.loader.grub.enable = false;
       fileSystems."/" = { device = "/dev/disk/by-label/nixos"; fsType = "ext4"; };
-      systemd.services.probe = {
-        wantedBy = [ "multi-user.target" ];
-        serviceConfig.ExecStart = "${pkgs.coreutils}/bin/sleep %d";
-      };
+      services.openssh.enable = true;
+      services.openssh.ports = [ %d ];
       %s
     }""" % (value, backend)
 
@@ -36,14 +34,14 @@ def measure(init, root, tree, pin):
     else:
         args = [tree + "/lib/nixith.nix", "-A", "system", "--arg", "tree", tree,
                 "--arg", "nixpkgs", pin, "--argstr", "configuration", str(file)]
-    file.write_text(config(init, 800))
+    file.write_text(config(init, 2800))
     base, _ = build(*args)
     size = json.loads(run("nix", "path-info", "--extra-experimental-features", "nix-command", "--json", "--json-format", "1", "--closure-size", base))[base]["closureSize"]
     results = {"init": init, "bytes": size, "boots": [], "full": [], "partial": []}
     for trial in range(1, 4):
         for partial in ([False] if init == "systemd" else ([False, True] if trial % 2 else [True, False])):
-            file.write_text(config(init, 800 + trial + 10 * partial))
-            more = ["--argstr", "only", "systemd.services.probe", "--arg", "previous",
+            file.write_text(config(init, 2800 + trial + 10 * partial))
+            more = ["--argstr", "only", "services.openssh.ports", "--arg", "previous",
                     str(Path(base, "nixith/source.json").resolve())] if partial else []
             out, seconds = build(*args, *more)
             assert out != base
