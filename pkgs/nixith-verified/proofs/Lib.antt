@@ -1,0 +1,83 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+use Rattle.policy.crate.needs as needs
+
+pub change {𝓁} : needs.change-needs {𝓁}
+change = record { returns-clause-policy = λ known. grind_qf }
+
+pub start {𝓁} : needs.start-needs {𝓁}
+start = record { returns = λ known. grind_qf }
+
+pub ordered {𝓁} : needs.ordered-needs {𝓁}
+ordered = record { returns = λ known. grind_qf }
+
+pub assessment {𝓁} : needs.assessment-needs {𝓁}
+assessment = record {
+  returns-clause-policy = λ known. grind_qf;
+  returns-clause-safe = λ known h. grind_qf;
+}
+
+pub restore {𝓁} : needs.restore-needs {𝓁}
+restore = record { returns = λ known. grind_qf }
+
+pub prune {𝓁} : needs.prune-needs {𝓁}
+prune = record {
+  returns-clause-policy = λ known. grind_qf;
+  returns-clause-protected_safe = λ known h. grind_qf;
+}
+
+pub preferred {𝓁} : needs.preferred-needs {𝓁}
+preferred = record {
+  returns-clause-policy = λ known. grind_qf;
+  returns-clause-weakest = λ known h. grind_qf;
+}
+
+pub restart {𝓁} : needs.restart-needs {𝓁}
+restart = record {
+  returns-clause-policy = λ known. grind_qf;
+  returns-clause-stopped = λ known h. grind_qf;
+  returns-clause-limit = λ known h. grind_qf;
+}
+
+pub disk {𝓁} : needs.disk-needs {𝓁}
+disk = record {
+  returns-clause-eligible = λ known. grind_qf;
+  returns-clause-protected_safe = λ known h. grind_qf;
+}
+
+pub layout {𝓁} : needs.layout-needs {𝓁}
+layout = record {
+  returns-clause-plan = λ known. grind_qf;
+  returns-clause-erase_safe = λ known a b. grind_qf;
+  returns-clause-encryption = λ known a b. grind_qf;
+}
+
+pub confirm {𝓁} : needs.confirm-needs {𝓁}
+confirm = record {
+  returns-clause-decision = λ known. grind_qf;
+  returns-clause-repeat_safe = λ known h. grind_qf;
+}
+
+pub page {𝓁} : needs.page-needs {𝓁}
+page = record {
+  overflow_add-index = λ known. grind_qf;
+  overflow_add-result = λ known. grind_qf;
+  overflow_sub-result = λ known. grind_qf;
+  overflow_sub-result-else-index-eq0 = λ known. grind_qf;
+  returns-clause-bound = λ known. grind_qf;
+  returns-clause-position = λ known. grind_qf;
+}
+
+pub recent {𝓁} : needs.recent-needs {𝓁}
+recent = record {
+  returns-clause-window = λ known. grind_qf;
+  returns-clause-expired = λ known h. grind_qf;
+}
+
+pub limited {𝓁} : needs.limited-needs {𝓁}
+limited = record {
+  returns-clause-policy = λ known. grind_qf;
+  returns-clause-disabled = λ known h. grind_qf;
+  returns-clause-below = λ known h. grind_qf;
+}

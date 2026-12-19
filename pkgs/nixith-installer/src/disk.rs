@@ -66,8 +66,17 @@ impl Target {
         {
             return Err("The selected disk changed or is no longer available.".into());
         }
-        if self.manual && !mounted(efi) {
-            return Err("The installation mounts are no longer available.".into());
+        let root = self.manual && mountpoint("/mnt");
+        let esp = self.manual && efi && mountpoint("/mnt/boot");
+        if !crate::plan::valid_layout(
+            !self.manual,
+            efi,
+            !self.key.is_empty(),
+            self.disk.is_some(),
+            root,
+            esp,
+        ) {
+            return Err("The disk layout or installation mounts are no longer valid.".into());
         }
         Ok(())
     }
@@ -181,12 +190,13 @@ fn available() -> Result<Vec<Disk>> {
         .filter_map(|row| {
             let path = row["name"].as_str()?;
             let size = row["size"].as_u64()?;
-            if row["type"].as_str()? != "disk"
-                || row["ro"].as_bool()?
-                || size < 2 * (1 << 30)
-                || !path.starts_with("/dev/")
-                || excluded.contains(path)
-            {
+            if !crate::plan::eligible(
+                size,
+                row["type"].as_str()? == "disk",
+                !row["ro"].as_bool()?,
+                excluded.contains(path),
+                path.starts_with("/dev/"),
+            ) {
                 return None;
             }
             Some(Disk {
@@ -201,16 +211,15 @@ fn available() -> Result<Vec<Disk>> {
         .collect())
 }
 
+fn mountpoint(path: &str) -> bool {
+    Command::new("mountpoint")
+        .args(["-q", path])
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
 fn mounted(efi: bool) -> bool {
-    ["/mnt", "/mnt/boot"]
-        .into_iter()
-        .take(if efi { 2 } else { 1 })
-        .all(|path| {
-            Command::new("mountpoint")
-                .args(["-q", path])
-                .status()
-                .is_ok_and(|s| s.success())
-        })
+    mountpoint("/mnt") && (!efi || mountpoint("/mnt/boot"))
 }
 
 pub fn select(

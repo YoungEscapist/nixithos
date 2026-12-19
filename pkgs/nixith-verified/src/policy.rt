@@ -1,0 +1,169 @@
+// Codes index the plan labels in audit.py. Start is independent: a unit may
+// already be active while one of its other atoms is missing.
+#[total]
+pub fn change(present: bool, same: bool, once: bool, active: bool, special: bool,
+              reload: bool, restart: bool, stop: bool) -> u8
+    ensures policy {
+        result ≡ cond present
+            (cond same 1 (cond once 2 (cond active
+                (cond special 0 (cond reload 4 (cond restart (cond stop 6 7) 5))) 3)))
+            (cond active 8 0)
+    }
+{
+    if !present {
+        if active { 8 } else { 0 }
+    } else if same { 1 }
+    else if once { 2 }
+    else if !active { 3 }
+    else if special { 0 }
+    else if reload { 4 }
+    else if !restart { 5 }
+    else if stop { 6 }
+    else { 7 }
+}
+
+#[total]
+pub fn start(boot: bool, missing: bool, special: bool) -> bool
+    ensures { result ≡ (boot && missing && not special) }
+{
+    boot && missing && !special
+}
+
+// An accepted edge descends strictly in the finite graph. Thus no accepted
+// path can return to its starting rank.
+#[total]
+pub fn ordered(dependent: u32, prerequisite: u32) -> bool
+    ensures { result ≡ ltb prerequisite dependent }
+{
+    dependent > prerequisite
+}
+
+// A cycle loses its weakest edge. A tie is resolved by the stable
+// lexical ordering of the (dependent, prerequisite) pair supplied by unitc.
+#[total]
+pub fn preferred(candidate: u32, other: u32, first: bool) -> bool
+    ensures policy { result ≡ cond (eqb candidate other) first (ltb candidate other) }
+    ensures weakest { result ≡ true → candidate ≤ other }
+{
+    if candidate == other { first } else { candidate < other }
+}
+
+// 0 = pending, 1 = rollback observed, 2 = not good, 3 = good trial, 4 = good.
+// pending is the boot loader's verdict, never an inferred retry count.
+#[total]
+pub fn assessment(trial: bool, matches: bool, pending: bool, ready: bool) -> u8
+    ensures policy {
+        result ≡ cond (trial && not matches)
+            (cond pending 0 1) (cond ready (cond trial 3 4) 2)
+    }
+    ensures safe { ready ≡ false → result < 3 }
+{
+    if trial && !matches {
+        if pending { 0 } else { 1 }
+    } else if !ready { 2 }
+    else if trial { 3 }
+    else { 4 }
+}
+
+// A rollback only moves a profile that still points to the failed trial.
+#[total]
+pub fn restore(rollback: bool, points_to_trial: bool, has_generation: bool) -> bool
+    ensures { result ≡ (rollback && points_to_trial && has_generation) }
+{
+    rollback && points_to_trial && has_generation
+}
+
+// Retention uses the number of newer snapshots, avoiding unsigned underflow.
+#[total]
+pub fn prune(newer: u32, keep: u32, protected: bool) -> bool
+    ensures policy { result ≡ cond protected false (cond (eqb keep 0) false (leb keep newer)) }
+    ensures protected_safe { protected ≡ true → result ≡ false }
+{
+    !protected && keep > 0 && newer >= keep
+}
+
+// 0=no, 1=always, 2=on-success, 3=on-failure, 4=on-abnormal/on-abort.
+// signal means SERVICE_RESULT=signal, after success and timeout handling.
+#[total]
+pub fn restart(mode: u32, clean: bool, signal: bool, wanted: bool,
+               prevent: bool, force: bool, requested: bool, limited: bool) -> bool
+    ensures policy {
+        result ≡ cond (wanted && not limited)
+            (requested || force || (not prevent &&
+              (eqb mode 1 || (eqb mode 2 && clean) || (eqb mode 3 && not clean) || (eqb mode 4 && signal))))
+            false
+    }
+    ensures stopped { wanted ≡ false → result ≡ false }
+    ensures limit { limited ≡ true → result ≡ false }
+{
+    let normal = if mode == 1 { true }
+        else if mode == 2 { clean }
+        else if mode == 3 { !clean }
+        else if mode == 4 { signal }
+        else { false };
+    wanted && !limited && (requested || force || (!prevent && normal))
+}
+
+#[total]
+pub fn disk(size_mib: u32, whole: bool, writable: bool, protected: bool, device: bool) -> bool
+    ensures eligible { result ≡ (leb 2048 size_mib && whole && writable && not protected && device) }
+    ensures protected_safe { protected ≡ true → result ≡ false }
+{
+    whole && writable && !protected && device && size_mib >= 2048
+}
+
+// Manual BIOS installs also need an eligible disk for GRUB.
+#[total]
+pub fn layout(erase: bool, efi: bool, encrypt: bool, eligible: bool, root: bool, esp: bool) -> bool
+    ensures plan {
+        result ≡ cond erase (eligible && (not encrypt || efi))
+            (not encrypt && root && cond efi esp eligible)
+    }
+    ensures erase_safe { erase ≡ true → eligible ≡ false → result ≡ false }
+    ensures encryption { encrypt ≡ true → result ≡ true → efi ≡ true }
+{
+    if erase { eligible && (!encrypt || efi) }
+    else { !encrypt && root && (if efi { esp } else { eligible }) }
+}
+
+// A repeated key, Ctrl/Alt combination or other popup cannot authorize an action.
+#[total]
+pub fn confirm(dialog: bool, yes: bool, press: bool, plain: bool) -> bool
+    ensures decision { result ≡ (dialog && yes && press && plain) }
+    ensures repeat_safe { press ≡ false → result ≡ false }
+{
+    dialog && yes && press && plain
+}
+
+#[total]
+pub fn page(index: u32, count: u32, forward: bool) -> u32
+    requires { index < count }
+    ensures bound { result < count }
+    ensures position {
+        result ≡ cond forward (cond (eqb (index + 1) count) 0 (index + 1))
+            (cond (eqb index 0) (count - 1) (index - 1))
+    }
+{
+    if forward {
+        if index + 1 == count { 0 } else { index + 1 }
+    } else if index == 0 { count - 1 } else { index - 1 }
+}
+
+// Age in milliseconds, including the boundary used by unit-runtime.
+// A clock step backwards is represented by age zero.
+#[total]
+pub fn recent(age: u32, interval: u32) -> bool
+    ensures window { result ≡ (not (eqb interval 0) && leb age interval) }
+    ensures expired { interval < age → result ≡ false }
+{
+    interval > 0 && age <= interval
+}
+
+#[total]
+pub fn limited(starts: u32, burst: u32, enabled: bool) -> bool
+    ensures policy { result ≡ (enabled && not (eqb burst 0) && leb burst starts) }
+    ensures disabled { burst ≡ 0 → result ≡ false }
+    ensures below { starts < burst → result ≡ false }
+{
+    enabled && burst > 0 && starts >= burst
+}

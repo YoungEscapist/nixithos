@@ -1,0 +1,54 @@
+#![dialect(Rust)]
+mod policy;
+
+// Only numeric predicates cross the boundary. Unit names, paths and
+// commands stay in the caller. Reject a bad request instead of truncating it.
+fn decide(line: &str) -> Option<u32> {
+    let mut fields = line.split_whitespace();
+    let op = fields.next()?;
+    let numbers = match op {
+        "recent" | "limited" | "ordered" | "prune" | "preferred" | "page" => 2,
+        "restart" | "disk" => 1,
+        _ => 0,
+    };
+    let mut args = [0u32; 8];
+    let mut count = 0;
+    for field in fields {
+        if count == args.len() { return None; }
+        let n = field.parse::<u32>().ok()?;
+        if n > 1 && count >= numbers {
+            return None;
+        }
+        args[count] = n;
+        count += 1;
+    }
+    let [a, b, c, d, e, f, g, h] = args;
+    Some(match (op, count) {
+        ("change", 8) => policy::change(a == 1, b == 1, c == 1, d == 1,
+                                        e == 1, f == 1, g == 1, h == 1) as u32,
+        ("start", 3) => policy::start(a == 1, b == 1, c == 1) as u32,
+        ("ordered", 2) => policy::ordered(a, b) as u32,
+        ("recent", 2) => policy::recent(a, b) as u32,
+        ("limited", 3) => policy::limited(a, b, c == 1) as u32,
+        ("preferred", 3) => policy::preferred(a, b, c == 1) as u32,
+        ("assessment", 4) => policy::assessment(a == 1, b == 1, c == 1, d == 1) as u32,
+        ("restore", 3) => policy::restore(a == 1, b == 1, c == 1) as u32,
+        ("prune", 3) => policy::prune(a, b, c == 1) as u32,
+        ("restart", 8) if a <= 4 => policy::restart(a, b == 1, c == 1, d == 1, e == 1,
+                                                    f == 1, g == 1, h == 1) as u32,
+        ("disk", 5) => policy::disk(a, b == 1, c == 1, d == 1, e == 1) as u32,
+        ("layout", 6) => policy::layout(a == 1, b == 1, c == 1, d == 1, e == 1, f == 1) as u32,
+        ("confirm", 4) => policy::confirm(a == 1, b == 1, c == 1, d == 1) as u32,
+        ("page", 3) if a < b => policy::page(a, b, c == 1),
+        _ => return None,
+    })
+}
+
+fn main() -> u8 {
+    for line in std::io::stdin().lines() {
+        let Ok(line) = line else { return 1; };
+        let Some(result) = decide(&line) else { return 2; };
+        println!("{result}");
+    }
+    0
+}

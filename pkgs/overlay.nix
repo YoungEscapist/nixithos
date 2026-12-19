@@ -47,6 +47,7 @@ final: prev: {
   nixithos = final.lib.makeScope final.newScope (self: {
     # build time: unit files -> s6-rc source
     unitc = self.callPackage ./unitc { };
+    verified = import ./nixith-verified { pkgs = final; };
     # run time: the program each compiled unit runs through, and its helpers
     unitRuntime = self.callPackage ./unit-runtime { };
     unitTools = self.callPackage ./unit-tools { };

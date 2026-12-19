@@ -2885,7 +2885,7 @@ def emit_dinit(args, ctx, em, boot_atoms):
         "boot", {"unit": "the boot: once default is up, it is over", "waits": set()}), mode)
 
 
-def break_cycles(ctx, em):
+def break_cycles(ctx, em, dropped=None):
     """Remove dependency edges until the atom graph is acyclic."""
     atoms = em.atoms
 
@@ -2925,6 +2925,8 @@ def break_cycles(ctx, em):
         edges = list(zip(cycle, cycle[1:]))
         edges.sort(key=lambda e: (ctx.edge_strength.get(e, 0), e))
         a, b = edges[0]
+        if dropped is not None:
+            dropped.append([a, b, cycle])
         atoms[a]["deps"].discard(b)
         ctx.report.add(
             atoms[a]["unit"], "cycle",
@@ -2945,6 +2947,8 @@ def main():
     ap.add_argument("--scope", choices=("system", "user"), default="system",
                     help="whose units these are")
     ap.add_argument("--instance", help="materialize an instance from an installed service or socket template")
+    ap.add_argument("--audit-graph", action="store_true",
+                    help="emit ordering.json with original edges and cycle witnesses")
     ap.add_argument("--strict", action="store_true", help="fail on unknown references")
     ap.add_argument("--init", choices=("s6", "dinit", "runit", "openrc", "finit"), default="s6",
                     help="the service manager to write for")
@@ -3067,7 +3071,12 @@ def main():
                         em.atoms[a]["hard"].add(b)
                     ctx.edge_strength[(a, b)] = max(strength, ctx.edge_strength.get((a, b), 0))
 
-    break_cycles(ctx, em)
+    dropped = None
+    if args.audit_graph:
+        dropped = []
+        original = [[a, b, b in atom["hard"], ctx.edge_strength.get((a, b), 0)]
+                    for a, atom in sorted(em.atoms.items()) for b in sorted(atom["deps"])]
+    break_cycles(ctx, em, dropped)
     for a in em.atoms.values():
         a["hard"] &= a["deps"]
 
@@ -3091,6 +3100,16 @@ def main():
     for a in sorted(em.atoms):
         if a not in rank:
             rank_of(a)
+
+    if args.audit_graph:
+        graph = {
+            "atoms": sorted(em.atoms),
+            "original": original,
+            "dropped": dropped,
+            "remaining": [[a, b, b in atom["hard"]]
+                          for a, atom in sorted(em.atoms.items()) for b in sorted(atom["deps"])],
+        }
+        write(os.path.join(args.out, "ordering.json"), json.dumps(graph, sort_keys=True) + "\n")
 
     # the "default" bundle: everything systemd would start for default.target
     boot_atoms = sorted({a for n in boot for a in units[n].atoms} | set(native_default))

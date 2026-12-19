@@ -1,4 +1,5 @@
 mod backend;
+mod navigation;
 mod ui;
 
 use backend::{
@@ -408,10 +409,16 @@ impl App {
             }
             return EventResult::Quit;
         }
+        let confirmed = navigation::confirm(
+            matches!(self.popup, Some(Popup::Confirm(_))),
+            matches!(key.code, KeyCode::Char('y' | 'Y')),
+            key.kind == KeyEventKind::Press,
+            key.modifiers.difference(KeyModifiers::SHIFT).is_empty(),
+        );
         if let Some(popup) = self.popup.take() {
             match popup {
                 Popup::Confirm(mut action) => match key.code {
-                    KeyCode::Char('y' | 'Y') => return EventResult::Perform(action),
+                    _ if confirmed => return EventResult::Perform(action),
                     KeyCode::Esc | KeyCode::Enter | KeyCode::Char('n' | 'q') => {}
                     code => {
                         match code {
@@ -478,12 +485,8 @@ impl App {
                     .iter()
                     .position(|page| *page == self.page)
                     .unwrap_or(0);
-                let step = if key.code == KeyCode::Tab {
-                    1
-                } else {
-                    PAGES.len() - 1
-                };
-                self.select_page(PAGES[(index + step) % PAGES.len()]);
+                let next = navigation::next_page(index, PAGES.len(), key.code == KeyCode::Tab);
+                self.select_page(PAGES[next]);
             }
             KeyCode::Up | KeyCode::Char('k') => self.move_cursor(-1),
             KeyCode::Down | KeyCode::Char('j') => self.move_cursor(1),

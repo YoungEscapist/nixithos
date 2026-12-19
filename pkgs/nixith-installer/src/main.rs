@@ -2,6 +2,7 @@ mod backend;
 mod choices;
 mod disk;
 mod network;
+mod plan;
 mod ui;
 
 use std::{

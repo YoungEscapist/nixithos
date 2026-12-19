@@ -190,6 +190,7 @@ let
 in
 {
   inherit eval nixpkgs lib;
+  verified = import ./pkgs/nixith-verified { pkgs = hostPkgs; };
 
   # A separate, strict target userland. Build tools stay on the Nix host.
   musl = import ./musl {

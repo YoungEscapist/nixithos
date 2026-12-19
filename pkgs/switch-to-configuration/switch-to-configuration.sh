@@ -8,7 +8,8 @@
 # running system, `switch` does both, `dry-activate` says what would happen.
 # `plan` (not in NixOS) says which units would be stopped, restarted, reloaded
 # or started and why, as lines of tab-separated fields, for `nixith diff`;
-# it changes nothing and takes no lock.
+# it changes nothing and takes no lock. Optional "plan --facts" includes
+# the observations used by this plan for an independent, read-only audit.
 #
 # Changing the running system means:
 #   1. stop the units whose definition changed and that want to be stopped
@@ -284,6 +285,35 @@ why_changed() {
   printf '%s\n' "$out"
 }
 
+# Only in the opt-in audit, take each observation once. An active process
+# may exit between probes, so the plan must reuse what the checker sees.
+audit_plan=0
+if [[ $action == plan && ${2-} == --facts ]]; then
+  audit_plan=1
+  declare -A observed_active observed_once
+  printf '#facts-v1\t%s\t%s\n' "${#OLD_HASH[@]}" "${#NEW_HASH[@]}"
+  for unit in "${!OLD_HASH[@]}"; do
+    present=0 same_hash=0
+    observed_active[$unit]=0 observed_once[$unit]=0
+    if [[ -n ${NEW_HASH[$unit]-} ]]; then
+      present=1
+      if [[ ${OLD_HASH[$unit]} == "${NEW_HASH[$unit]}" ]]; then
+        same_hash=1
+      elif is_run_once "$unit"; then
+        observed_once[$unit]=1
+      fi
+    fi
+    if [[ $same_hash == 0 && ${observed_once[$unit]} == 0 ]] && is_active "$unit"; then
+      observed_active[$unit]=1
+    fi
+    printf '#change\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$unit" "$present" "$same_hash" \
+      "${observed_once[$unit]}" "${observed_active[$unit]}" "${NEW_RELOAD[$unit]-0}" \
+      "${NEW_RESTART[$unit]-0}" "${NEW_STOP[$unit]-0}"
+  done
+  is_active() { [[ ${observed_active[$1]} == 1 ]]; }
+  is_run_once() { [[ ${observed_once[$1]} == 1 ]]; }
+fi
+
 removed=() stop_start=() restart=() reload=() skipped=() rerun=() idle=0 same=0
 for unit in "${!OLD_HASH[@]}"; do
   if [[ -z ${NEW_HASH[$unit]-} ]]; then
@@ -311,11 +341,15 @@ done
 # units that the new system starts at boot and that are not up
 start=() start_atoms=()
 while IFS=$'\t' read -r unit kind type rank boot atom atoms startset; do
-  [[ $boot == 1 ]] || continue
+  if [[ $boot != 1 ]]; then
+    if (( audit_plan )) && [[ $kind != alias ]]; then printf '#start\t%s\t%s\t0\t0\n' "$unit" "$kind"; fi
+    continue
+  fi
   missing=0
   for a in $atoms; do
     if ! is_up "$a"; then missing=1; start_atoms+=("$a"); fi
   done
+  if (( audit_plan )); then printf '#start\t%s\t%s\t1\t%s\n' "$unit" "$kind" "$missing"; fi
   (( missing )) && [[ $kind != target && $kind != device ]] && start+=("$unit")
 done < "$new_db/index.tsv"
 

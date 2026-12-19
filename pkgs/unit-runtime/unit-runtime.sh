@@ -1360,6 +1360,12 @@ fail_start() {
 # --------------------------------------------------------------------------
 # longrun: ./run
 
+# Read the clock once so the seconds and fraction cannot straddle a tick.
+start_time_ms() {
+  local stamp=$EPOCHREALTIME
+  printf -v "$1" '%s%s' "${stamp:0:-7}" "${stamp: -6:3}"
+}
+
 cmd_run() {
   exec 2>&1
   load "$1"
@@ -1372,7 +1378,9 @@ cmd_run() {
     rm -f "$sd/restart-delay"
     (( delay > 1000 )) && sleep "$(( (delay - 1000) / 1000 )).$(( (delay - 1000) % 1000 / 100 ))"
   fi
-  printf '%s\n' "$EPOCHSECONDS" >> "$sd/starts"
+  local started_ms
+  start_time_ms started_ms
+  printf '%s\n' "$started_ms" >> "$sd/starts"
   # the process group, for killing what the service leaves behind where
   # there is no control group to look in
   local stat pgrp
@@ -1693,9 +1701,14 @@ cmd_finish() {
   (( requested )) && restart=1
 
   if (( restart )) && (( ${U_START_LIMIT_INTERVAL_MS:-0} > 0 && ${U_START_LIMIT_BURST:-0} > 0 )); then
-    local t n=0 since=$(( EPOCHSECONDS - U_START_LIMIT_INTERVAL_MS / 1000 )) keep=()
+    local t n=0 now_ms since keep=()
+    start_time_ms now_ms
+    since=$(( now_ms - U_START_LIMIT_INTERVAL_MS ))
     if [[ -r $sd/starts ]]; then
       while read -r t; do
+        # Before the upgrade, starts were recorded in whole Unix seconds.
+        [[ $t =~ ^[1-9][0-9]{0,12}$ ]] || continue
+        if (( t < 10000000000 )); then t=$(( t * 1000 )); fi
         if (( t >= since )); then n=$(( n + 1 )); keep+=("$t"); fi
       done < "$sd/starts"
       : > "$sd/starts"

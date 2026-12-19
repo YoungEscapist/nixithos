@@ -21,6 +21,8 @@ in {
     machine.wait_for_unit("multi-user.target")
     machine.succeed("mkdir -p /mnt; head -c 1048576 /dev/vdb | sha256sum > /run/disk-before")
     env = "NI_MODE=erase NI_DISK=/dev/vdb NI_FIRMWARE=efi "
+    machine.fail(env + "NI_FIRMWARE=invalid ${diskStage}")
+    machine.fail(env + "NI_FIRMWARE=bios NI_ENCRYPT=1 ${diskStage}")
     machine.fail(env + "NI_ENCRYPT=1 NI_LUKS_FD=3 ${diskStage} 3</dev/null")
     machine.succeed("head -c 1048576 /dev/vdb | sha256sum | cmp /run/disk-before -")
     for fs in ("ext4", "btrfs"):

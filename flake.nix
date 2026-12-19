@@ -66,6 +66,8 @@
         musl-vm = (tree system).musl.vm;
         musl-boot-vm = (tree system).musl.bootVm;
         musl-dinit = (tree system).musl.dinit;
+      } // lib.optionalAttrs (system == "x86_64-linux") {
+        nixith-verified = (tree system).verified;
       });
 
       checks = forAllSystems (system: (tree system).tests);

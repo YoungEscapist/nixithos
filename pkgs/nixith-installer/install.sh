@@ -99,6 +99,7 @@ case $NI_FS in
     ext4 | btrfs) ;;
     *) fail "NI_FS: $NI_FS is not a file system the installer makes (ext4, btrfs)" ;;
 esac
+case $NI_FIRMWARE in efi | bios) ;; *) fail "invalid NI_FIRMWARE: $NI_FIRMWARE" ;; esac
 case $NI_MODE in erase | manual) ;; *) fail "invalid NI_MODE: $NI_MODE" ;; esac
 case $NI_ENCRYPT in 0 | 1) ;; *) fail "invalid NI_ENCRYPT: $NI_ENCRYPT" ;; esac
 if [ "$NI_ENCRYPT" = 1 ]; then
