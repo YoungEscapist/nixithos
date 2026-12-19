@@ -1,6 +1,6 @@
 # NixithOS
 
-**English** · [Русский](reference.ru.md) · [website](https://youngescapist.github.io/nixithos/)
+**English** · [Русский](reference.ru.md) · [website](https://nixithos.org/)
 
 <p align="center"><img src="../branding/nixithos.png" alt="NixithOS" width="420"></p>
 
