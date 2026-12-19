@@ -537,6 +537,20 @@
         machine.wait_until_succeeds("systemctl is-failed t-limit")
         assert read("/run/t-limit.count").count("run") == 3, read("/run/t-limit.count")
 
+    ${if nodes.machine.nixithos.verifiedRestart then ''
+    with subtest("Rattle restart policy"):
+        db = "/run/current-system/s6-db"
+        runtime = f"{db}/bin/unit-runtime"
+        if init == "s6":
+            runtime = machine.succeed(
+                f"grep -oE '/nix/store/[a-z0-9]+-unit-runtime/bin/unit-runtime' {db}/source/t-limit/finish"
+            ).strip()
+        machine.succeed(f"grep -q 'table_file=.*/nix/store/.*-nixith-restart-table' {runtime}")
+        limit_journal = machine.succeed("journalctl -u t-limit")
+        assert "start request repeated too quickly" in limit_journal, limit_journal
+        assert "restart policy unavailable" not in limit_journal, limit_journal
+    '' else ""}
+
     with subtest("readiness and ordering"):
         assert read("/run/t-after-notify.out") == "yes"
         assert read("/run/t-order-b.out") == "yes"

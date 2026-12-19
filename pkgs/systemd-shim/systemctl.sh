@@ -596,7 +596,7 @@ instance_start() (
     return
   fi
   if sv_status "$atom"; then
-    rm -f -- "$STATE/$u/starts" "$STATE/$u/nrestarts"
+    rm -f -- "$STATE/$u/starts" "$STATE/$u/starts-ms" "$STATE/$u/nrestarts"
     kill -USR1 "$sv_svpid" || return 1
   else
     mapfile -t opts < "$d/supervisor"
@@ -692,7 +692,7 @@ dinit_start() {
     sv_status "$atom" || { warn "$u: its supervisor is not running"; return 1; }
     (( sv_ready )) && return 0
     if (( ! sv_up )) && [[ $sv_phase != run ]]; then
-      rm -f "$STATE/$u/starts" "$STATE/$u/nrestarts"
+      rm -f "$STATE/$u/starts" "$STATE/$u/starts-ms" "$STATE/$u/nrestarts"
       kill -USR1 "$sv_svpid"
     fi
     # until it is ready, or has ended for good (as `s6-svwait -U`)
@@ -738,7 +738,7 @@ direct_start() {
   if is_longrun "$u"; then
     [[ -d $SCAN/$atom ]] || { warn "$u: no service directory"; return 1; }
     [[ -d $SCAN/$atom-log ]] && s6-svc -u "$SCAN/$atom-log"
-    rm -f "$STATE/$u/starts" "$STATE/$u/nrestarts"
+    rm -f "$STATE/$u/starts" "$STATE/$u/starts-ms" "$STATE/$u/nrestarts"
     # Up behind s6-rc's back: during the boot, rc.init adopts what is up
     # before it switches databases, or the switch would take it away.  The
     # lock (rc.init has it while it looks and switches) keeps this from
@@ -1554,10 +1554,10 @@ EOF
   reset-failed)
     load_index
     if (( ${#units[@]} )); then
-      for u in "${units[@]}"; do resolve "$u" && rm -f "$STATE/$unit/state" "$STATE/$unit/result" "$STATE/$unit/starts"; done
+      for u in "${units[@]}"; do resolve "$u" && rm -f "$STATE/$unit/state" "$STATE/$unit/result" "$STATE/$unit/starts" "$STATE/$unit/starts-ms"; done
     else
       for u in "${!I_KIND[@]}"; do
-        [[ -r $STATE/$u/state && $(< "$STATE/$u/state") == failed ]] && rm -f "$STATE/$u/state" "$STATE/$u/result" "$STATE/$u/starts"
+        [[ -r $STATE/$u/state && $(< "$STATE/$u/state") == failed ]] && rm -f "$STATE/$u/state" "$STATE/$u/result" "$STATE/$u/starts" "$STATE/$u/starts-ms"
       done
     fi
     exit 0 ;;

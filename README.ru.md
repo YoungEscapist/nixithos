@@ -52,7 +52,7 @@ qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 5G -vga virtio \
 
 [Проверки на двух каналах](docs/compatibility.md) · [Замеры в QEMU](docs/benchmarks.md) · [Ограничения совместимости](docs/ru/status.md)
 
-На x86-64 Linux команда `nix-build -A verified` собирает [проверки на Rattle](pkgs/nixith-verified/README.md) для планов переключения, порядка запуска служб, лимитов перезапуска, пробной загрузки и очистки снимков.
+На x86-64 Linux команда `nix-build -A verified` собирает [проверки на Rattle](pkgs/nixith-verified/README.md) для планов переключения, порядка запуска служб, лимитов перезапуска, пробной загрузки и очистки снимков. Опция `nixithos.verifiedRestart = true;` подключает правила Rattle к перезапуску служб. По умолчанию используются встроенные правила.
 
 ## Сборка и участие
 

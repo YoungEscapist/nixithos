@@ -1380,7 +1380,13 @@ cmd_run() {
   fi
   local started_ms
   start_time_ms started_ms
-  printf '%s\n' "$started_ms" >> "$sd/starts"
+  # Old generations read starts as epoch seconds. Keep that file authoritative
+  # even across a live rollback. Extra precision is optional and reset with it.
+  if [[ ! -s $sd/starts || $sd/starts -nt $sd/starts-ms ]]; then
+    : > "$sd/starts-ms"
+  fi
+  printf '%s\n' "$(( started_ms / 1000 ))" >> "$sd/starts"
+  printf '%s\n' "$started_ms" >> "$sd/starts-ms"
   # the process group, for killing what the service leaves behind where
   # there is no control group to look in
   local stat pgrp
@@ -1683,36 +1689,69 @@ cmd_finish() {
   fi
 
   # The service went away on its own: apply Restart=.
-  local restart=0
+  local restart=0 mode=0 prevent=0 force=0 signal=0 table_file='@restartPolicy@'
   case ${U_RESTART:-no} in
-    always) restart=1 ;;
-    on-success) (( clean )) && restart=1 ;;
-    on-failure) (( clean )) || restart=1 ;;
-    on-abnormal|on-abort) [[ $result == signal ]] && restart=1 ;;
+    always) mode=1 ;;
+    on-success) mode=2 ;;
+    on-failure) mode=3 ;;
+    on-abnormal|on-abort) mode=4 ;;
   esac
+  [[ $result == signal ]] && signal=1
   if (( code != 256 )); then
-    in_list "$code" ${U_PREVENT_CODES[@]+"${U_PREVENT_CODES[@]}"} && restart=0
-    in_list "$code" ${U_FORCE_CODES[@]+"${U_FORCE_CODES[@]}"} && restart=1
+    in_list "$code" ${U_PREVENT_CODES[@]+"${U_PREVENT_CODES[@]}"} && prevent=1
+    in_list "$code" ${U_FORCE_CODES[@]+"${U_FORCE_CODES[@]}"} && force=1
   else
-    in_list "$signame" ${U_PREVENT_SIGNALS[@]+"${U_PREVENT_SIGNALS[@]}"} && restart=0
-    in_list "$signame" ${U_FORCE_SIGNALS[@]+"${U_FORCE_SIGNALS[@]}"} && restart=1
+    in_list "$signame" ${U_PREVENT_SIGNALS[@]+"${U_PREVENT_SIGNALS[@]}"} && prevent=1
+    in_list "$signame" ${U_FORCE_SIGNALS[@]+"${U_FORCE_SIGNALS[@]}"} && force=1
   fi
 
-  (( requested )) && restart=1
+  # A stopped unit returned above. Apply the rate limit below regardless of
+  # which policy made the initial decision, including explicit requests.
+  local table= index
+  if [[ -n $table_file && -r $table_file ]]; then table=$(< "$table_file"); fi
+  if [[ ${#table} == 160 && $table != *[!01]* ]]; then
+    # Same five-bit layout as nixith-verified/restart-table.py.
+    index=$(( mode*32 + clean*16 + signal*8 + prevent*4 + force*2 + requested ))
+    restart=${table:index:1}
+  else
+    [[ -z $table_file ]] || msg "restart policy unavailable, using built-in rules"
+    restart=0
+    if (( requested || force || (!prevent && (mode == 1 || (mode == 2 && clean) ||
+              (mode == 3 && !clean) || (mode == 4 && signal))) )); then
+      restart=1
+    fi
+  fi
 
   if (( restart )) && (( ${U_START_LIMIT_INTERVAL_MS:-0} > 0 && ${U_START_LIMIT_BURST:-0} > 0 )); then
-    local t n=0 now_ms since keep=()
+    local t exact n=0 now_ms since keep=() seconds=() stamps=() precise=() i offset
     start_time_ms now_ms
     since=$(( now_ms - U_START_LIMIT_INTERVAL_MS ))
     if [[ -r $sd/starts ]]; then
-      while read -r t; do
-        # Before the upgrade, starts were recorded in whole Unix seconds.
+      mapfile -t stamps < "$sd/starts"
+      if [[ -r $sd/starts-ms ]]; then mapfile -t precise < "$sd/starts-ms"; fi
+      # Legacy entries may precede the first millisecond record. Never use
+      # a stale sidecar entry unless it agrees with the recorded second.
+      offset=$(( ${#stamps[@]} - ${#precise[@]} ))
+      for i in "${!stamps[@]}"; do
+        t=${stamps[i]}
         [[ $t =~ ^[1-9][0-9]{0,12}$ ]] || continue
-        if (( t < 10000000000 )); then t=$(( t * 1000 )); fi
-        if (( t >= since )); then n=$(( n + 1 )); keep+=("$t"); fi
-      done < "$sd/starts"
+        if (( t < 10000000000 )); then
+          exact=
+          if (( i >= offset )); then exact=${precise[i-offset]}; fi
+          if [[ $exact == "$t"[0-9][0-9][0-9] ]]; then t=$exact; else t=$(( t * 1000 )); fi
+        fi
+        if (( t >= since )); then
+          n=$(( n + 1 ))
+          keep+=("$t")
+          seconds+=("$(( t / 1000 ))")
+        fi
+      done
       : > "$sd/starts"
-      (( ${#keep[@]} )) && printf '%s\n' "${keep[@]}" > "$sd/starts"
+      : > "$sd/starts-ms"
+      if (( n )); then
+        printf '%s\n' "${seconds[@]}" > "$sd/starts"
+        printf '%s\n' "${keep[@]}" > "$sd/starts-ms"
+      fi
     fi
     if (( n >= U_START_LIMIT_BURST )); then
       msg "start request repeated too quickly, giving up"
@@ -1744,7 +1783,7 @@ cmd_finish() {
     msg "failed ($result: $EXIT_CODE/$EXIT_STATUS)"
     set_state failed "$result"
   fi
-  rm -f "$sd/starts"
+  rm -f "$sd/starts" "$sd/starts-ms"
   rmdir "$cg" 2>/dev/null
   # 125: tell s6-supervise (or unit-supervise) not to start it again.
   exit 125
@@ -1892,7 +1931,7 @@ cmd_job() {
       # (started as far as dinit knows, but it ran to completion, failed, or
       # was stopped by hand: its supervisor starts it again)
       if ! rt_up "$U_ATOM" && sv_status "$U_ATOM"; then
-        rm -f "$sd/starts"
+        rm -f "$sd/starts" "$sd/starts-ms"
         kill -USR1 "$sv_svpid"
       fi
       exit 0
@@ -1904,7 +1943,7 @@ cmd_job() {
     # stopped by hand: again)
     if ! s6-svstat -o up "$RT_SCANDIR/$U_ATOM" 2>/dev/null | grep -q true; then
       [[ -d $RT_SCANDIR/$U_ATOM-log ]] && s6-svc -u "$RT_SCANDIR/$U_ATOM-log"
-      rm -f "$sd/starts"
+      rm -f "$sd/starts" "$sd/starts-ms"
       s6-svc -u "$RT_SCANDIR/$U_ATOM"
     fi
     exit 0

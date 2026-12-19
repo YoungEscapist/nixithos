@@ -239,6 +239,7 @@ in
     # without systemd (hours on a desktop, so not part of a quick run)
     rebuild = runRebuild ./tests/boot.nix;
   } // lib.optionalAttrs (system == "x86_64-linux") {
+    verified-units = runTest ./tests/verified-units.nix;
     musl = (import ./tests/musl.nix { inherit nixpkgs system; }).test;
     musl-disk = (import ./tests/musl.nix { inherit nixpkgs system; }).diskTest;
   };
@@ -280,6 +281,8 @@ in
     rollback-systemd-boot = ./tests/rollback-systemd-boot.nix;
     rollback-grub = ./tests/rollback-grub.nix;
     rollback-limine = ./tests/rollback-limine.nix;
+  } // lib.optionalAttrs (system == "x86_64-linux") {
+    verified-units = runDinit ./tests/verified-units.nix;
   };
 
   # ... and with runit (nixithos.init = "runit"):

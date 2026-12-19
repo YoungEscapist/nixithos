@@ -35,6 +35,7 @@ let
   live = "/run/units/.db";
 
   runtime = pkgs.nixithos.unitRuntime.override {
+    verifiedRestart = config.nixithos.verifiedRestart;
     logDir = cfg.logging.directory;
     logScript = cfg.logging.script;
   };
@@ -512,6 +513,12 @@ let
 in
 
 {
+  options.nixithos.verifiedRestart = lib.mkEnableOption ''
+    the Rattle restart policy for supervised services on x86-64 Linux.
+    The runtime falls back to built-in rules if the table is unavailable.
+    Both paths enforce the same start limit
+  '';
+
   options.s6 = {
     init = {
       verbosity = mkOption {

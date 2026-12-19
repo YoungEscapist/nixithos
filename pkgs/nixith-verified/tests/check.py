@@ -253,7 +253,7 @@ def runtime(folder):
     clock = source[source.index("start_time_ms() {"):source.index("cmd_run() {")]
     script = clock + helper + """
 sd=$PWD
-msg() { :; }
+msg() { [[ $1 != *unavailable* || ${allow_fallback:-0} == 1 ]] || exit 5; }
 cgroup_remove() { :; }
 set_state() { echo 0; }
 decision() {
@@ -280,9 +280,28 @@ done
                 rows.append(("restart", min(mode, 4), clean, signal, wanted, prevent, force, requested, limited))
                 lines.append(f"{label} {clean} {result} {'true' if wanted else 'false'} "
                              f"{prevent} {force} {requested} {limited}\n")
-    actual = run("bash", "-c", script, cwd=folder, input="".join(lines))
-    assert list(map(int, actual.splitlines())) == audit.decide(rows)
-    print("PASS", len(rows), "unit-runtime restart decisions against Bash")
+    expected = audit.decide(rows)
+    for table in ("", os.environ["restartTable"]):
+        program = script.replace("@restartPolicy@", table)
+        actual = run("bash", "-c", program, cwd=folder, input="".join(lines))
+        assert list(map(int, actual.splitlines())) == expected
+    print("PASS", len(rows), "restart cases with both built-in and Rattle policies")
+
+    # A synthetic answer different from the built-in policy proves this path
+    # actually consumes the table. Limits and explicit stops still win.
+    stub = folder / "test-table"
+    samples = ("no 0 exit-code true 0 0 0 0\n"
+               "always 0 exit-code true 0 0 0 0\n"
+               "always 0 exit-code true 0 0 0 1\n"
+               "always 0 exit-code false 0 0 1 0\n")
+    for data, answers in ((None, "0100"), ("1" * 160, "1100"), ("0" * 160, "0000"),
+                          ("x" * 160, "0100"), ("1" * 159, "0100"), ("1" * 161, "0100")):
+        if data is not None:
+            stub.write_text(data)
+        actual = run("bash", "-c", script.replace("@restartPolicy@", str(stub)),
+                     cwd=folder, input=samples, env=dict(os.environ, allow_fallback="1"))
+        assert "".join(actual.splitlines()) == answers
+    print("PASS table decisions, explicit stop and burst overrides, missing or invalid table fallback")
 
     # Freeze the Bash clock 50 ms into a second. Exercise both sides of
     # the boundary, mixed old/new state, and several starts in the same ms.
@@ -312,7 +331,7 @@ while read -r line; do check_window $line; done
     for interval, burst in product((0, 1, 49, 50, 100, 249, 250, 1049, 1050), range(6)):
         for ages in ([100], [0, 0, 1], [49, 50, 250, 1050]):
             times = []
-            for age in ages:
+            for age in sorted(ages, reverse=True):
                 seconds, ms = divmod(1700000001050 - age, 1000)
                 times.append("legacy" if age == 1050 else f"{seconds}.{ms:03d}000")
             cases.append((interval, burst, ages, times))
@@ -323,8 +342,46 @@ while read -r line; do check_window $line; done
     expected = audit.decide(limits)
     assert expected == [int(i > 0 and 0 < b <= sum(age <= i for age in ages))
                         for i, b, ages, _ in cases]
-    assert list(map(int, actual.splitlines())) == expected
+    observed = list(map(int, actual.splitlines()))
+    assert len(observed) == len(cases)
+    for case, got, want in zip(cases, observed, expected):
+        assert got == want, (case, got, want)
     print("PASS", len(cases), "start limit windows against Bash")
+
+    # The previous generation compares each line with EPOCHSECONDS. A
+    # millisecond value there would stay in its window for thousands of years.
+    rollback = clock + """
+unset EPOCHREALTIME
+sd=$PWD
+msg() { :; }
+check() {
+  local restart=1 U_START_LIMIT_INTERVAL_MS=10000 U_START_LIMIT_BURST=4
+  : > starts
+  EPOCHREALTIME=1700000000.950000
+""" + record + window + """
+  [[ $(< starts) == 1700000000 && $(< starts-ms) == 1700000000950 ]] || exit 1
+  # The old runtime appends seconds and forgets the first entry after 10s.
+  echo 1700000012 >> starts
+  local t count=0
+  while read -r t; do
+    if (( t >= 1700000012 - 10 )); then count=$((count + 1)); fi
+  done < starts
+  [[ $count == 1 ]] || exit 2
+  # An intermediate runtime wrote only ms. Normalize it during upgrade.
+  echo 1700000000950 > starts
+  rm -f starts-ms
+""" + window + """
+  [[ $(< starts) == 1700000000 && $(< starts-ms) == 1700000000950 ]] || exit 3
+  # A reset by a legacy system must also invalidate the precision file.
+  rm -f starts
+  EPOCHREALTIME=1700000001.100000
+""" + record + """
+  [[ $(< starts) == 1700000001 && $(< starts-ms) == 1700000001100 ]]
+}
+check
+"""
+    run("bash", "-c", rollback, cwd=folder)
+    print("PASS seconds rollback, ms migration and reset")
 
     cli = [sys.executable, audit.__file__, "restart", "--mode", "on-failure",
            "--result", "exit-code", "--age-ms", "100", "--interval-ms", "250"]

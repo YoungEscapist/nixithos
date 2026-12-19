@@ -17,6 +17,10 @@ let
     inherit proof;
     sources = ./src;
   }) "bash ${./build.sh}";
+  # Keep the compiler, stdio adapter and Python out of the service runtime.
+  restartTable = pkgs.runCommand "nixith-restart-table" { } ''
+    ${pkgs.python3.interpreter} ${./restart-table.py} ${engine} "$out"
+  '';
   switchScript = ../switch-to-configuration/switch-to-configuration.sh;
   # Run only the plan path. Never execute the candidate generation's scripts.
   planScript = pkgs.writeText "nixith-plan.sh" (
@@ -32,7 +36,7 @@ let
   '';
   audit = pkgs.replaceVars ./audit.py { inherit engine; };
   tests = pkgs.runCommand "nixith-verified-tests" {
-    inherit switchScript;
+    inherit switchScript restartTable;
     bootScript = ../boot-assess/boot-assess.sh;
     snapshotScript = ../snapshots/snapshots.sh;
     unitc = ../unitc/unitc.py;
@@ -51,7 +55,7 @@ let
 in
 assert pkgs.stdenv.hostPlatform.system == "x86_64-linux";
 pkgs.runCommand "nixith-verified" {
-  passthru = { inherit engine proof tests; };
+  passthru = { inherit engine proof tests restartTable; };
   meta = {
     description = "Read-only Rattle policy checks for NixithOS";
     mainProgram = "nixith-verified";

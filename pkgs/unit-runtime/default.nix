@@ -26,6 +26,7 @@
   defaultPath ? "/run/wrappers/bin:/run/current-system/sw/bin:/run/current-system/sw/sbin",
   # Needed only for Type=dbus readiness; services still start without it.
   withDbus ? true,
+  verifiedRestart ? false,
 }:
 
 replaceVarsWith {
@@ -35,6 +36,7 @@ replaceVarsWith {
   isExecutable = true;
 
   replacements = {
+    restartPolicy = if verifiedRestart then nixithos.verified.restartTable else "";
     bash = "${bash}/bin/bash";
     env = "${coreutils}/bin/env";
     bashLoadables = "${bash}/lib/bash";
