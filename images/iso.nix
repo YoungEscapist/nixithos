@@ -112,8 +112,11 @@ in
   system.build.nixithInstaller = pkgs.nixithos.installer.override {
     inherit (config.nixithos.installer) profiles;
   };
+  # Use the Rattle restart table on live media only.
+  nixithos.verifiedRestart = true;
   environment.systemPackages = [
     config.system.build.nixithInstaller
+    pkgs.nixithos.verified
     (pkgs.writeShellScriptBin "nixos-help" ''
       exec nixith manual "$@"
     '')
