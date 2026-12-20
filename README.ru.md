@@ -3,7 +3,7 @@
 <p align="center"><strong>Одна конфигурация. Пять систем инициализации. Выбирай сам.</strong></p>
 <p align="center">
   <a href="https://github.com/YoungEscapist/nixithos/releases/latest"><b>Скачать ISO ↗</b></a> ·
-  <a href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261218.1/nixithos-tour.mp4">Демо</a> ·
+  <a href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261220/nixithos-tour.mp4">Демо</a> ·
   <a href="https://nixithos.org/ru/">Сайт</a> ·
   <a href="docs/ru/manual.md">Руководство</a> ·
   <a href="https://github.com/YoungEscapist/nixithos/discussions">Обсуждения</a> ·
@@ -26,7 +26,7 @@ qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 5G -vga virtio \
 ```
 
 * **Console** открывает установщик. F1 вызывает справку, F10 возвращает в консоль. Для просмотра плана запусти `nixith-installer --dry`.
-* [**Графический ISO · 2,09 ГиБ**](https://download.nixithos.org/nixithos/26.11-20261218.1/nixithos-graphical-26.11-x86_64-linux.iso) запускает IWC и Caelestia. Скачай готовый образ, проверь его по тому же файлу SHA256SUMS и подставь его имя после `-cdrom`. Enter открывает установщик, пробел и Enter оставляют рабочий стол. Super+Enter открывает терминал.
+* [**Графический ISO · 2,09 ГиБ**](https://download.nixithos.org/nixithos/26.11-20261220/nixithos-graphical-26.11-x86_64-linux.iso) запускает IWC и Caelestia. Скачай готовый образ, проверь его по тому же файлу SHA256SUMS и подставь его имя после `-cdrom`. Enter открывает установщик, пробел и Enter оставляют рабочий стол. Super+Enter открывает терминал.
 * **26.11 stable** выбран по умолчанию. **27.05 unstable** требует сети. На обоих каналах для дополнительных пакетов может понадобиться интернет. rEFInd доступен только на 26.11 с UEFI.
 
 При настоящей установке автоматическая разметка стирает выбранный диск. [Разметка, LUKS2 и btrfs](docs/ru/installer-disk.md) · [Профили developer, gaming и свои модули](docs/profiles.md)
@@ -52,7 +52,7 @@ qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 5G -vga virtio \
 
 [Проверки на двух каналах](docs/compatibility.md) · [Замеры в QEMU](docs/benchmarks.md) · [Ограничения совместимости](docs/ru/status.md)
 
-На x86-64 Linux команда `nix-build -A verified` собирает [проверки на Rattle](pkgs/nixith-verified/README.md) для планов переключения, порядка запуска служб, лимитов перезапуска, пробной загрузки и очистки снимков. Опция `nixithos.verifiedRestart = true;` подключает правила Rattle к перезапуску служб. По умолчанию используются встроенные правила.
+На x86-64 Linux команда `nix-build -A verified` собирает [проверки на Rattle](pkgs/nixith-verified/README.md) для планов переключения, порядка запуска служб, лимитов перезапуска, пробной загрузки и очистки снимков. Опция `nixithos.verifiedRestart = true;` подключает правила Rattle к перезапуску служб. В обоих live-образах уже есть `nixith-verified` и включена таблица Rattle. После установки по умолчанию действуют встроенные правила.
 
 ## Сборка и участие
 
