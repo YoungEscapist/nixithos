@@ -97,6 +97,8 @@ td:last-child,th:last-child { background:var(--raised) }
 th:last-child { color:var(--accent); border-radius:12px 12px 0 0 }
 .note { max-width: 88ch; margin-top:24px }
 .split { align-items:start }
+#install .split h3 { margin-bottom:12px }
+#install .note { margin-bottom:32px }
 .split>*,.shots>*,.hero>*,.sec-head>* { min-width:0 }
 .term { padding:28px; overflow-x:auto; font-size:14px; line-height:2 }
 .cmds { display:grid; grid-template-columns:auto 1fr; gap: 12px 24px }

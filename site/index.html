@@ -118,7 +118,7 @@
     <section id="update">
       <div class="sec-head">
         <h2>Update without reinstalling</h2>
-        <p>Check for a newer release on GitHub. When one is available, <code>nixith update</code> builds a new generation from your configuration. It takes effect the next time you boot.</p>
+        <p>On glibc + GNU, check for a newer release on GitHub. When one is available, <code>nixith update</code> builds a new generation from your configuration. It takes effect the next time you boot.</p>
       </div>
       <div class="split">
         <div>
@@ -139,8 +139,20 @@
     <section id="install">
       <div class="sec-head">
         <h2>The installer</h2>
-        <p>Both editions share an installer in English and Russian. Choose the developer or gaming profile or skip this step. Automatic partitioning erases the selected disk after confirmation.</p>
+        <p>Build from <code>main</code> for a choice of two systems on x86-64 UEFI. The December 20 ISO predates this option.</p>
       </div>
+      <div class="split">
+        <div>
+          <h3>glibc + GNU</h3>
+          <p>Keep the default for desktop environments, five init systems, encrypted disks and <code>nixith update</code>.</p>
+        </div>
+        <div>
+          <h3>musl + BusyBox</h3>
+          <p>Install a minimal console with ash, dinit and Limine. This option erases the selected disk and uses unencrypted ext4. Build updates on a separate host.</p>
+          <p class="resources"><a href="https://github.com/YoungEscapist/nixithos/blob/main/docs/musl-busybox.md#install-from-the-live-system">Installation requirements</a></p>
+        </div>
+      </div>
+      <p class="note">Both editions share an installer in English and Russian. With glibc + GNU, choose the developer or gaming profile or skip this step. Automatic partitioning erases the selected disk after confirmation.</p>
       <div class="shots">
         <figure>
           <a id="screenshot" href="img/live.webp"><img src="img/live.webp" width="1280" height="800" loading="lazy" alt="IWC + Caelestia"></a>

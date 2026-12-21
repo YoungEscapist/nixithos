@@ -14,6 +14,17 @@ with F10 to get a console, and start it again with `sudo nixith-installer`.
 own interface. F1 opens this manual and F2 starts a shell. Type `exit` to
 return from the shell.
 
+### Userspace
+
+On x86-64 UEFI, choose **glibc + GNU** for the full installer described below.
+**musl + BusyBox** goes straight to account creation and disk selection.
+It installs an offline dinit and ash console with Limine, UTC, US keyboard
+and DHCP on eth0. It always erases the selected disk after confirmation and
+uses plain ext4. There is no desktop, LUKS, manual layout or self-hosted
+`nixith update`. Use a new build from main. The December 20 ISO predates this step.
+
+### Full installation
+
 Choose the stable release to use the packages the image was built from.
 Packages absent from the image still need to come from a binary cache or
 be built. The `nixos-unstable` option uses a different, pinned package set

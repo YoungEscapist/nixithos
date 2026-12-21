@@ -11,6 +11,29 @@ compilers and other GNU tools may run on the build host. They must not leak
 into the deployed store closure. The Linux kernel is a separate boot
 artifact, not a userspace libc consumer.
 
+## Install from the live system
+
+Build a fresh ISO with `nix-build -A iso` on x86-64. The December 20, 2026 images
+predate the selector. Boot in UEFI mode, then choose **Userspace → musl + BusyBox**
+after the network screen. The installer ships a locked, audited root filesystem.
+It creates a local user and root, writes their password hashes only to the
+target, and boots from the EFI fallback path with Limine. If you leave the
+root password blank, root uses the account password. Type passwords using a
+US keyboard layout. Log in on tty1 or the serial console (ttyS0, 115200 baud).
+
+**Confirming installation erases the entire selected disk.** This profile uses
+automatic GPT partitioning, an EFI partition and plain ext4. It has no manual
+layout, LUKS, Btrfs, graphical session, automatic login or extra package profiles.
+It uses UTC and attempts DHCP on eth0. Live Wi-Fi credentials are not copied.
+The default glibc + GNU installation retains the full set of installer options.
+
+The installer uses the pinned kernel and the modules in
+[`musl/installer.nix`](../musl/installer.nix). Hardware support is limited.
+Use a VM first. The installed marker is `/etc/nixith-musl`. Build subsequent
+generations on a separate host and use the strict switch interface below.
+The full system's `nixith update` command does not apply to this profile.
+Run `nix-build tests/installer-musl.nix` to test the installed layout in QEMU.
+
 ## Build and run
 
 Run from the repository on a Nix build host:
@@ -88,8 +111,7 @@ basic generation identity rather than reapplying every rootfs setting.
 Runtime `nixith build` and `nixith install` exit nonzero with an explanation.
 The default image has no native Nix evaluator, compiler or package download
 client. Build on the host and deploy the resulting complete store
-closure before switching. The existing full-profile installer is not a
-strict-profile installer.
+closure before switching. The live installer deploys the prebuilt profile offline.
 
 An optional native Nix package (Nix 2.28.8 built for musl with LLVM libc++,
 compiler-rt and libunwind) is available behind the constructor's
@@ -238,6 +260,6 @@ built with the libc++ toolchain, SQLite with a legacy SONAME and no Tcl
 extension, `sys/syscall.h` force-included for libutil. Not covered: the
 daemon, multi-user builds, remote builders, flakes over the network,
 `nix-shell`, and substitution from cache.nixos.org itself.
-Desktop parity, disk partitioning, bootloader generation
+Desktop parity, custom partitioning, bootloader generation
 updates, full NixOS-module compatibility and self-hosted system builds are
 not delivered by the tested minimal profile.
