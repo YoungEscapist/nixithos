@@ -21,7 +21,7 @@ On x86-64 UEFI, choose **glibc + GNU** for the full installer described below.
 It installs an offline dinit and ash console with Limine, UTC, US keyboard
 and DHCP on eth0. It always erases the selected disk after confirmation and
 uses plain ext4. There is no desktop, LUKS, manual layout or self-hosted
-`nixith update`. Use a new build from main. The December 20 ISO predates this step.
+`nixith update`. Use either ISO from release 26.11-20261221 or later.
 
 ### Full installation
 

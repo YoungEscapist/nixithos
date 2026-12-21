@@ -139,7 +139,7 @@
     <section id="install">
       <div class="sec-head">
         <h2>The installer</h2>
-        <p>Build from <code>main</code> for a choice of two systems on x86-64 UEFI. The December 20 ISO predates this option.</p>
+        <p>Both December 21 images offer a choice of userspace on x86-64 UEFI. Select it after the network screen.</p>
       </div>
       <div class="split">
         <div>
@@ -234,15 +234,15 @@
     <section id="download">
       <div class="sec-head">
         <h2>Get NixithOS</h2>
-        <p>Both images support UEFI and BIOS. Choose 26.11 stable or 27.05 unstable in the installer. The development channel requires internet access.</p>
+        <p>Release 26.11-20261221. Both images boot with UEFI or BIOS. Choose UEFI for musl. The full installer offers 26.11 stable or 27.05 unstable. The latter requires internet access.</p>
       </div>
       <div class="edition">
         <div><h3>Console</h3><p>Boot straight into the installer</p></div>
-        <a class="btn primary" href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261220/nixithos-26.11-x86_64-linux.iso">Download ISO · 1.47 GiB</a>
+        <a class="btn primary" href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261221/nixithos-26.11-x86_64-linux.iso">Download ISO · 1.48 GiB</a>
       </div>
       <div class="edition">
         <div><h3>IWC + Caelestia</h3><p>Experimental live desktop · direct download</p></div>
-        <a class="btn primary" href="https://download.nixithos.org/nixithos/26.11-20261220/nixithos-graphical-26.11-x86_64-linux.iso">Download ISO · 2.09 GiB</a>
+        <a class="btn primary" href="https://download.nixithos.org/nixithos/26.11-20261221/nixithos-graphical-26.11-x86_64-linux.iso">Download ISO · 2.10 GiB</a>
       </div>
       <details>
         <summary>Verify the downloaded ISO</summary>
@@ -255,7 +255,7 @@
         <pre class="term">nix-build -A iso
 qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 5G -vga virtio -nic none -boot d -cdrom result/iso/*.iso</pre>
       </details>
-      <p class="resources"><a href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261220/SHA256SUMS">SHA256SUMS</a><a href="https://github.com/YoungEscapist/nixithos/releases/latest">Release notes</a><a href="https://github.com/YoungEscapist/nixithos/releases">All releases</a></p>
+      <p class="resources"><a href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261221/SHA256SUMS">SHA256SUMS</a><a href="https://github.com/YoungEscapist/nixithos/releases/latest">Release notes</a><a href="https://github.com/YoungEscapist/nixithos/releases">All releases</a></p>
     </section>
     <section id="tests">
       <div class="sec-head">

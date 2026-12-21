@@ -13,8 +13,7 @@ artifact, not a userspace libc consumer.
 
 ## Install from the live system
 
-Build a fresh ISO with `nix-build -A iso` on x86-64. The December 20, 2026 images
-predate the selector. Boot in UEFI mode, then choose **Userspace → musl + BusyBox**
+Use either ISO from release 26.11-20261221 or build one with `nix-build -A iso` on x86-64. Boot in UEFI mode, then choose **Userspace → musl + BusyBox**
 after the network screen. The installer ships a locked, audited root filesystem.
 It creates a local user and root, writes their password hashes only to the
 target, and boots from the EFI fallback path with Limine. If you leave the

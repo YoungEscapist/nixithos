@@ -139,7 +139,7 @@
     <section id="install">
       <div class="sec-head">
         <h2>Установщик</h2>
-        <p>В сборках из <code>main</code> для x86-64 с UEFI можно выбрать одно из двух окружений. В ISO от 20 декабря этого выбора ещё нет.</p>
+        <p>В обоих образах от 21 декабря для x86-64 с UEFI можно выбрать окружение сразу после настройки сети.</p>
       </div>
       <div class="split">
         <div>
@@ -234,15 +234,15 @@
     <section id="download">
       <div class="sec-head">
         <h2>Скачать NixithOS</h2>
-        <p>Оба образа поддерживают UEFI и BIOS. В установщике выбери 26.11 stable или 27.05 unstable. Для второго канала нужен интернет.</p>
+        <p>Выпуск 26.11-20261221. Оба образа поддерживают UEFI и BIOS. Для musl загрузи образ в режиме UEFI. В полной установке доступны 26.11 stable и 27.05 unstable. Для второго канала нужен интернет.</p>
       </div>
       <div class="edition">
         <div><h3>Консольный образ</h3><p>Сразу открывает установщик</p></div>
-        <a class="btn primary" href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261220/nixithos-26.11-x86_64-linux.iso">Скачать ISO · 1,47 ГиБ</a>
+        <a class="btn primary" href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261221/nixithos-26.11-x86_64-linux.iso">Скачать ISO · 1,48 ГиБ</a>
       </div>
       <div class="edition">
         <div><h3>IWC + Caelestia</h3><p>Экспериментальный рабочий стол · прямая загрузка</p></div>
-        <a class="btn primary" href="https://download.nixithos.org/nixithos/26.11-20261220/nixithos-graphical-26.11-x86_64-linux.iso">Скачать ISO · 2,09 ГиБ</a>
+        <a class="btn primary" href="https://download.nixithos.org/nixithos/26.11-20261221/nixithos-graphical-26.11-x86_64-linux.iso">Скачать ISO · 2,10 ГиБ</a>
       </div>
       <details>
         <summary>Проверка ISO по SHA-256</summary>
@@ -255,7 +255,7 @@
         <pre class="term">nix-build -A iso
 qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 5G -vga virtio -nic none -boot d -cdrom result/iso/*.iso</pre>
       </details>
-      <p class="resources"><a href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261220/SHA256SUMS">SHA256SUMS</a><a href="https://github.com/YoungEscapist/nixithos/releases/latest">О релизе</a><a href="https://github.com/YoungEscapist/nixithos/releases">Все релизы</a></p>
+      <p class="resources"><a href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261221/SHA256SUMS">SHA256SUMS</a><a href="https://github.com/YoungEscapist/nixithos/releases/latest">О релизе</a><a href="https://github.com/YoungEscapist/nixithos/releases">Все релизы</a></p>
     </section>
     <section id="tests">
       <div class="sec-head">

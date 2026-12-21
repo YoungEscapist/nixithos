@@ -26,7 +26,7 @@ qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 5G -vga virtio \
 ```
 
 * **Console** opens the installer. Press F1 for the manual or F10 for a shell. Preview a plan with `nixith-installer --dry`.
-* [**Graphical ISO · 2.09 GiB**](https://download.nixithos.org/nixithos/26.11-20261220/nixithos-graphical-26.11-x86_64-linux.iso) starts IWC with Caelestia. Download the single ISO and verify it with the same SHA256SUMS file. Use its name after `-cdrom`. Press Enter to open the installer or Space then Enter to explore. Super+Enter opens a terminal.
+* [**Graphical ISO · 2.10 GiB**](https://download.nixithos.org/nixithos/26.11-20261221/nixithos-graphical-26.11-x86_64-linux.iso) starts IWC with Caelestia. Download the single ISO and verify it with the same SHA256SUMS file. Use its name after `-cdrom`. Press Enter to open the installer or Space then Enter to explore. Super+Enter opens a terminal.
 * **26.11 stable** is the default. **27.05 unstable** requires networking. Extra packages may need a download on either channel. rEFInd is available on 26.11 with UEFI.
 
 Automatic partitioning erases the selected disk during a real install. [Disk layout, LUKS2 and btrfs](docs/installer-disk.md) · [Developer, gaming and custom profiles](docs/profiles.md)
@@ -59,7 +59,7 @@ Build the current installer with `nix-build -A installer` and preview it with
 is the default for desktop and server installations. **musl + BusyBox** installs
 a minimal dinit console with ash, Limine and unencrypted ext4. Automatic
 partitioning erases the selected disk. [Read the limits](docs/musl-busybox.md#install-from-the-live-system)
-before installing. The December 20 ISO predates this choice.
+before installing. Both ISOs include this choice starting with 26.11-20261221.
 
 The update instructions below apply to glibc + GNU.
 
