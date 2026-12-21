@@ -28,6 +28,7 @@ usage() {
 Usage: nixith <command> [options]
 
 Building the system:
+  update            update NixithOS from a release (see nixith update --help)
   switch            build it, make it the boot default and switch to it
   boot              build it and make it the boot default
   test              build it and switch to it, not for the next boot
@@ -428,6 +429,7 @@ activate_nixtui_candidate() {
 . @ux@
 . @experiments@
 . @signedChannel@
+. @updateScript@
 
 # what the running system was built from
 parts() {
@@ -611,6 +613,7 @@ case $command in
     graph) service_graph "$@" ;;
     services) exec "$services_tui" "$@" ;;
     parts) parts "$@" ;;
+    update) system_update "$@" ;;
     channel) channel "$@" ;;
     package) package_experiment "$(nixpkgs_of "$(config_file)")" "$@" ;;
     time-machine) time_machine "$@" ;;

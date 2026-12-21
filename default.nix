@@ -190,6 +190,8 @@ let
 in
 {
   inherit eval nixpkgs lib;
+  # Bootstrap updates on systems installed before nixith update was available.
+  nixith = (eval { modules = [ ]; }).config.system.build.nixith;
   verified = import ./pkgs/nixith-verified { pkgs = hostPkgs; };
 
   # A separate, strict target userland. Build tools stay on the Nix host.
@@ -227,6 +229,7 @@ in
   }
   // {
     signed-channel = import ./tests/signed-channel.nix { pkgs = hostPkgs; };
+    update = import ./tests/update.nix { pkgs = hostPkgs; };
     # the same boot and units, with the nodes built from nixpkgs' unmodified
     # module list plus `nixosModules.default`
     installer-ui = import ./tests/installer-ui.nix {

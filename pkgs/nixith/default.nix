@@ -68,6 +68,7 @@ replaceVarsWith {
     ux = "${./ux.sh}";
     experiments = "${./experiments.sh}";
     signedChannel = "${./signed-channel.sh}";
+    updateScript = "${./update.sh}";
     sshKeygen = "${openssh}/bin/ssh-keygen";
   };
 
@@ -76,6 +77,7 @@ replaceVarsWith {
     ${bash}/bin/bash -n ${./ux.sh}
     ${bash}/bin/bash -n ${./experiments.sh}
     ${bash}/bin/bash -n ${./signed-channel.sh}
+    ${bash}/bin/bash -n ${./update.sh}
     # (scripts, not links to nixith: pkexec runs what a link points at, and
     # nixith would no longer know by its name what it was called as)
     for name in install generate-config enter option version rebuild; do
