@@ -92,7 +92,12 @@ in
         if machine.name == "sdboot":
             with subtest("sdboot: bootctl finds the loader and the entry of this generation"):
                 machine.succeed("test -e /boot/EFI/systemd/systemd-bootx64.efi")
-                machine.succeed("ls /boot/loader/entries | grep -q nixos-generation-1")
+                # Newer builders name entries by content hash. Check that the
+                # generation 1 entry actually points at the booted system.
+                machine.succeed(
+                    "entry=$(grep -l '^version Generation 1 ' /boot/loader/entries/*.conf) && "
+                    "grep -Fw 'init='$(readlink -f /run/booted-system)'/init' \"$entry\""
+                )
                 status = machine.succeed("bootctl --esp-path=/boot status 2>&1")
                 assert "systemd-boot" in status, status
 
