@@ -232,6 +232,7 @@ in
     update = import ./tests/update.nix { pkgs = hostPkgs; };
     # the same boot and units, with the nodes built from nixpkgs' unmodified
     # module list plus `nixosModules.default`
+    installer-musl = import ./tests/installer-musl.nix { pkgs = hostPkgs; };
     installer-ui = import ./tests/installer-ui.nix {
       pkgs = hostPkgs;
       installer = image.config.system.build.nixithInstaller;

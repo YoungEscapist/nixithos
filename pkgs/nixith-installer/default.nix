@@ -29,6 +29,7 @@
 }:
 
 let
+  muslPayload = import ../../musl/installer.nix { inherit (stdenv.hostPlatform) system; };
   names = builtins.attrNames profiles;
   validName = name: builtins.match "[a-z][a-z0-9_-]{0,47}" name != null;
   installProfile = name: path: ''
@@ -100,6 +101,10 @@ rustPlatform.buildRustPackage {
 
   postInstall = ''
     install -Dm755 ${./install.sh} "$out/libexec/nixith-installer/install.sh"
+    ${lib.optionalString (stdenv.hostPlatform.system == "x86_64-linux") ''
+      ln -s ${muslPayload} "$out/libexec/nixith-installer/musl"
+    ''}
+    install -m644 ${./musl.sh} "$out/libexec/nixith-installer/musl.sh"
     patchShebangs "$out/libexec"
     ${lib.concatStringsSep "\n" (lib.mapAttrsToList installProfile profiles)}
     install -Dm644 ${../../lib/nixpkgs.json} "$out/share/nixith-installer/pins/nixpkgs.json"

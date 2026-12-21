@@ -71,7 +71,14 @@ fi
 ln -s "$active_system" /run/current-system
 ln -sfn "$active_system/etc/dinit.d" /etc/dinit.d
 ln -sfn "$active_system/etc/unit-runtime/services" /etc/unit-runtime/services
-hostname "$(cat "$active_system/etc/hostname")"
+if [ -f /etc/nixith-installed ]; then
+    hostname "$(cat /etc/hostname)"
+    if [ -e /sys/class/net/eth0 ]; then
+        ip link set eth0 up && udhcpc -b -i eth0 -s /etc/udhcpc.script || :
+    fi
+else
+    hostname "$(cat "$active_system/etc/hostname")"
+fi
 
 # The copied closure must be registered before Nix can use its store paths as
 # build inputs. This bootstrap file belongs to the image, not a host database.

@@ -18,3 +18,11 @@ for name in missing ../developer 'delete/file' UPPER; do
     [[ "$output" == ::fail* && "$output" != *::step* ]]
 done
 echo "PASS profiles, IWC + Caelestia and early rejection of invalid names"
+
+for setting in NI_USERSPACE=other NI_MODE=manual NI_ENCRYPT=1 NI_FS=btrfs NI_FIRMWARE=bios NI_PROFILE=gaming NI_USER=root; do
+    if output=$(env NI_USERSPACE=musl NI_DESKTOP=none "$setting" bash "$backend/install.sh"); then
+        echo "Unexpected musl success for $setting" >&2
+        exit 1
+    fi
+    [[ "$output" == ::fail* && "$output" != *::step* ]]
+done

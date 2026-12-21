@@ -58,7 +58,7 @@ class Terminal:
         return ["".join(row) for row in self.screen]
 
 
-def encrypted_plan(binary, directory, unstable):
+def install_plan(binary, directory, unstable=False, musl=False):
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 35, 120, 0, 0))
     tty_before = termios.tcgetattr(slave)
@@ -93,49 +93,68 @@ def encrypted_plan(binary, directory, unstable):
         press()
         wait_for("Live network settings")
         press()
-        wait_for("Type a city name")
-        press()
-        wait_for("System locale")
-        press()
-        wait_for("Console and desktop keymap")
-        press()
+        wait_for("musl + BusyBox")
+        if musl:
+            press(b"\x1b[B\r")
+            wait_for("Leave the login empty")
+            assert not any("Automatic login" in row for row in terminal.display)
+            press(b"\x1b")
+            wait_for("musl + BusyBox")
+            press(b"\x1b[A\r")
+            wait_for("Type a city name")
+            press(b"\x1b")
+            wait_for("musl + BusyBox")
+            press(b"\x1b[B\r")
+        else:
+            press()
+            wait_for("Type a city name")
+            press()
+            wait_for("System locale")
+            press()
+            wait_for("Console and desktop keymap")
+            press()
         wait_for("Leave the login empty")
         press(b"Test User\r")
         wait_for("Leave the two root fields empty")
         press(b"test-user-pass\ttest-user-pass\r")
-        wait_for("Base packages")
-        wait_for("26.11 Zokor (stable)")
-        wait_for("27.05")
-        wait_for("(unstable)")
-        press(b"\x1b[B\r" if unstable else b"\r")
-        wait_for("No desktop")
-        press(b"\x1b[F\r")
-        wait_for("Nushell")
-        press()
-        wait_for("UEFI boot menu")
-        assert any("rEFInd" in row for row in terminal.display) == (not unstable)
-        press()
-        wait_for(" LTS")
-        press()
-        wait_for("Finit")
-        press()
-        wait_for("Allow unfree packages")
-        press()
-        wait_for("No extra profile")
-        wait_for("developer")
-        press(b"\x1b[B\r" if unstable else b"\r")
+        if not musl:
+            wait_for("Base packages")
+            wait_for("26.11 Zokor (stable)")
+            wait_for("27.05")
+            wait_for("(unstable)")
+            press(b"\x1b[B\r" if unstable else b"\r")
+            wait_for("No desktop")
+            press(b"\x1b[F\r")
+            wait_for("Nushell")
+            press()
+            wait_for("UEFI boot menu")
+            assert any("rEFInd" in row for row in terminal.display) == (not unstable)
+            press()
+            wait_for(" LTS")
+            press()
+            wait_for("Finit")
+            press()
+            wait_for("Allow unfree packages")
+            press()
+            wait_for("No extra profile")
+            wait_for("developer")
+            press(b"\x1b[B\r" if unstable else b"\r")
         wait_for("Simulated disk")
-        press(b"\x1b[F\x1b[A\r")
-        wait_for("btrfs")
-        press(b"\x1b[B\r")
-        wait_for("Encrypt the system partition")
-        press(b"\x1b[B\r")
-        wait_for("Enter this passphrase at boot")
-        press()
-        wait_for("Enter a passphrase.")
-        press(b"test-disk-key\twrong-luks-key\r")
-        wait_for("The passphrases differ.")
-        press(b"\x7f" * len("wrong-luks-key") + b"test-disk-key\r")
+        if musl:
+            press(b"\x1b[F\r")
+            wait_for("Limine UEFI")
+        else:
+            press(b"\x1b[F\x1b[A\r")
+            wait_for("btrfs")
+            press(b"\x1b[B\r")
+            wait_for("Encrypt the system partition")
+            press(b"\x1b[B\r")
+            wait_for("Enter this passphrase at boot")
+            press()
+            wait_for("Enter a passphrase.")
+            press(b"test-disk-key\twrong-luks-key\r")
+            wait_for("The passphrases differ.")
+            press(b"\x7f" * len("wrong-luks-key") + b"test-disk-key\r")
         wait_for("Review confirmation")
         press()
         wait_for("Run the dry installation plan?")
@@ -153,6 +172,11 @@ def encrypted_plan(binary, directory, unstable):
         assert logs[0].parent.stat().st_mode & 0o777 == 0o700
         plan = logs[0].read_text()
         assert "::done" in plan and "::fail" not in plan
+        if musl:
+            assert "musl + BusyBox" in plan and "Limine UEFI" in plan
+            assert "mkfs.ext4" in plan and "/dev/example" in plan
+            assert all(x not in plan for x in ("cryptsetup", "configuration.nix", "test-user-pass"))
+            return
         release = "27.05" if unstable else "26.11"
         pin = "nixpkgs-unstable.json" if unstable else "nixpkgs.json"
         assert f'system.stateVersion = "{release}";' in plan
@@ -175,5 +199,7 @@ def encrypted_plan(binary, directory, unstable):
 if __name__ == "__main__":
     for unstable in (False, True):
         with tempfile.TemporaryDirectory() as directory:
-            encrypted_plan(sys.argv[1], directory, unstable)
-    print("PASS: encrypted UEFI plans, channel pins and loaders for 26.11 stable and 27.05 unstable")
+            install_plan(sys.argv[1], directory, unstable)
+    with tempfile.TemporaryDirectory() as directory:
+        install_plan(sys.argv[1], directory, musl=True)
+    print("PASS: musl + BusyBox and encrypted UEFI plans, channel pins and loaders for 26.11 stable and 27.05 unstable")

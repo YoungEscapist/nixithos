@@ -30,7 +30,7 @@ pub const UNSTABLE: &str = match option_env!("NIXITH_UNSTABLE") {
     None => "27.05 (unstable)",
 };
 
-pub fn hash(secret: &str, dry: bool) -> Result<String> {
+pub fn hash(secret: &str, dry: bool, musl: bool) -> Result<String> {
     if dry {
         return Ok("!".into());
     }
@@ -40,7 +40,7 @@ pub fn hash(secret: &str, dry: bool) -> Result<String> {
     // libxcrypt supplies random bytes when the random input pointer is null.
     let setting = unsafe {
         crypt_gensalt_rn(
-            c"$y$".as_ptr(),
+            (if musl { c"$6$" } else { c"$y$" }).as_ptr(),
             0,
             ptr::null(),
             0,
@@ -49,7 +49,7 @@ pub fn hash(secret: &str, dry: bool) -> Result<String> {
         )
     };
     if setting.is_null() {
-        return Err("Could not generate a yescrypt salt.".into());
+        return Err("Could not generate a password salt.".into());
     }
     let mut buffer = ptr::null_mut();
     let mut size = 0;
@@ -99,11 +99,16 @@ mod tests {
 
     #[test]
     fn account_hashes_use_yescrypt_with_independent_salts() {
-        let first = hash("test password", false).unwrap();
-        let second = hash("test password", false).unwrap();
+        assert!(
+            hash("test password", false, true)
+                .unwrap()
+                .starts_with("$6$")
+        );
+        let first = hash("test password", false, false).unwrap();
+        let second = hash("test password", false, false).unwrap();
         assert!(first.starts_with("$y$") && second.starts_with("$y$"));
         assert_ne!(first, second);
-        assert_eq!(hash("test password", true).unwrap(), "!");
+        assert_eq!(hash("test password", true, false).unwrap(), "!");
     }
 }
 
@@ -154,6 +159,12 @@ impl Install {
         let pins = option_env!("NIXITH_PINS").unwrap_or("../../lib");
         let encrypted = !key.is_empty() && !dry;
         let mut command = Command::new("bash");
+        // Hidden options must not leak in from a shell or a previous plan.
+        for (key, _) in std::env::vars_os() {
+            if key.as_encoded_bytes().starts_with(b"NI_") {
+                command.env_remove(key);
+            }
+        }
         command
             .arg(script)
             .envs(settings.iter().map(|(k, v)| (k, v)))
@@ -243,6 +254,17 @@ const TIPS: &[(&str, &str)] = &[
     ),
 ];
 
+const MUSL_TIPS: &[(&str, &str)] = &[
+    (
+        "Log in on tty1 or on the serial console at 115200 baud. The keyboard layout is US.",
+        "Вход доступен на tty1 и через последовательный порт на скорости 115200 бод. Раскладка US.",
+    ),
+    (
+        "Use nixith services to see dinit services and nixith status NAME to check one.",
+        "Список служб dinit открывает nixith services. Для проверки службы выполните nixith status ИМЯ.",
+    ),
+];
+
 pub enum Outcome {
     Back,
     Exit,
@@ -256,7 +278,10 @@ pub fn install(
     dry: bool,
 ) -> Result<Outcome> {
     let mut install = Install::start(settings, key, dry)?;
-    let result = progress(ui, &mut install);
+    let musl = settings
+        .iter()
+        .any(|(key, value)| *key == "NI_USERSPACE" && value == "musl");
+    let result = progress(ui, &mut install, if musl { MUSL_TIPS } else { TIPS });
     if result.is_err() {
         // Keep draining before waiting so a broken terminal cannot stall the child on a full pipe.
         for _ in install.messages {}
@@ -321,7 +346,7 @@ pub fn install(
     }
 }
 
-fn progress(ui: &mut Ui, install: &mut Install) -> Result<Option<String>> {
+fn progress(ui: &mut Ui, install: &mut Install, tips: &[(&str, &str)]) -> Result<Option<String>> {
     let l = ui.lang;
     let mut tail = VecDeque::new();
     let mut stage = 0;
@@ -384,7 +409,7 @@ fn progress(ui: &mut Ui, install: &mut Install) -> Result<Option<String>> {
         }
 
         if tip_at.elapsed() >= Duration::from_secs(11) {
-            tip = (tip + 1) % TIPS.len();
+            tip = (tip + 1) % tips.len();
             tip_at = Instant::now();
         }
         let seconds = start.elapsed().as_secs();
@@ -424,7 +449,7 @@ fn progress(ui: &mut Ui, install: &mut Install) -> Result<Option<String>> {
                     .join("\n");
                 frame.render_widget(Paragraph::new(lines), steps);
                 frame.render_widget(
-                    Paragraph::new(l.t(TIPS[tip].0, TIPS[tip].1))
+                    Paragraph::new(l.t(tips[tip].0, tips[tip].1))
                         .style(Style::new().fg(Color::Cyan))
                         .wrap(Wrap { trim: true }),
                     advice,
@@ -450,11 +475,11 @@ fn progress(ui: &mut Ui, install: &mut Install) -> Result<Option<String>> {
                 }
                 KeyCode::Down => scroll = scroll.saturating_sub(1),
                 KeyCode::Left => {
-                    tip = (tip + TIPS.len() - 1) % TIPS.len();
+                    tip = (tip + tips.len() - 1) % tips.len();
                     tip_at = Instant::now();
                 }
                 KeyCode::Right => {
-                    tip = (tip + 1) % TIPS.len();
+                    tip = (tip + 1) % tips.len();
                     tip_at = Instant::now();
                 }
                 _ => {}

@@ -20,6 +20,7 @@
 #   so it works with systemd-boot, Limine and GRUB (EFI), not with BIOS.
 set -euo pipefail
 
+: "${NI_USERSPACE:=glibc}"    # glibc + GNU | musl + BusyBox
 : "${NI_MODE:=erase}"        # erase | manual (the user mounted /mnt)
 : "${NI_DISK:=}"             # /dev/sdX: erased, or the BIOS boot disk
 : "${NI_FS:=ext4}"           # ext4 | btrfs (with subvolumes and snapshots)
@@ -61,6 +62,16 @@ run() {
     echo "\$ $*"
     if [ "$NI_DRY" != 1 ]; then "$@"; fi
 }
+
+case $NI_USERSPACE in
+    glibc) ;;
+    musl)
+        backend_dir=$(dirname "${BASH_SOURCE[0]}")
+        source "$backend_dir/musl.sh"
+        musl_preflight "$backend_dir/musl"
+        ;;
+    *) fail "Unknown NI_USERSPACE: $NI_USERSPACE" ;;
+esac
 
 # Check the selected module before any disk operation.
 profile_import=
@@ -502,6 +513,19 @@ else
 fi
 
 # --- 2. the configuration ----------------------------------------------------
+
+if [ "$NI_USERSPACE" = musl ]; then
+    step 3 "Configuring musl + BusyBox (ash, dinit, ext4)"
+    step 4 "Installing NixithOS and Limine UEFI"
+    if [ "$NI_DRY" != 1 ]; then
+        uuid=$(blkid -s UUID -o value "$fsdev")
+        musl_deploy "$backend_dir/musl" "$root" "$uuid"
+    fi
+    step 5 "Finishing"
+    run sync
+    echo "::done"
+    exit 0
+fi
 
 step 3 "Writing the configuration"
 run nixith generate-config --root "$root"

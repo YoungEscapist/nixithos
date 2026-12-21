@@ -226,6 +226,7 @@ pub fn select(
     ui: &mut Ui,
     efi: bool,
     dry: bool,
+    musl: bool,
     previous: Option<&Target>,
 ) -> Result<std::result::Result<Target, Nav>> {
     let l = ui.lang;
@@ -261,7 +262,12 @@ pub fn select(
                 preview: "",
             })
             .collect();
-        items.push(l.t("Manual partitioning", "Ручная разметка").into());
+        if !musl {
+            items.push(l.t("Manual partitioning", "Ручная разметка").into());
+        } else if items.is_empty() {
+            ui.info(title, l.t("No available disks.", "Нет доступных дисков."))?;
+            return Ok(Err(Nav::Back));
+        }
         let index = previous
             .and_then(|m| {
                 if m.manual {
@@ -275,10 +281,17 @@ pub fn select(
             .unwrap_or(0);
         let selected = match ui.menu(
             title,
-            l.t(
-                "Choose a disk to erase or mount your own layout at /mnt.",
-                "Выберите диск для очистки или смонтируйте свои разделы в /mnt.",
-            ),
+            if musl {
+                l.t(
+                    "Erase disk · UEFI · ext4 without encryption",
+                    "Очистка диска · UEFI · ext4 без шифрования",
+                )
+            } else {
+                l.t(
+                    "Choose a disk to erase or mount your own layout at /mnt.",
+                    "Выберите диск для очистки или смонтируйте свои разделы в /mnt.",
+                )
+            },
             &items,
             index,
         )? {
@@ -286,6 +299,14 @@ pub fn select(
             Err(nav) => return Ok(Err(nav)),
         };
         if let Some(disk) = disks.get(selected) {
+            if musl {
+                return Ok(Ok(Target {
+                    disk: Some(disk.clone()),
+                    manual: false,
+                    btrfs: false,
+                    key: Zeroizing::new(String::new()),
+                }));
+            }
             let filesystems = [
                 Choice {
                     label: "ext4",

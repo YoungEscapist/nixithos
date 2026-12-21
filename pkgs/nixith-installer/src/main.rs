@@ -23,6 +23,7 @@ const STEPS: &[(&str, &str)] = &[
     ("Welcome", "Приветствие"),
     ("Guide", "Справка"),
     ("Network", "Сеть"),
+    ("Userspace", "Окружение"),
     ("Time zone", "Часовой пояс"),
     ("Language", "Язык"),
     ("Keyboard", "Клавиатура"),
@@ -54,6 +55,7 @@ struct Account {
 struct Plan {
     dry: bool,
     efi: bool,
+    musl: bool,
     zone: String,
     account: Account,
     locale: usize,
@@ -121,6 +123,7 @@ impl Plan {
         Self {
             dry,
             efi,
+            musl: false,
             zone: "UTC".into(),
             account: Account {
                 host: "nixith".into(),
@@ -143,8 +146,14 @@ impl Plan {
     }
 
     fn skip(&self, step: usize) -> bool {
-        (step == 9 && DESKTOPS[self.desktop].id == "none")
-            || (step == 15 && profiles().next().is_none())
+        if step == 3 && (!self.efi || !cfg!(target_arch = "x86_64")) {
+            return true;
+        }
+        if self.musl {
+            return matches!(step, 4..=6 | 8..=16);
+        }
+        (step == 10 && DESKTOPS[self.desktop].id == "none")
+            || (step == 16 && profiles().next().is_none())
     }
 
     fn kernels(&self) -> Vec<(usize, String)> {
@@ -197,6 +206,17 @@ impl Plan {
             }
             2 => self.network.screen(ui, false, self.dry)??,
             3 => {
+                let items = [Choice::from("glibc + GNU"), Choice::from("musl + BusyBox")];
+                let musl = ui.menu(title,
+                    l.t("Full system or minimal console (dinit, ash, US keyboard, UTC). The console requires x86-64 UEFI and erases the disk for unencrypted ext4.",
+                        "Полная система или консоль (dinit, ash, раскладка US, UTC). Для консоли нужен x86-64 UEFI. Диск будет очищен под ext4 без шифрования."),
+                    &items, usize::from(self.musl))?? == 1;
+                if self.musl != musl {
+                    self.target = None;
+                    self.musl = musl;
+                }
+            }
+            4 => {
                 let zones = zones();
                 let previous = zones
                     .iter()
@@ -217,7 +237,7 @@ impl Plan {
                 )??;
                 self.zone.clone_from(&zones[i]);
             }
-            4 => {
+            5 => {
                 self.locale = choose(
                     ui,
                     title,
@@ -226,7 +246,7 @@ impl Plan {
                     self.locale,
                 )??
             }
-            5 => {
+            6 => {
                 let items: Vec<_> = KEYBOARDS.iter().map(|kb| Choice::from(kb.name)).collect();
                 self.keyboard = ui.menu(
                     title,
@@ -238,8 +258,8 @@ impl Plan {
                     self.keyboard,
                 )??;
             }
-            6 => self.account.edit(ui)??,
-            7 => {
+            7 => self.account.edit(ui, self.musl)??,
+            8 => {
                 let releases = [
                     Choice {
                         label: STABLE,
@@ -292,10 +312,10 @@ impl Plan {
                     self.unstable = selected;
                 }
             }
-            8 => self.desktop = choose(ui, title, "", DESKTOPS, self.desktop)??,
-            9 => self.login = choose(ui, title, "", LOGINS, self.login)??,
-            10 => self.shell = choose(ui, title, "", SHELLS, self.shell)??,
-            11 => {
+            9 => self.desktop = choose(ui, title, "", DESKTOPS, self.desktop)??,
+            10 => self.login = choose(ui, title, "", LOGINS, self.login)??,
+            11 => self.shell = choose(ui, title, "", SHELLS, self.shell)??,
+            12 => {
                 if self.efi {
                     let loaders: Vec<_> = LOADERS
                         .iter()
@@ -320,7 +340,7 @@ impl Plan {
                     )??;
                 }
             }
-            12 => {
+            13 => {
                 let kernels = self.kernels();
                 let items: Vec<_> = kernels
                     .iter()
@@ -336,8 +356,8 @@ impl Plan {
                 let i = ui.menu(title, "", &items, selected)??;
                 self.kernel = kernels[i].0;
             }
-            13 => self.init = choose(ui, title, "", INITS, self.init)??,
-            14 => {
+            14 => self.init = choose(ui, title, "", INITS, self.init)??,
+            15 => {
                 let items = [
                     Choice::from(l.t("Free software", "Свободные программы")),
                     Choice::from(l.t("Allow unfree packages", "Разрешить несвободные пакеты")),
@@ -352,7 +372,7 @@ impl Plan {
                     self.unfree,
                 )??;
             }
-            15 => {
+            16 => {
                 let mut options = vec![Choice::from(
                     l.t("No extra profile", "Без дополнительного профиля"),
                 )];
@@ -365,8 +385,16 @@ impl Plan {
                     self.profile,
                 )??;
             }
-            16 => self.target = Some(disk::select(ui, self.efi, self.dry, self.target.as_ref())??),
-            17 => self.confirm(ui)?,
+            17 => {
+                self.target = Some(disk::select(
+                    ui,
+                    self.efi,
+                    self.dry,
+                    self.musl,
+                    self.target.as_ref(),
+                )??)
+            }
+            18 => self.confirm(ui)?,
             _ => unreachable!("installation is handled after confirmation"),
         }
         Ok(())
@@ -378,7 +406,7 @@ impl Plan {
             .target
             .as_ref()
             .expect("target selected before summary");
-        let account = if self.account.autologin {
+        let account = if !self.musl && self.account.autologin {
             format!(
                 "{} · {}",
                 self.account.login,
@@ -387,80 +415,96 @@ impl Plan {
         } else {
             self.account.login.clone()
         };
-        let summary = [
-            (l.t("Disk", "Диск"), target.description(l)),
-            (
-                l.t("Release", "Выпуск"),
-                if self.unstable == 0 { STABLE } else { UNSTABLE }.into(),
-            ),
-            (
-                l.t("Computer and account", "Компьютер и пользователь"),
-                format!("{} / {account}", self.account.host),
-            ),
-            (
+        let summary = if self.musl {
+            format!(
+                "musl + BusyBox · dinit · ash · Limine UEFI\n{}\n{} / {}\n{}",
+                target.description(l),
+                self.account.host,
+                self.account.login,
                 l.t(
-                    "Locale, keyboard, time zone",
-                    "Язык, раскладка, часовой пояс",
+                    "Console only · US keyboard · UTC · no encryption",
+                    "Консоль · клавиатура US · UTC · без шифрования"
+                )
+            )
+        } else {
+            [
+                (l.t("Disk", "Диск"), target.description(l)),
+                (
+                    l.t("Release", "Выпуск"),
+                    format!(
+                        "{} · glibc + GNU",
+                        if self.unstable == 0 { STABLE } else { UNSTABLE }
+                    ),
                 ),
-                format!(
-                    "{} / {} / {}",
-                    LOCALES[self.locale].id, KEYBOARDS[self.keyboard].id, self.zone
+                (
+                    l.t("Computer and account", "Компьютер и пользователь"),
+                    format!("{} / {account}", self.account.host),
                 ),
-            ),
-            (
-                l.t("Desktop and login", "Рабочий стол и вход"),
-                format!(
-                    "{} / {}",
-                    DESKTOPS[self.desktop].choice(l).label,
-                    LOGINS[if DESKTOPS[self.desktop].id == "none" {
-                        LOGINS.len() - 1
+                (
+                    l.t(
+                        "Locale, keyboard, time zone",
+                        "Язык, раскладка, часовой пояс",
+                    ),
+                    format!(
+                        "{} / {} / {}",
+                        LOCALES[self.locale].id, KEYBOARDS[self.keyboard].id, self.zone
+                    ),
+                ),
+                (
+                    l.t("Desktop and login", "Рабочий стол и вход"),
+                    format!(
+                        "{} / {}",
+                        DESKTOPS[self.desktop].choice(l).label,
+                        LOGINS[if DESKTOPS[self.desktop].id == "none" {
+                            LOGINS.len() - 1
+                        } else {
+                            self.login
+                        }]
+                        .choice(l)
+                        .label
+                    ),
+                ),
+                (
+                    l.t("Shell, init", "Оболочка, init"),
+                    format!("{} / {}", SHELLS[self.shell].name, INITS[self.init].name),
+                ),
+                (
+                    l.t("Kernel and boot loader", "Ядро и загрузчик"),
+                    format!(
+                        "{} / {}",
+                        self.kernels()
+                            .iter()
+                            .find(|(i, _)| *i == self.kernel)
+                            .map_or("Linux", |(_, name)| name),
+                        if self.efi {
+                            LOADERS[self.loader].name
+                        } else {
+                            "GRUB (BIOS)"
+                        }
+                    ),
+                ),
+                (
+                    l.t("Profile", "Профиль"),
+                    if self.profile == 0 {
+                        "—"
                     } else {
-                        self.login
-                    }]
-                    .choice(l)
-                    .label
-                ),
-            ),
-            (
-                l.t("Shell, init", "Оболочка, init"),
-                format!("{} / {}", SHELLS[self.shell].name, INITS[self.init].name),
-            ),
-            (
-                l.t("Kernel and boot loader", "Ядро и загрузчик"),
-                format!(
-                    "{} / {}",
-                    self.kernels()
-                        .iter()
-                        .find(|(i, _)| *i == self.kernel)
-                        .map_or("Linux", |(_, name)| name),
-                    if self.efi {
-                        LOADERS[self.loader].name
-                    } else {
-                        "GRUB (BIOS)"
+                        self.profile_name()
                     }
+                    .into(),
                 ),
-            ),
-            (
-                l.t("Profile", "Профиль"),
-                if self.profile == 0 {
-                    "—"
-                } else {
-                    self.profile_name()
-                }
-                .into(),
-            ),
-            (
-                l.t("Unfree packages", "Несвободные пакеты"),
-                if self.unfree == 1 {
-                    l.t("Allowed", "Разрешены")
-                } else {
-                    l.t("Disabled", "Запрещены")
-                }
-                .into(),
-            ),
-        ]
-        .map(|(key, value)| format!("{key} · {value}"))
-        .join("\n");
+                (
+                    l.t("Unfree packages", "Несвободные пакеты"),
+                    if self.unfree == 1 {
+                        l.t("Allowed", "Разрешены")
+                    } else {
+                        l.t("Disabled", "Запрещены")
+                    }
+                    .into(),
+                ),
+            ]
+            .map(|(key, value)| format!("{key} · {value}"))
+            .join("\n")
+        };
         let warning = if self.dry {
             l.t("Run the dry installation plan?", "Показать план установки?")
                 .to_owned()
@@ -518,6 +562,20 @@ impl Plan {
         } else {
             &self.account.root_password
         };
+        if self.musl {
+            return Ok(vec![
+                ("NI_USERSPACE", "musl".into()),
+                ("NI_DISK", target.disk.as_ref().unwrap().path.clone()),
+                ("NI_HOST", self.account.host.clone()),
+                ("NI_USER", self.account.login.clone()),
+                ("NI_FULLNAME", self.account.name.clone()),
+                ("NI_ROOT_HASH", backend::hash(root, self.dry, true)?),
+                (
+                    "NI_USER_HASH",
+                    backend::hash(&self.account.password, self.dry, true)?,
+                ),
+            ]);
+        }
         let desktop = DESKTOPS[self.desktop].id;
         Ok(vec![
             (
@@ -531,6 +589,7 @@ impl Plan {
                     .as_ref()
                     .map_or_else(String::new, |d| d.path.clone()),
             ),
+            ("NI_USERSPACE", "glibc".into()),
             ("NI_FS", if target.btrfs { "btrfs" } else { "ext4" }.into()),
             ("NI_ENCRYPT", flag(!target.key.is_empty()).into()),
             ("NI_FIRMWARE", if self.efi { "efi" } else { "bios" }.into()),
@@ -564,9 +623,9 @@ impl Plan {
             ("NI_AUTOLOGIN", flag(self.account.autologin).into()),
             (
                 "NI_USER_HASH",
-                backend::hash(&self.account.password, self.dry)?,
+                backend::hash(&self.account.password, self.dry, false)?,
             ),
-            ("NI_ROOT_HASH", backend::hash(root, self.dry)?),
+            ("NI_ROOT_HASH", backend::hash(root, self.dry, false)?),
             ("NI_DESKTOP", desktop.into()),
             (
                 "NI_DM",
@@ -606,7 +665,7 @@ impl Plan {
 }
 
 impl Account {
-    fn edit(&mut self, ui: &mut Ui) -> Result<std::result::Result<(), Nav>> {
+    fn edit(&mut self, ui: &mut Ui, musl: bool) -> Result<std::result::Result<(), Nav>> {
         let l = ui.lang;
         let yes_no = [l.t("No", "Нет"), l.t("Yes", "Да")];
         let mut identity = [
@@ -621,7 +680,7 @@ impl Account {
         ];
         let result = ui.form(l.t("User", "Пользователь"),
             l.t("Leave the login empty to derive it from your first name.", "Оставьте логин пустым, чтобы получить его из имени."),
-            &mut identity, |f| {
+            &mut identity[..if musl { 3 } else { 4 }], |f| {
                 let login = suggested_login(&f[0].value, &f[1].value);
                 let host = &f[2].value;
                 if f[0].value.trim().is_empty() {
@@ -735,6 +794,7 @@ fn valid_login(login: &str) -> bool {
             "nixith",
             "nixos",
             "nobody",
+            "tty",
             "daemon",
             "bin",
             "messagebus",
@@ -817,13 +877,13 @@ fn run(lang: Lang, dry: bool, network_only: bool, efi: bool) -> Result<()> {
             }
             Ok(()) => {
                 step += 1;
-                if plan.skip(step) {
+                while plan.skip(step) {
                     step += 1;
                 }
             }
             Err(Stop::Navigate(Nav::Back)) if step > 0 => {
                 step -= 1;
-                if plan.skip(step) {
+                while plan.skip(step) {
                     step -= 1;
                 }
             }
