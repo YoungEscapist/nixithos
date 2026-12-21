@@ -99,6 +99,50 @@ under s6, build with `sudo nixith boot` and reboot so the new s6-rc loads
 its own service database. Preserve the existing `system.stateVersion`
 when upgrading. It selects compatibility defaults for existing data.
 
+### Updating an installed NixithOS system
+
+With a file configuration, run `nixith update --check`, then
+`sudo nixith update`. This selects the latest numeric release tag from
+YoungEscapist/nixithos on GitHub, builds your full configuration, shows the
+changes and selects the new generation for the next boot. Reboot when ready.
+Use `sudo nixith update --switch` for immediate activation. Reboot for an
+init change.
+
+- `--system` keeps your Nixpkgs revision.
+- `--packages` updates only the Nixpkgs revision from the release. Automatic
+  pin changes require a `nixpkgs.json` matching one of the two pins shipped
+  with the installed command. Missing and custom pins stay untouched.
+- `sudo nixith update --build` leaves a generation at `./result`. Review it
+  with `sudo nixith diff --system ./result`. To install a trusted build
+  using the same Nixpkgs pin, run `sudo nixith update --built ./result`.
+  This leaves the configuration on disk unchanged.
+- `sudo nixith update --rollback` selects the preceding generation for the
+  next boot. Local edits in `/etc/nixith` remain in place.
+
+The updater trusts the repository over HTTPS and checks the fetched commit
+against the selected hash. It does not check release signatures. Use
+`--rev` with a full trusted commit hash to select an update-capable revision.
+For flakes, update the NixithOS input and use `nixith boot --flake`.
+
+#### First update on an older installation
+
+If `nixith help` does not list `update`, build the command once from source.
+This includes installations from the `26.11-20261220` ISO. The commands below
+select the first commit with the updater and keep your Nixpkgs revision.
+
+```sh
+git clone https://github.com/YoungEscapist/nixithos.git nixithos-update
+cd nixithos-update
+git switch --detach 8f09d81d71e7c273ac12d561ecd183832a0d5aff
+nix-build -A nixith -o result-cli
+sudo ./result-cli/bin/nixith update --local --system
+```
+
+`--local` uses the sources bundled with the invoking CLI. After rebooting,
+use `nixith update` directly. Keep `system.stateVersion` unchanged. On x86-64 you can set
+`nixithos.verifiedRestart = true;` and add `pkgs.nixithos.verified` to
+your system packages before building.
+
 ### Try packages and replay generations
 
 Use the package set selected for the next build to run a package in a

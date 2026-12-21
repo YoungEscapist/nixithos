@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>NixithOS — NixOS без systemd</title>
-<meta name="description" content="NixithOS использует модули NixOS без systemd и добавляет nixtui, частичные пересборки и подписанные каналы Nixpkgs.">
+<meta name="description" content="NixithOS запускает модули NixOS без systemd. Выбирай одну из пяти систем инициализации и обновляй систему через nixith update.">
 <link rel="icon" type="image/png" href="../favicon.png">
 <link rel="canonical" href="https://nixithos.org/ru/">
 <link rel="alternate" hreflang="en" href="https://nixithos.org/">
 <link rel="alternate" hreflang="ru" href="https://nixithos.org/ru/">
 <meta property="og:title" content="NixithOS — NixOS без systemd">
 <meta property="og:type" content="website">
-<meta property="og:description" content="Сохрани модули NixOS, выбери одну из пяти систем инициализации и пересобирай службы по отдельности через nixith.">
+<meta property="og:description" content="NixithOS запускает модули NixOS без systemd. Выбирай одну из пяти систем инициализации и обновляй систему через nixith update.">
 <link rel="stylesheet" href="../fonts.css">
 <link rel="stylesheet" href="../style.css">
 <script defer src="../site.js"></script>
@@ -24,6 +24,7 @@
     <nav id="sections" aria-label="Разделы">
       <a href="#diff">Обзор</a>
       <a href="#nixith">nixith</a>
+      <a href="#update">Обновления</a>
       <a href="#install">Установщик</a>
       <a href="#download">Скачать</a>
       <a href="https://github.com/YoungEscapist/nixithos">GitHub</a>
@@ -110,6 +111,27 @@
           <dt>generations</dt><dd>список поколений</dd>
           <dt>install</dt><dd>поставить систему на диск</dd>
           <dt>generate-config</dt><dd>описать железо в hardware-configuration.nix</dd>
+        </dl>
+      </div>
+    </section>
+
+    <section id="update">
+      <div class="sec-head">
+        <h2>Обновление без переустановки</h2>
+        <p>Проверь, вышла ли новая версия на GitHub. Если обновление доступно, <code>nixith update</code> соберёт новое поколение из твоей конфигурации. Оно запустится при следующей загрузке.</p>
+      </div>
+      <div class="split">
+        <div>
+<pre class="term"><span class="p">$ </span>nixith update --check
+<span class="p">$ </span>sudo nixith update</pre>
+          <p class="note">В <code>nixith help</code> нет команды <code>update</code>? Если ты установил систему с ISO от 20 декабря 2026 года или раньше, сначала собери команду из исходников.</p>
+          <p class="resources"><a href="https://github.com/YoungEscapist/nixithos/blob/main/docs/ru/manual.md#обновление-установленной-nixithos">Первый запуск и параметры обновления</a></p>
+        </div>
+        <dl class="cmds">
+          <dt>--system</dt><dd>сохранить текущую ревизию Nixpkgs</dd>
+          <dt>--packages</dt><dd>обновить только штатную ревизию Nixpkgs</dd>
+          <dt>--build</dt><dd>собрать поколение без активации</dd>
+          <dt>--rollback</dt><dd>выбрать предыдущее поколение для следующей загрузки</dd>
         </dl>
       </div>
     </section>
