@@ -30,9 +30,16 @@ Packages absent from the image still need to come from a binary cache or
 be built. The `nixos-unstable` option uses a different, pinned package set
 and needs network access.
 
-The image includes IWC, an infinite-canvas Wayland compositor, and DWR,
-a lightweight tiling compositor. Both use foot and fuzzel. With console
-login, DWR starts on tty1 and IWC can be started with `nixithos-iwc-session`.
+The desktop and kernel menus show package versions for the selected release.
+The summary repeats both versions. Linux LTS is the default. The separate
+Linux 7.4 option follows the 7.4 series and may require a long local build.
+Choose the channel kernel to follow new series with package updates.
+
+The image includes DWR Rattle and IWC, which adds Lua configuration and
+an infinite canvas to DWR Rattle. Super+Enter opens foot and Super+Space
+opens fuzzel in both sessions. In IWC, Super+D switches between tiling and
+the canvas. With console login, DWR Rattle starts on tty1. Start IWC with
+`nixithos-iwc-session`.
 
 Choose an optional profile before disk setup. Developer adds Git, ripgrep, jq, Make, GCC and Python. Gaming adds MangoHud, Gamescope and SuperTuxKart. Packages may require a download.
 
@@ -214,12 +221,28 @@ substitution disabled and can take considerably longer.
 
 ## Services and init
 
-`nixithos.init` selects s6 (default), dinit, runit, OpenRC or experimental
-Finit. Switch init by selecting the new generation with `sudo nixith boot`
+`nixithos.init` selects s6 (default), dinit, runit, OpenRC,
+or one of two experimental options, Finit and ninit. Switch init by selecting the new generation with `sudo nixith boot`
 and rebooting. Inspect services with `nixith services` and diagnose an
 individual unit with `nixith why UNIT`. NixithOS ships compatibility tools
 for common `systemctl` and `journalctl` operations. Its init backends
 have different support for unit features and live switching.
+
+Starting with 26.11-20261222, the full glibc and GNU installer offers ninit.
+To try it on an installed system, set `nixithos.init = "ninit";` in
+/etc/nixith/configuration.nix. Optionally add `nixithos.sharedJournal = true;`
+for a shared log. Run `sudo nixith boot`, reboot and check PID 1 and the services.
+
+```sh
+cat /proc/1/comm
+sudo ninitctl status boot
+sudo ninitctl list
+systemctl list-units --failed
+```
+
+If boot takes longer than expected, inspect an individual service with
+`journalctl -u NAME.service`. To roll back, boot the previous generation
+from the boot menu and restore your old init settings before rebuilding.
 
 `nixith graph` exports the service dependency graph in DOT. Add
 `--from sshd.service` to focus the graph, `--reverse` to follow

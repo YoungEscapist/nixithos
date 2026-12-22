@@ -1,0 +1,230 @@
+#![dialect(Rust)]
+// One tree per monitor and view. Client IDs are opaque to the layout engine.
+use super::types::*;
+
+pub enum Tree {
+    Empty,
+    Leaf(usize),
+    Split {
+        axis: usize,
+        ratio: f32,
+        pair: Box<[Tree; 2]>,
+    },
+}
+
+fn index(b: bool) -> usize {
+    if b {
+        1
+    } else {
+        0
+    }
+}
+
+fn halves(area: Rect, axis: usize, ratio: f32, gap: i32) -> [Rect; 2] {
+    let mut parts = [area; 2];
+    let size = [area.width, area.height][axis];
+    let gap = gap.min(size / 4);
+    let first = ((size - gap) as f32 * ratio).round() as i32;
+    if axis == 0 {
+        parts[0].width = first;
+        parts[1].x += first + gap;
+        parts[1].width -= first + gap;
+    } else {
+        parts[0].height = first;
+        parts[1].y += first + gap;
+        parts[1].height -= first + gap;
+    }
+    parts
+}
+
+fn side(parts: &[Rect; 2], axis: usize, cursor: Cursor) -> usize {
+    if axis == 0 {
+        index(cursor.x >= (parts[0].x + parts[0].width + parts[1].x) as f64 / 2.)
+    } else {
+        index(cursor.y >= (parts[0].y + parts[0].height + parts[1].y) as f64 / 2.)
+    }
+}
+
+impl Tree {
+    pub fn ratio(&self) -> Option<f32> {
+        if let Self::Split { ratio, .. } = self {
+            Some(*ratio)
+        } else {
+            None
+        }
+    }
+
+    pub fn set_ratio(&mut self, value: f32) {
+        if let Self::Split { ratio, .. } = self {
+            *ratio = value;
+        }
+    }
+
+    pub fn retain(&mut self, keep: &mut impl FnMut(usize) -> bool) {
+        match self {
+            Self::Leaf(c) if !keep(*c) => *self = Self::Empty,
+            Self::Split { pair, .. } => {
+                for child in pair.iter_mut() {
+                    child.retain(keep);
+                }
+                if let Some(i) = pair.iter().position(|t| matches!(t, Self::Empty)) {
+                    *self = std::mem::replace(&mut pair[1 - i], Self::Empty);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    pub fn swap(&mut self, a: usize, b: usize) {
+        match self {
+            Self::Leaf(c) if *c == a => *c = b,
+            Self::Leaf(c) if *c == b => *c = a,
+            Self::Split { pair, .. } => {
+                for child in pair.iter_mut() {
+                    child.swap(a, b);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn divide(&mut self, c: usize, axis: usize, before: bool, ratio: f32) {
+        let mut pair = [std::mem::replace(self, Self::Empty), Self::Leaf(c)];
+        if before {
+            pair.swap(0, 1);
+        }
+        *self = Self::Split {
+            axis,
+            ratio,
+            pair: Box::new(pair),
+        };
+    }
+
+    fn insert(&mut self, c: usize, area: Rect, root: Option<f32>, cursor: Cursor, gap: i32) {
+        match self {
+            Self::Empty => *self = Self::Leaf(c),
+            Self::Leaf(_) => {
+                let axis = index(root.is_none() && area.width <= area.height);
+                let before =
+                    root.is_none() && side(&halves(area, axis, 0.5, gap), axis, cursor) == 0;
+                self.divide(c, axis, before, root.unwrap_or(0.5));
+            }
+            Self::Split { axis, ratio, pair } => {
+                let parts = halves(area, *axis, *ratio, gap);
+                let i = side(&parts, *axis, cursor);
+                pair[i].insert(c, parts[i], None, cursor, gap);
+            }
+        }
+    }
+
+    fn collect(&self, area: Rect, gap: i32, out: &mut [Placement], pos: &mut usize) {
+        match self {
+            Self::Empty => {}
+            Self::Leaf(c) => {
+                out[*pos] = Placement { id: *c, rect: area };
+                *pos += 1;
+            }
+            Self::Split { axis, ratio, pair } => {
+                let parts = halves(area, *axis, *ratio, gap);
+                for i in 0..2 {
+                    pair[i].collect(parts[i], gap, out, pos);
+                }
+            }
+        }
+    }
+
+    // Only the nearest matching divider in each direction follows the cursor.
+    pub fn drag(
+        &mut self,
+        c: usize,
+        area: Rect,
+        gap: i32,
+        edges: [bool; 2],
+        delta: &mut [i32; 2],
+    ) -> bool {
+        match self {
+            Self::Empty => false,
+            Self::Leaf(id) => *id == c,
+            Self::Split { axis, ratio, pair } => {
+                let a = *axis;
+                let parts = halves(area, a, *ratio, gap);
+                for i in 0..2 {
+                    if !pair[i].drag(c, parts[i], gap, edges, delta) {
+                        continue;
+                    }
+                    if delta[a] != 0 && edges[a] == (i == 0) {
+                        let span = if a == 0 {
+                            parts[0].width + parts[1].width
+                        } else {
+                            parts[0].height + parts[1].height
+                        };
+                        let min = (48. / span.max(1) as f32).max(0.1).min(0.5);
+                        *ratio = (*ratio + delta[a] as f32 / span.max(1) as f32)
+                            .max(min)
+                            .min(1.0 - min);
+                        delta[a] = 0;
+                    }
+                    return true;
+                }
+                false
+            }
+        }
+    }
+
+    fn leaf(&mut self, target: usize) -> Option<&mut Self> {
+        match self {
+            Self::Split { pair, .. } => pair.iter_mut().find_map(|child| child.leaf(target)),
+            Self::Leaf(id) if *id == target => Some(self),
+            _ => None,
+        }
+    }
+
+    pub fn relocate(&mut self, c: usize, mut area: Rect, gap: i32, cursor: Cursor) {
+        let mut node = &*self;
+        while let Self::Split { axis, ratio, pair } = node {
+            let parts = halves(area, *axis, *ratio, gap);
+            let i = side(&parts, *axis, cursor);
+            area = parts[i];
+            node = &pair[i];
+        }
+        let Self::Leaf(target) = *node else { return };
+        if c == target || self.leaf(c).is_none() {
+            return;
+        }
+        let x = (cursor.x - area.x as f64) / area.width.max(1) as f64 - 0.5;
+        let y = (cursor.y - area.y as f64) / area.height.max(1) as f64 - 0.5;
+        if x.abs().max(y.abs()) <= 0.25 {
+            self.swap(c, target);
+        } else {
+            let axis = index(y.abs() > x.abs());
+            self.retain(&mut |id| id != c);
+            if let Some(leaf) = self.leaf(target) {
+                leaf.divide(c, axis, [x, y][axis] < 0., 0.5);
+            }
+        }
+    }
+
+    pub fn layout(
+        &mut self,
+        slots: &mut [Placement],
+        area: Rect,
+        ratio: f32,
+        gap: i32,
+        cursor: Cursor,
+    ) -> usize {
+        let mut missing = std::collections::HashSet::new();
+        for slot in slots.iter() {
+            missing.insert(slot.id);
+        }
+        // Retain order on a focus change and collapse branches on close.
+        self.retain(&mut |id| missing.remove(&id));
+        for slot in slots.iter() {
+            if missing.remove(&slot.id) {
+                self.insert(slot.id, area, Some(ratio), cursor, gap);
+            }
+        }
+        let mut count = 0;
+        self.collect(area, gap, slots, &mut count);
+        count
+    }
+}

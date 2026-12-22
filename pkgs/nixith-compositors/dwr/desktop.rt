@@ -1,0 +1,565 @@
+#![dialect(Rust)]
+use crate::prelude::*;
+use crate::policy;
+
+pub struct Desktop {
+    socket: i32,
+    source: *mut wl_event_source,
+    path: CString,
+    pub status: String,
+    swipe: Option<WindowGesture>,
+    pub(crate) scroll_drag: Option<WindowGesture>,
+    pinch: Option<(*mut Client, f64)>,
+    pub pointer_touch: Option<i32>,
+    pub touches: Vec<(*mut wlr_input_device, Listener)>,
+}
+
+unsafe fn runtime_path(suffix: &str) -> String {
+    let dir = cstr(libc::getenv(c"XDG_RUNTIME_DIR".as_ptr()));
+    let display = cstr(libc::getenv(c"WAYLAND_DISPLAY".as_ptr())).replace('/', "_");
+    format!("{dir}/dwr-{display}.{suffix}")
+}
+
+impl Desktop {
+    pub unsafe fn new() -> Self {
+        let path = CString::new(runtime_path("sock")).unwrap();
+        let name = path.as_bytes_with_nul();
+        if name.len() > 108 { die("control socket path is too long"); }
+        let mut addr = [0u8; 110];
+        addr[0] = 1; // AF_UNIX on little-endian Linux
+        addr[2..2 + name.len()].copy_from_slice(name);
+        let socket = libc::socket(1, 2 | 0x800 | 0x80000, 0);
+        if socket < 0 || libc::bind(socket, addr.as_ptr(), (2 + name.len()) as u32) != 0 {
+            die("cannot create control socket");
+        }
+        let source = wl_event_loop_add_fd(g!().event_loop, socket, WL_EVENT_READABLE, Some(control), null_mut());
+        if source.is_null() || libc::chmod(path.as_ptr(), 0o600) != 0 {
+            libc::unlink(path.as_ptr());
+            die("cannot initialize control socket");
+        }
+        Self {
+            socket,
+            source,
+            path,
+            status: String::new(),
+            swipe: None,
+            scroll_drag: None,
+            pinch: None,
+            pointer_touch: None,
+            touches: Vec::new(),
+        }
+    }
+}
+
+impl Drop for Desktop {
+    fn drop(&mut self) {
+        unsafe {
+            wl_event_source_remove(self.source);
+        }
+        unsafe {
+            libc::close(self.socket);
+            libc::unlink(self.path.as_ptr());
+            libc::unlink(CString::new(runtime_path("status")).unwrap().as_ptr());
+        }
+    }
+}
+
+unsafe extern "C" fn control(_: i32, _: u32, _: *mut c_void) -> i32 {
+    // Read one datagram at a time, without holding a reference while actions
+    // re-enter the compositor and publish their new state.
+    for _ in 0..32 {
+        // One extra byte distinguishes a full command from a truncated prefix.
+        const MAX_COMMAND: usize = 128;
+        let mut buf = [0u8; MAX_COMMAND + 1];
+        let result = libc::read(g!().desktop.as_ref().unwrap().socket, buf.as_mut_ptr(), buf.len());
+        if result < 0 { break; }
+        let n = result as usize;
+        if n > MAX_COMMAND || g!().locked {
+            continue;
+        }
+        let Ok(command) = std::str::from_utf8(&buf[..n]) else {
+            continue;
+        };
+        if let Some(action) = parse_command(command) {
+            run_action(action);
+        }
+    }
+    0
+}
+
+pub(crate) fn parse_command(command: &str) -> Option<Action> {
+    let cmd = policy::dwr_command(command, TAGCOUNT);
+    Some(match cmd.code {
+        policy::VIEW => Action::View(cmd.mask),
+        policy::TAG => Action::Tag(cmd.mask),
+        policy::NEXT => Action::StepTag(1),
+        policy::PREV => Action::StepTag(-1),
+        policy::FOCUS_NEXT => Action::FocusStack(1),
+        policy::FOCUS_PREV => Action::FocusStack(-1),
+        policy::LAYOUT => Action::CycleLayout,
+        policy::DWINDLE => Action::SetLayout(Some(DWINDLE_INDEX)),
+        policy::TILE => Action::SetLayout(Some(TILE_INDEX)),
+        policy::MONOCLE => Action::SetLayout(Some(MONOCLE_INDEX)),
+        policy::FLOAT => Action::ToggleFloating,
+        policy::FULLSCREEN => Action::ToggleFullscreen,
+        policy::CLOSE => Action::KillClient,
+        policy::LAUNCHER => Action::Spawn(MENUCMD),
+        policy::TERMINAL => Action::Spawn(TERMCMD),
+        _ => return None,
+    })
+}
+
+pub unsafe fn step_tag(step: i32) {
+    let m = g!().selmon;
+    if m.is_null() {
+        return;
+    }
+    view(policy::dwr_step((*m).workspace.tags, step, TAGCOUNT));
+}
+
+pub unsafe fn publish(status: &str) {
+    let Some(desktop) = g!().desktop.as_mut() else {
+        return;
+    };
+    if desktop.status == status {
+        return;
+    }
+    let path = runtime_path("status");
+    let tmp = runtime_path("status.tmp");
+    if std::fs::write(&tmp, status.as_bytes()).is_ok() {
+        let _ = std::fs::rename(tmp, path);
+        desktop.status = status.to_owned();
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct WindowGesture {
+    client: *mut Client,
+    original: wlr_box,
+    floating: bool,
+    resize: bool,
+    left: bool,
+    top: bool,
+    dx: f64,
+    dy: f64,
+}
+
+pub(crate) fn window_gesture_enabled(mods: u32, fingers: u32, resize: bool) -> bool {
+    policy::dwr_gesture_enabled(cleanmask(mods), WLR_MODIFIER_ALT, fingers, resize)
+}
+
+pub(crate) fn pinch_crossed_threshold(scale: f64) -> bool {
+    policy::dwr_pinch(scale, PINCH_IN_THRESHOLD, PINCH_OUT_THRESHOLD)
+}
+
+unsafe fn gesture_target() -> *mut Client {
+    let cursor = g!().cursor;
+    let c = xytonode((*cursor).x, (*cursor).y).c;
+    if !g!().locked && !c.is_null() && g!().clients.contains(&c) && !client_is_unmanaged(c) {
+        c
+    } else {
+        null_mut()
+    }
+}
+
+unsafe fn begin_window_gesture(resize: bool) -> Option<WindowGesture> {
+    let c = gesture_target();
+    if c.is_null() || (*c).isfullscreen {
+        return None;
+    }
+    let geom = (*c).geom;
+    Some(WindowGesture {
+        client: c,
+        original: geom,
+        floating: (*c).isfloating,
+        resize,
+        left: (*g!().cursor).x < (geom.x + geom.width / 2) as f64,
+        top: (*g!().cursor).y < (geom.y + geom.height / 2) as f64,
+        dx: 0.0,
+        dy: 0.0,
+    })
+}
+
+unsafe fn apply_window_gesture(gesture: WindowGesture) -> bool {
+    let c = gesture.client;
+    if g!().locked || !g!().clients.contains(&c) || (*c).isfullscreen {
+        return false;
+    }
+    if gesture.dx == 0.0 && gesture.dy == 0.0 {
+        return true;
+    }
+    focusclient(c, true);
+    if !(*c).isfloating {
+        setfloating(c, true);
+    }
+    let gain = if gesture.resize { TOUCHPAD_RESIZE_GAIN } else { TOUCHPAD_MOVE_GAIN };
+    let geom = policy::dwr_gesture(gesture.original.into(), (gesture.dx, gesture.dy).into(),
+                                    gain, gesture.resize, gesture.left, gesture.top, (*c).bw);
+    resize(c, geom.into(), true);
+    wlr_idle_notifier_v1_notify_activity(g!().idle_notifier, g!().seat);
+    true
+}
+
+unsafe fn finish_window_gesture(gesture: WindowGesture, cancelled: bool) {
+    let c = gesture.client;
+    if g!().locked || !g!().clients.contains(&c) || (*c).isfullscreen {
+        return;
+    }
+    if cancelled {
+        resize(c, gesture.original, true);
+        setfloating(c, gesture.floating);
+    } else if gesture.dx != 0.0 || gesture.dy != 0.0 {
+        let geom = (*c).geom;
+        let monitor = xytomon(
+            (geom.x + geom.width / 2) as f64,
+            (geom.y + geom.height / 2) as f64,
+        );
+        if !monitor.is_null() && monitor != (*c).mon {
+            setmon(c, monitor, 0);
+        }
+    }
+}
+
+pub unsafe fn touchpad_axis(event: &wlr_pointer_axis_event) -> bool {
+    if event.source != WL_POINTER_AXIS_SOURCE_FINGER {
+        return false;
+    }
+    let Some(d) = g!().desktop.as_mut() else {
+        return false;
+    };
+    if !window_gesture_enabled(keyboard_mods(), 2, false) || g!().locked {
+        d.scroll_drag = None;
+        return false;
+    }
+    if event.delta == 0.0 {
+        if let Some(gesture) = d.scroll_drag.take() {
+            finish_window_gesture(gesture, false);
+        }
+        return true;
+    }
+    let previous = d.scroll_drag.take();
+    let Some(mut gesture) = previous.or_else(|| begin_window_gesture(false)) else {
+        return false;
+    };
+    if event.orientation == WL_POINTER_AXIS_HORIZONTAL_SCROLL {
+        gesture.dx += event.delta;
+    } else {
+        gesture.dy += event.delta;
+    }
+    if apply_window_gesture(gesture) {
+        g!().desktop.as_mut().unwrap().scroll_drag = Some(gesture);
+    }
+    true
+}
+
+pub unsafe fn swipe_begin(_: *mut c_void, data: *mut c_void) {
+    let e = &*(data as *mut wlr_pointer_swipe_begin_event);
+    let gesture = if window_gesture_enabled(keyboard_mods(), e.fingers, true) {
+        begin_window_gesture(true)
+    } else {
+        None
+    };
+    if let Some(d) = g!().desktop.as_mut() {
+        d.swipe = gesture;
+    }
+}
+
+pub unsafe fn swipe_update(_: *mut c_void, data: *mut c_void) {
+    let e = &*(data as *mut wlr_pointer_swipe_update_event);
+    let gesture = g!().desktop.as_mut().and_then(|d| d.swipe.take());
+    if let Some(mut gesture) = gesture {
+        gesture.dx += e.dx;
+        gesture.dy += e.dy;
+        if apply_window_gesture(gesture) {
+            g!().desktop.as_mut().unwrap().swipe = Some(gesture);
+        }
+    }
+}
+
+pub unsafe fn swipe_end(_: *mut c_void, data: *mut c_void) {
+    let e = &*(data as *mut wlr_pointer_swipe_end_event);
+    let gesture = g!().desktop.as_mut().and_then(|d| d.swipe.take());
+    if let Some(gesture) = gesture {
+        finish_window_gesture(gesture, e.cancelled);
+    }
+}
+
+pub unsafe fn pinch_begin(_: *mut c_void, data: *mut c_void) {
+    let e = &*(data as *mut wlr_pointer_pinch_begin_event);
+    let c = if window_gesture_enabled(keyboard_mods(), e.fingers, true) {
+        gesture_target()
+    } else {
+        null_mut()
+    };
+    if let Some(d) = g!().desktop.as_mut() {
+        d.pinch = if c.is_null() { None } else { Some((c, 1.0)) };
+    }
+}
+
+pub unsafe fn pinch_update(_: *mut c_void, data: *mut c_void) {
+    let e = &*(data as *mut wlr_pointer_pinch_update_event);
+    if let Some((_, scale)) = g!().desktop.as_mut().and_then(|d| d.pinch.as_mut()) {
+        *scale = e.scale;
+    }
+}
+
+pub unsafe fn pinch_end(_: *mut c_void, data: *mut c_void) {
+    let e = &*(data as *mut wlr_pointer_pinch_end_event);
+    let pinch = g!().desktop.as_mut().and_then(|d| d.pinch.take());
+    if e.cancelled || g!().locked {
+        return;
+    }
+    if let Some((c, scale)) = pinch {
+        if pinch_crossed_threshold(scale) && g!().clients.contains(&c) {
+            focusclient(c, true);
+            setfullscreen(c, !(*c).isfullscreen);
+        }
+    }
+}
+
+pub unsafe fn update_caps() {
+    let mut caps = WL_SEAT_CAPABILITY_POINTER;
+    if !wl_list_is_empty(&(*(*g!().kb_group).wlr_group).devices) {
+        caps |= WL_SEAT_CAPABILITY_KEYBOARD;
+    }
+    if g!().desktop.as_ref().is_some_and(|d| !d.touches.is_empty()) {
+        caps |= WL_SEAT_CAPABILITY_TOUCH;
+    }
+    wlr_seat_set_capabilities(g!().seat, caps);
+}
+
+unsafe fn destroy_touch(_: *mut c_void, data: *mut c_void) {
+    let device = data as *mut wlr_input_device;
+    cancel_touches();
+    if let Some(d) = g!().desktop.as_mut() {
+        d.touches.retain(|(p, _)| *p != device);
+    }
+    update_caps();
+}
+
+pub unsafe fn create_touch(device: *mut wlr_input_device) {
+    wlr_cursor_attach_input_device(g!().cursor, device);
+    // The built-in ELAN panel belongs to the laptop display, even when an
+    // external monitor is connected. Other touch devices retain auto mapping.
+    if cstr((*device).name).starts_with("ELAN901C") {
+        for &m in &g!().mons {
+            if cstr((*(*m).wlr_output).name).starts_with("eDP-") {
+                wlr_cursor_map_input_to_output(g!().cursor, device, (*m).wlr_output);
+                break;
+            }
+        }
+    }
+    let destroy = Listener::new(
+        &mut (*device).events.destroy,
+        null_mut::<c_void>(),
+        destroy_touch,
+    );
+    if let Some(d) = g!().desktop.as_mut() {
+        d.touches.push((device, destroy));
+    }
+}
+
+unsafe fn touch_coords(touch: *mut wlr_touch, x: f64, y: f64) -> (f64, f64) {
+    let (mut lx, mut ly) = (0.0, 0.0);
+    wlr_cursor_absolute_to_layout_coords(g!().cursor, &mut (*touch).base, x, y, &mut lx, &mut ly);
+    (lx, ly)
+}
+
+pub unsafe fn touch_down(_: *mut c_void, data: *mut c_void) {
+    let e = &*(data as *mut wlr_touch_down_event);
+    wlr_idle_notifier_v1_notify_activity(g!().idle_notifier, g!().seat);
+    let (x, y) = touch_coords(e.touch, e.x, e.y);
+    let hit = xytonode(x, y);
+    if hit.surface.is_null() {
+        return;
+    }
+    if g!().locked {
+        let m = xytomon(x, y);
+        if m.is_null()
+            || (*m).lock_surface.is_null()
+            || wlr_surface_get_root_surface(hit.surface) != (*(*m).lock_surface).surface
+        {
+            return;
+        }
+    }
+    if !g!().locked {
+        g!().selmon = xytomon(x, y);
+        if !hit.c.is_null() {
+            focusclient(hit.c, true);
+        } else if !hit.l.is_null() && (*(*hit.l).layer_surface).current.keyboard_interactive != 0 {
+            focusclient(null_mut(), false);
+            client_notify_enter(hit.surface, wlr_seat_get_keyboard(g!().seat));
+        }
+    }
+    if wlr_surface_accepts_touch(hit.surface, g!().seat) {
+        wlr_seat_touch_notify_down(
+            g!().seat,
+            hit.surface,
+            e.time_msec,
+            e.touch_id,
+            hit.nx,
+            hit.ny,
+        );
+    } else if g!()
+        .desktop
+        .as_ref()
+        .is_some_and(|d| d.pointer_touch.is_none())
+    {
+        // Xwayland and pointer-only clients still get tap and drag.
+        g!().desktop.as_mut().unwrap().pointer_touch = Some(e.touch_id);
+        wlr_cursor_warp(g!().cursor, null_mut(), x, y);
+        wlr_seat_pointer_notify_enter(g!().seat, hit.surface, hit.nx, hit.ny);
+        wlr_seat_pointer_notify_button(
+            g!().seat,
+            e.time_msec,
+            BTN_LEFT,
+            WL_POINTER_BUTTON_STATE_PRESSED,
+        );
+        wlr_seat_pointer_notify_frame(g!().seat);
+    }
+}
+
+pub unsafe fn touch_motion(_: *mut c_void, data: *mut c_void) {
+    let e = &*(data as *mut wlr_touch_motion_event);
+    wlr_idle_notifier_v1_notify_activity(g!().idle_notifier, g!().seat);
+    let (x, y) = touch_coords(e.touch, e.x, e.y);
+    if g!()
+        .desktop
+        .as_ref()
+        .is_some_and(|d| d.pointer_touch == Some(e.touch_id))
+    {
+        wlr_cursor_warp(g!().cursor, null_mut(), x, y);
+        let surface = (*g!().seat).pointer_state.focused_surface;
+        if let Some((sx, sy)) = surface_coords(surface, x, y) {
+            wlr_seat_pointer_notify_motion(g!().seat, e.time_msec, sx, sy);
+            wlr_seat_pointer_notify_frame(g!().seat);
+        }
+        return;
+    }
+    let point = wlr_seat_touch_get_point(g!().seat, e.touch_id);
+    if !point.is_null() {
+        if let Some((sx, sy)) = surface_coords((*point).surface, x, y) {
+            wlr_seat_touch_notify_motion(g!().seat, e.time_msec, e.touch_id, sx, sy);
+        }
+    }
+}
+
+// Track the original surface during a drag, including popups/subsurfaces.
+unsafe fn surface_coords(surface: *mut wlr_surface, x: f64, y: f64) -> Option<(f64, f64)> {
+    if surface.is_null() {
+        return None;
+    }
+    struct Search {
+        surface: *mut wlr_surface,
+        origin: Option<(i32, i32)>,
+    }
+    unsafe extern "C" fn find(buffer: *mut wlr_scene_buffer, sx: i32, sy: i32, data: *mut c_void) {
+        let search = &mut *(data as *mut Search);
+        let ss = wlr_scene_surface_try_from_buffer(buffer);
+        if !ss.is_null() && (*ss).surface == search.surface {
+            search.origin = Some((sx, sy));
+        }
+    }
+    let mut search = Search {
+        surface,
+        origin: None,
+    };
+    wlr_scene_node_for_each_buffer(
+        &mut (*g!().scene).tree.node,
+        Some(find),
+        (&mut search as *mut Search).cast(),
+    );
+    let (sx, sy) = search.origin?;
+    Some((x - sx as f64, y - sy as f64))
+}
+
+pub unsafe fn touch_up(_: *mut c_void, data: *mut c_void) {
+    let e = &*(data as *mut wlr_touch_up_event);
+    if g!()
+        .desktop
+        .as_ref()
+        .is_some_and(|d| d.pointer_touch == Some(e.touch_id))
+    {
+        g!().desktop.as_mut().unwrap().pointer_touch = None;
+        wlr_seat_pointer_notify_button(
+            g!().seat,
+            e.time_msec,
+            BTN_LEFT,
+            WL_POINTER_BUTTON_STATE_RELEASED,
+        );
+        wlr_seat_pointer_notify_frame(g!().seat);
+    } else {
+        wlr_seat_touch_notify_up(g!().seat, e.time_msec, e.touch_id);
+    }
+}
+
+pub unsafe fn touch_cancel(_: *mut c_void, data: *mut c_void) {
+    let e = &*(data as *mut wlr_touch_cancel_event);
+    let point = wlr_seat_touch_get_point(g!().seat, e.touch_id);
+    if !point.is_null() {
+        wlr_seat_touch_notify_cancel(g!().seat, (*point).client);
+    }
+    let mut up = wlr_touch_up_event {
+        touch: e.touch,
+        time_msec: e.time_msec,
+        touch_id: e.touch_id,
+    };
+    touch_up(null_mut(), (&mut up as *mut wlr_touch_up_event).cast());
+}
+
+pub unsafe fn touch_frame(_: *mut c_void, _: *mut c_void) {
+    wlr_seat_touch_notify_frame(g!().seat);
+}
+
+pub unsafe fn cancel_touches() {
+    if let Some(d) = g!().desktop.as_mut() {
+        d.swipe = None;
+        d.scroll_drag = None;
+        d.pinch = None;
+    }
+    let pointer = g!().desktop.as_mut().and_then(|d| d.pointer_touch.take());
+    if pointer.is_some() {
+        wlr_seat_pointer_notify_button(
+            g!().seat,
+            now_msec(),
+            BTN_LEFT,
+            WL_POINTER_BUTTON_STATE_RELEASED,
+        );
+        wlr_seat_pointer_notify_frame(g!().seat);
+    }
+    let mut clients = Vec::new();
+    for point in wl_list_items!(
+        &mut (*g!().seat).touch_state.touch_points,
+        wlr_touch_point,
+        link
+    ) {
+        if !clients.contains(&(*point).client) {
+            clients.push((*point).client);
+        }
+    }
+    for client in clients {
+        wlr_seat_touch_notify_cancel(g!().seat, client);
+    }
+}
+
+
+pub unsafe fn send(command: &str) -> u8 {
+    if command.len() > 128 || parse_command(command).is_none()
+        || std::env::var_os("XDG_RUNTIME_DIR").is_none()
+        || std::env::var_os("WAYLAND_DISPLAY").is_none() {
+        eprintln!("Invalid command or missing Wayland environment");
+        return 1;
+    }
+    let path = CString::new(runtime_path("sock")).unwrap();
+    let name = path.as_bytes_with_nul();
+    if name.len() > 108 { die("control socket path is too long"); }
+    let mut addr = [0u8; 110];
+    addr[0] = 1;
+    addr[2..2 + name.len()].copy_from_slice(name);
+    let fd = libc::socket(1, 2 | 0x80000, 0);
+    if fd < 0 { die("cannot create control socket"); }
+    let result = libc::sendto(fd, command.as_ptr(), command.len(), 0, addr.as_ptr(), (2 + name.len()) as u32);
+    libc::close(fd);
+    if result != command.len() as isize { die("cannot reach compositor"); }
+    0
+}

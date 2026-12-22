@@ -1,0 +1,217 @@
+#![dialect(Rust)]
+use crate::prelude::*;
+pub struct Settings {
+    pub animation_ms: u32,
+    pub corner_radius: i32,
+    pub window_rules: Vec<WindowRule>,
+    pub outputs: Vec<OutputRule>,
+    pub tiling: usize,
+    pub gaps: i32,
+    pub column_width: f64,
+    pub center_focused: bool,
+    pub keys: Vec<Key>,
+}
+
+pub struct WindowRule {
+    pub app_id: String,
+    pub corner_radius: Option<i32>,
+    pub blur: bool,
+}
+
+pub struct OutputRule {
+    pub name: String,
+    pub refresh_hz: f64,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            animation_ms: 0,
+            corner_radius: 0,
+            window_rules: Vec::new(),
+            outputs: Vec::new(),
+            tiling: DWINDLE_INDEX,
+            gaps: 16,
+            column_width: 0.5,
+            center_focused: false,
+            keys: keys(),
+        }
+    }
+}
+
+// Lua 5.4. Use raw table access so a config's metamethod cannot throw across
+// the Rattle boundary after the protected execution of the chunk.
+type Lua = *mut c_void;
+const NIL: i32 = 0;
+const BOOLEAN: i32 = 1;
+const NUMBER: i32 = 3;
+const STRING: i32 = 4;
+const TABLE: i32 = 5;
+unsafe extern "C" {
+    fn luaL_newstate() -> Lua;
+    fn luaL_openlibs(l: Lua);
+    fn lua_close(l: Lua);
+    fn luaL_loadfilex(l: Lua, path: *const c_char, mode: *const c_char) -> i32;
+    fn lua_pcallk(l: Lua, args: i32, results: i32, err: i32, ctx: isize, callback: *const c_void) -> i32;
+    fn lua_pushstring(l: Lua, key: *const c_char) -> *const c_char;
+    fn lua_rawget(l: Lua, index: i32) -> i32;
+    fn lua_rawgeti(l: Lua, index: i32, key: i64) -> i32;
+    fn lua_settop(l: Lua, index: i32);
+    fn lua_type(l: Lua, index: i32) -> i32;
+    fn lua_pushnil(l: Lua);
+    fn lua_next(l: Lua, index: i32) -> i32;
+    fn lua_tonumberx(l: Lua, index: i32, valid: *mut i32) -> f64;
+    fn lua_toboolean(l: Lua, index: i32) -> i32;
+    fn lua_tolstring(l: Lua, index: i32, len: *mut usize) -> *const c_char;
+}
+
+unsafe fn field(l: Lua, key: &CStr) -> i32 {
+    lua_pushstring(l, key.as_ptr());
+    lua_rawget(l, -2)
+}
+
+unsafe fn number(l: Lua, key: &CStr, default: f64, min: f64, max: f64) -> Result<f64, String> {
+    let v = match field(l, key) {
+        NIL => default,
+        NUMBER => lua_tonumberx(l, -1, null_mut()),
+        _ => return Err(format!("expected a number for {}", cstr(key.as_ptr()))),
+    };
+    lua_settop(l, -2);
+    if !v.is_finite() || v < min || v > max {
+        return Err(format!("{} must be in {min}..{max}", cstr(key.as_ptr())));
+    }
+    Ok(v)
+}
+
+unsafe fn boolean(l: Lua, key: &CStr) -> Result<bool, String> {
+    let value = match field(l, key) {
+        NIL => false,
+        BOOLEAN => lua_toboolean(l, -1) != 0,
+        _ => return Err(format!("expected a boolean for {}", cstr(key.as_ptr()))),
+    };
+    lua_settop(l, -2);
+    Ok(value)
+}
+
+unsafe fn string(l: Lua, index: i32) -> Result<String, String> {
+    if lua_type(l, index) != STRING { return Err("expected a string".to_string()); }
+    let mut len = 0;
+    let value = cstr(lua_tolstring(l, index, &mut len));
+    if value.is_empty() || value.len() != len { return Err("invalid or empty string".to_string()); }
+    Ok(value)
+}
+
+unsafe fn parse(l: Lua, path: &CStr) -> Result<Settings, String> {
+    luaL_openlibs(l);
+    if luaL_loadfilex(l, path.as_ptr(), c"t".as_ptr()) != 0
+        || lua_pcallk(l, 0, 1, 0, 0, null()) != 0 {
+        return Err(string(l, -1)?);
+    }
+    if lua_type(l, 1) != TABLE { return Err("config.lua must return a table".to_string()); }
+    let mut settings = Settings::default();
+    let duration = number(l, c"animation_duration", 180.0, 40.0, 1000.0)?;
+    if boolean(l, c"animations")? { settings.animation_ms = duration as u32; }
+    settings.gaps = number(l, c"gaps", 16.0, 0.0, 256.0)? as i32;
+    settings.column_width = number(l, c"column_width", 0.5, 0.1, 1.0)?;
+    settings.center_focused = boolean(l, c"center_focused")?;
+    settings.corner_radius = number(l, c"corner_radius", 0.0, 0.0, 64.0)? as i32;
+    if field(l, c"layout") != NIL {
+        match string(l, -1)?.as_str() {
+            "dwindle" => settings.tiling = DWINDLE_INDEX,
+            "master" | "tile" => settings.tiling = TILE_INDEX,
+            "monocle" => settings.tiling = MONOCLE_INDEX,
+            "niri" => settings.tiling = NIRI_INDEX,
+            _ => return Err("unknown tiling layout".to_string()),
+        }
+    }
+    lua_settop(l, 1);
+    for key in [c"outputs", c"window_rules"] {
+        if field(l, key) != NIL {
+            if lua_type(l, 2) != TABLE { return Err("expected a list of rules".to_string()); }
+            let mut index = 1;
+            while lua_rawgeti(l, 2, index) != NIL {
+                if lua_type(l, 3) != TABLE { return Err("invalid rule".to_string()); }
+                if key == c"outputs" {
+                    field(l, c"name");
+                    let name = string(l, -1)?;
+                    lua_settop(l, 3);
+                    let refresh_hz = number(l, c"refresh_hz", 0.0, 20.0, 1000.0)?;
+                    settings.outputs.push(OutputRule { name, refresh_hz });
+                } else {
+                    field(l, c"app_id");
+                    let app_id = string(l, -1)?;
+                    lua_settop(l, 3);
+                    let blur = boolean(l, c"blur")?;
+                    let has_radius = field(l, c"corner_radius") != NIL;
+                    lua_settop(l, 3);
+                    let corner_radius = if has_radius { Some(number(l, c"corner_radius", 0.0, 0.0, 64.0)? as i32) } else { None };
+                    settings.window_rules.push(WindowRule { app_id, corner_radius, blur });
+                }
+                lua_settop(l, 2);
+                index += 1;
+            }
+        }
+        lua_settop(l, 1);
+    }
+    if field(l, c"binds") != NIL {
+        if lua_type(l, 2) != TABLE { return Err("binds must be a table".to_string()); }
+        lua_pushnil(l);
+        while lua_next(l, 2) != 0 {
+            let chord = string(l, -2)?;
+            let command = string(l, -1)?;
+            lua_settop(l, -2);
+            let mut parts: Vec<_> = chord.split('+').collect();
+            let name = CString::new(parts.pop().unwrap()).unwrap();
+            let keysym = xkb_keysym_from_name(name.as_ptr(), 1);
+            let mut modifiers = 0;
+            for part in parts {
+                modifiers |= match part {
+                    "Super" => MODKEY,
+                    "Shift" => WLR_MODIFIER_SHIFT,
+                    "Ctrl" => WLR_MODIFIER_CTRL,
+                    "Alt" => WLR_MODIFIER_ALT,
+                    _ => return Err(format!("unknown modifier: {part}")),
+                };
+            }
+            let action = crate::desktop::parse_command(&command)
+                .filter(|_| keysym != 0)
+                .ok_or_else(|| format!("invalid binding: {chord} = {command}"))?;
+            settings.keys.retain(|key| key.modifiers != modifiers || key.keysym != keysym);
+            settings.keys.push(Key { modifiers, keysym, action });
+        }
+    }
+    Ok(settings)
+}
+
+unsafe fn load() -> Result<Settings, String> {
+    let explicit = std::env::var("IWC_CONFIG").ok();
+    let path = explicit.clone().unwrap_or_else(|| {
+        let home = std::env::var("XDG_CONFIG_HOME").unwrap_or_else(|_| {
+            format!("{}/.config", std::env::var("HOME").unwrap_or_default())
+        });
+        format!("{home}/iwc/config.lua")
+    });
+    if explicit.is_none() && !std::path::Path::new(&path).exists() { return Ok(Settings::default()); }
+    let l = luaL_newstate();
+    if l.is_null() { return Err("cannot initialize Lua".to_string()); }
+    let result = parse(l, &CString::new(path).unwrap());
+    lua_close(l);
+    result
+}
+
+pub unsafe fn reload() {
+    match load() {
+        Ok(settings) => {
+            crate::animation::settle();
+            crate::desktop::cancel_gestures();
+            g!().settings = settings;
+            for m in g!().mons.clone() {
+                (*m).workspace.layout = g!().settings.tiling;
+                crate::visuals::refresh((*m).wlr_output);
+                arrange(m);
+            }
+            if g!().desktop.is_some() { printstatus(); }
+        }
+        Err(error) => eprintln!("iwc: Lua config: {error}"),
+    }
+}

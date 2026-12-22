@@ -1,5 +1,6 @@
 import codecs
 import fcntl
+import json
 import os
 import pathlib
 import pty
@@ -59,6 +60,10 @@ class Terminal:
 
 
 def install_plan(binary, directory, unstable=False, musl=False):
+    if not musl:
+        channel = "UNSTABLE" if unstable else "STABLE"
+        versions = json.loads(os.environ["NIXITH_VERSIONS_" + channel])
+        plasma = f"KDE Plasma {versions['plasma']}"
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 35, 120, 0, 0))
     tty_before = termios.tcgetattr(slave)
@@ -124,14 +129,31 @@ def install_plan(binary, directory, unstable=False, musl=False):
             wait_for("(unstable)")
             press(b"\x1b[B\r" if unstable else b"\r")
             wait_for("No desktop")
-            press(b"\x1b[F\r")
+            for label in (
+                f"IWC {versions['iwc']} + Caelestia {versions['caelestia']}",
+                f"GNOME {versions['gnome']}", plasma, f"Hyprland {versions['hyprland']}",
+                f"niri {versions['niri']}", f"DWR Rattle {versions['dwr']}",
+            ):
+                wait_for(label)
+            assert sum(f"IWC {versions['iwc']}" in row for row in terminal.display) == 2
+            if unstable:
+                press(b"\x1b[B" * 3 + b"\r")
+                wait_for("greetd (tuigreet)")
+                press()
+            else:
+                press(b"\x1b[F\r")
             wait_for("Nushell")
             press()
             wait_for("UEFI boot menu")
             assert any("rEFInd" in row for row in terminal.display) == (not unstable)
             press()
-            wait_for(" LTS")
-            press()
+            lts = f"Linux {versions['linuxPackages']} LTS"
+            wait_for(lts)
+            wait_for(f"Linux {versions['linuxPackages_latest']}")
+            newest = "linuxPackages_7_4" if versions["linuxPackages_7_4"] else "linuxPackages_latest"
+            kernel = f"Linux {versions[newest]}"
+            wait_for(kernel)
+            press(b"\x1b[B\r" if unstable else b"\r")
             wait_for("Finit")
             wait_for("ninit")
             press()
@@ -157,6 +179,9 @@ def install_plan(binary, directory, unstable=False, musl=False):
             wait_for("The passphrases differ.")
             press(b"\x7f" * len("wrong-luks-key") + b"test-disk-key\r")
         wait_for("Review confirmation")
+        if not musl:
+            wait_for(f"{plasma} / ly" if unstable else "No desktop / Console login")
+            wait_for(f"{kernel if unstable else lts} / systemd-boot")
         press()
         wait_for("Run the dry installation plan?")
         press(b"\x1b[B\r")
@@ -184,6 +209,8 @@ def install_plan(binary, directory, unstable=False, musl=False):
         assert any("a copy of " in line and line.endswith("/" + pin) for line in plan.splitlines())
         assert 'boot.loader.systemd-boot.enable = true;' in plan
         assert ("./profiles/developer" in plan) == unstable
+        assert ("nixithos.desktop.plasma.enable = true;" in plan) == unstable
+        assert (f"boot.kernelPackages = pkgs.{newest};" in plan) == unstable
         assert "mkfs.btrfs" in plan and "/dev/example" in plan
         assert "cryptsetup luksFormat --type luks2" in plan
         assert "hashedPassword" not in plan

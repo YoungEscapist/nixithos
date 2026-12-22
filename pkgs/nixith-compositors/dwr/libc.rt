@@ -1,0 +1,99 @@
+#![dialect(Rust)]
+//! Linux x86_64, glibc. No compositor callbacks run in a forked child.
+use crate::prelude::{timespec, c_char, c_void, CString, CStr, null, null_mut};
+pub const SIGINT: i32 = 2;
+pub const SIGTERM: i32 = 15;
+pub const SIGCHLD: i32 = 17;
+pub const WNOHANG: i32 = 1;
+
+unsafe extern "C" {
+    pub fn getenv(key: *const c_char) -> *const c_char;
+    pub fn setenv(key: *const c_char, value: *const c_char, replace: i32) -> i32;
+    pub fn unsetenv(key: *const c_char) -> i32;
+    pub fn free(data: *mut c_void);
+    pub fn kill(pid: i32, signal: i32) -> i32;
+    pub fn waitpid(pid: i32, status: *mut i32, flags: i32) -> i32;
+    pub fn clock_gettime(id: i32, ts: *mut timespec) -> i32;
+    pub fn fcntl(fd: i32, op: i32, flags: i32) -> i32;
+    pub fn socket(family: i32, flags: i32, protocol: i32) -> i32;
+    pub fn sendto(fd: i32, buf: *const u8, len: usize, flags: i32, addr: *const u8, addrlen: u32) -> isize;
+    pub fn bind(fd: i32, addr: *const u8, len: u32) -> i32;
+    pub fn chmod(path: *const c_char, mode: u32) -> i32;
+    pub fn unlink(path: *const c_char) -> i32;
+    pub fn close(fd: i32) -> i32;
+    pub fn read(fd: i32, data: *mut u8, n: usize) -> isize;
+    pub fn write(fd: i32, data: *const u8, n: usize) -> isize;
+    fn pipe2(fds: *mut i32, flags: i32) -> i32;
+    fn dup2(fd: i32, dest: i32) -> i32;
+    fn posix_spawnattr_init(attr: *mut u64) -> i32;
+    fn posix_spawnattr_destroy(attr: *mut u64) -> i32;
+    fn posix_spawnattr_setsigmask(attr: *mut u64, mask: *const u64) -> i32;
+    fn posix_spawnattr_setflags(attr: *mut u64, flags: i16) -> i32;
+    fn posix_spawn_file_actions_init(actions: *mut u64) -> i32;
+    fn posix_spawn_file_actions_adddup2(actions: *mut u64, fd: i32, dest: i32) -> i32;
+    fn posix_spawn_file_actions_destroy(actions: *mut u64) -> i32;
+    fn posix_spawnp(pid: *mut i32, file: *const c_char, actions: *const u64, attr: *const u64,
+                    argv: *const *const c_char, envp: *const *const c_char) -> i32;
+}
+
+pub unsafe fn launch(argv: &[&str], startup: bool) -> i32 {
+    let args: Vec<CString> = argv.iter().map(|s| CString::new(*s).unwrap()).collect();
+    let mut pointers: Vec<*const c_char> = args.iter().map(|s| s.as_ptr()).collect();
+    pointers.push(null());
+    // Rattle snapshots the environment at startup. Query libc for the display
+    // names selected later by Wayland and Xwayland.
+    let mut vars = Vec::new();
+    for (key, value) in std::env::vars_os() {
+        let mut bytes = key.into_encoded_bytes();
+        if bytes.as_slice() == b"DISPLAY" || bytes.as_slice() == b"WAYLAND_DISPLAY"
+            || bytes.as_slice() == b"XCURSOR_SIZE" {
+            continue;
+        }
+        bytes.push(b'=');
+        bytes.extend_from_slice(value.as_os_str().as_encoded_bytes());
+        vars.push(CString::new(bytes).unwrap());
+    }
+    for key in ["DISPLAY", "WAYLAND_DISPLAY", "XCURSOR_SIZE"] {
+        let name = CString::new(key).unwrap();
+        let v = getenv(name.as_ptr());
+        if !v.is_null() {
+            let value = crate::util::cstr(v);
+            vars.push(CString::new(format!("{key}={value}")).unwrap());
+        }
+    }
+    let mut envp: Vec<*const c_char> = vars.iter().map(|s| s.as_ptr()).collect();
+    envp.push(null());
+    // Aligned opaque storage for glibc spawn attributes and file actions.
+    let mut attrs = [0u64; 64];
+    let mut ops = [0u64; 16];
+    let a = attrs.as_mut_ptr();
+    let o = ops.as_mut_ptr();
+    if posix_spawnattr_init(a) != 0 { return -1; }
+    if posix_spawn_file_actions_init(o) != 0 {
+        posix_spawnattr_destroy(a);
+        return -1;
+    }
+    let mut pipe = [-1i32; 2];
+    let mut pid = -1;
+    let empty = [0u64; 16];
+    // SETSID | SETSIGMASK. Children must not inherit the event loop's blocked signals.
+    let ok = posix_spawnattr_setsigmask(a, empty.as_ptr()) == 0
+        && posix_spawnattr_setflags(a, 0x88) == 0
+        && if startup {
+            pipe2(pipe.as_mut_ptr(), 0x80000) == 0
+                && posix_spawn_file_actions_adddup2(o, pipe[0], 0) == 0
+        } else {
+            posix_spawn_file_actions_adddup2(o, 2, 1) == 0
+        };
+    if !ok || posix_spawnp(&mut pid, pointers[0], o, a, pointers.as_ptr(), envp.as_ptr()) != 0 {
+        pid = -1;
+    }
+    if pipe[0] >= 0 {
+        close(pipe[0]);
+        if pid > 0 && dup2(pipe[1], 1) < 0 { kill(-pid, SIGTERM); pid = -1; }
+        close(pipe[1]);
+    }
+    posix_spawn_file_actions_destroy(o);
+    posix_spawnattr_destroy(a);
+    pid
+}

@@ -1,0 +1,1485 @@
+--- a/client.rt
++++ b/client.rt
+@@ -5,9 +5,10 @@
+ use crate::prelude::*;
+
+ pub struct Client {
+-    pub motion: Option<crate::animation::Motion>,
+-    pub presented: bool,
+-    pub visual_alpha: f32,
++    pub id: u64,
++    pub floating_geom: wlr_box,
++    pub tiling_float_geom: wlr_box,
++    pub float_pinned: bool,
+     pub kind: i32, // XDG_SHELL or X11
+     pub mon: *mut Monitor,
+     pub scene: *mut wlr_scene_tree,
+@@ -48,10 +49,12 @@
+
+ impl Client {
+     pub fn new(kind: i32) -> Self {
++        static NEXT_ID: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
+         Client {
+-            motion: None,
+-            presented: false,
+-            visual_alpha: 1.0,
++            id: NEXT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed) as u64,
++            floating_geom: wlr_box::default(),
++            tiling_float_geom: wlr_box::default(),
++            float_pinned: false,
+             kind,
+             mon: null_mut(),
+             scene: null_mut(),
+--- a/desktop.rt
++++ b/desktop.rt
+@@ -7,9 +7,13 @@
+     source: *mut wl_event_source,
+     path: CString,
+     pub status: String,
++    json_status: String,
++    pointer_timer: *mut wl_event_source,
++    pointer_pending: bool,
++    scroll_at: u32,
+     swipe: Option<WindowGesture>,
+     pub(crate) scroll_drag: Option<WindowGesture>,
+-    pinch: Option<(*mut Client, f64)>,
++    pinch: Option<(*mut Client, bool)>,
+     pub pointer_touch: Option<i32>,
+     pub touches: Vec<(*mut wlr_input_device, Listener)>,
+ }
+@@ -17,7 +21,7 @@
+ unsafe fn runtime_path(suffix: &str) -> String {
+     let dir = cstr(libc::getenv(c"XDG_RUNTIME_DIR".as_ptr()));
+     let display = cstr(libc::getenv(c"WAYLAND_DISPLAY".as_ptr())).replace('/', "_");
+-    format!("{dir}/dwr-{display}.{suffix}")
++    format!("{dir}/iwc-{display}.{suffix}")
+ }
+
+ impl Desktop {
+@@ -42,6 +46,10 @@
+             source,
+             path,
+             status: String::new(),
++            json_status: String::new(),
++            pointer_timer: wl_event_loop_add_timer(g!().event_loop, Some(flush_pointer), null_mut()),
++            pointer_pending: false,
++            scroll_at: now_msec(),
+             swipe: None,
+             scroll_drag: None,
+             pinch: None,
+@@ -54,10 +62,13 @@
+ impl Drop for Desktop {
+     fn drop(&mut self) {
+         unsafe {
++            if !self.pointer_timer.is_null() { wl_event_source_remove(self.pointer_timer); }
++            libc::unlink(CString::new(runtime_path("pointer")).unwrap().as_ptr());
+             wl_event_source_remove(self.source);
+         }
+         unsafe {
+             libc::close(self.socket);
++            libc::unlink(CString::new(runtime_path("json")).unwrap().as_ptr());
+             libc::unlink(self.path.as_ptr());
+             libc::unlink(CString::new(runtime_path("status")).unwrap().as_ptr());
+         }
+@@ -87,26 +98,75 @@
+     0
+ }
+
+-pub(crate) fn parse_command(command: &str) -> Option<Action> {
+-    let cmd = policy::dwr_command(command, TAGCOUNT);
+-    Some(match cmd.code {
+-        policy::VIEW => Action::View(cmd.mask),
+-        policy::TAG => Action::Tag(cmd.mask),
+-        policy::NEXT => Action::StepTag(1),
+-        policy::PREV => Action::StepTag(-1),
+-        policy::FOCUS_NEXT => Action::FocusStack(1),
+-        policy::FOCUS_PREV => Action::FocusStack(-1),
+-        policy::LAYOUT => Action::CycleLayout,
+-        policy::DWINDLE => Action::SetLayout(Some(DWINDLE_INDEX)),
+-        policy::TILE => Action::SetLayout(Some(TILE_INDEX)),
+-        policy::MONOCLE => Action::SetLayout(Some(MONOCLE_INDEX)),
+-        policy::FLOAT => Action::ToggleFloating,
+-        policy::FULLSCREEN => Action::ToggleFullscreen,
+-        policy::CLOSE => Action::KillClient,
+-        policy::LAUNCHER => Action::Spawn(MENUCMD),
+-        policy::TERMINAL => Action::Spawn(TERMCMD),
+-        _ => return None,
+-    })
++pub fn parse_command(command: &str) -> Option<Action> {
++    let mut args = command.split_whitespace();
++    let cmd = args.next()?;
++    let arg = args.next();
++    if args.next().is_some() {
++        return None;
++    }
++    match (cmd, arg) {
++        ("focus", Some(value)) => Some(Action::FocusClient(value.parse().ok()?)),
++        ("close", Some(value)) => Some(Action::CloseClient(value.parse().ok()?)),
++        ("monitor", Some(value)) => Some(Action::FocusOutput(value.parse().ok()?)),
++        ("keyboard-layout", Some(value)) => Some(Action::KeyboardLayout(value.parse().ok()?)),
++        ("status", None) => Some(Action::PrintStatus),
++        ("animations", Some("on")) => Some(Action::SetAnimations(true)),
++        ("animations", Some("off")) => Some(Action::SetAnimations(false)),
++        ("quit", None) => Some(Action::Quit),
++        ("shell", Some(name)) => Some(Action::ShellShortcut(match name {
++            "dashboard" => "dashboard",
++            "session" => "session",
++            "sidebar" => "sidebar",
++            "utilities" => "utilities",
++            "launcher" => "launcher",
++            "wallpaper" => "wallpaper",
++            "wallpaper-next" => "wallpaper-next",
++            _ => return None,
++        })),
++        ("view", Some(n)) | ("tag", Some(n)) => {
++            let n: u32 = n.parse().ok()?;
++            if !(1..=TAGCOUNT).contains(&n) {
++                return None;
++            }
++            Some(if cmd == "view" {
++                Action::View(1 << (n - 1))
++            } else {
++                Action::Tag(1 << (n - 1))
++            })
++        }
++        ("next", None) => Some(Action::StepTag(1)),
++        ("prev", None) => Some(Action::StepTag(-1)),
++        ("focus-next", None) => Some(Action::FocusStack(1)),
++        ("focus-prev", None) => Some(Action::FocusStack(-1)),
++        ("layout", None) => Some(Action::CycleLayout),
++        ("niri", None) => Some(Action::Tiling(NIRI_INDEX)),
++        ("dwindle", None) => Some(Action::Tiling(DWINDLE_INDEX)),
++        ("tile", None) | ("master", None) => Some(Action::Tiling(TILE_INDEX)),
++        ("monocle", None) => Some(Action::Tiling(MONOCLE_INDEX)),
++        ("tiling", None) => Some(Action::SetLayout(Some(0))),
++        ("floating", None) => Some(Action::SetLayout(Some(1))),
++        ("toggle-floating", None) => Some(Action::ToggleFloating),
++        ("tile-window", None) => Some(Action::TileWindow),
++        ("reload", None) => Some(Action::ReloadConfig),
++        ("focus-left", None) => Some(Action::FocusDirection(-1, 0)),
++        ("focus-right", None) => Some(Action::FocusDirection(1, 0)),
++        ("focus-up", None) => Some(Action::FocusDirection(0, -1)),
++        ("focus-down", None) => Some(Action::FocusDirection(0, 1)),
++        ("pan-left", None) => Some(Action::Pan(-1, 0)),
++        ("pan-right", None) => Some(Action::Pan(1, 0)),
++        ("pan-up", None) => Some(Action::Pan(0, -1)),
++        ("pan-down", None) => Some(Action::Pan(0, 1)),
++        ("zoom-in", None) => Some(Action::CanvasZoom(1)),
++        ("zoom-out", None) => Some(Action::CanvasZoom(-1)),
++        ("zoom-reset", None) => Some(Action::CanvasZoom(0)),
++        ("center", None) => Some(Action::CenterWindow),
++        ("fullscreen", None) => Some(Action::ToggleFullscreen),
++        ("close", None) => Some(Action::KillClient),
++        ("launcher", None) => Some(Action::Spawn(MENUCMD)),
++        ("terminal", None) => Some(Action::Spawn(TERMCMD)),
++        _ => None,
++    }
+ }
+
+ pub unsafe fn step_tag(step: i32) {
+@@ -118,6 +178,7 @@
+ }
+
+ pub unsafe fn publish(status: &str) {
++    publish_json();
+     let Some(desktop) = g!().desktop.as_mut() else {
+         return;
+     };
+@@ -136,6 +197,7 @@
+ pub(crate) struct WindowGesture {
+     client: *mut Client,
+     original: wlr_box,
++    pointer: crate::infinity::Point,
+     floating: bool,
+     resize: bool,
+     left: bool,
+@@ -144,18 +206,22 @@
+     dy: f64,
+ }
+
+-pub(crate) fn window_gesture_enabled(mods: u32, fingers: u32, resize: bool) -> bool {
+-    policy::dwr_gesture_enabled(cleanmask(mods), WLR_MODIFIER_ALT, fingers, resize)
+-}
+-
+-pub(crate) fn pinch_crossed_threshold(scale: f64) -> bool {
+-    policy::dwr_pinch(scale, PINCH_IN_THRESHOLD, PINCH_OUT_THRESHOLD)
++fn window_gesture_enabled(mods: u32, fingers: u32, resize: bool) -> bool {
++    cleanmask(mods) == MODKEY && fingers == if resize { 3 } else { 2 }
++}
++
++fn pinch_crossed_threshold(scale: f64) -> bool {
++    scale.is_finite()
++        && scale > 0.0
++        && (scale <= PINCH_IN_THRESHOLD || scale >= PINCH_OUT_THRESHOLD)
+ }
+
+ unsafe fn gesture_target() -> *mut Client {
+     let cursor = g!().cursor;
+     let c = xytonode((*cursor).x, (*cursor).y).c;
+-    if !g!().locked && !c.is_null() && g!().clients.contains(&c) && !client_is_unmanaged(c) {
++    if !g!().locked && g!().active_constraint.is_null() && (*g!().seat).drag.is_null()
++        && g!().cursor_mode == CursorMode::Normal
++        && !c.is_null() && g!().clients.contains(&c) && !client_is_unmanaged(c) {
+         c
+     } else {
+         null_mut()
+@@ -167,14 +233,17 @@
+     if c.is_null() || (*c).isfullscreen {
+         return None;
+     }
++    crate::animation::interrupt(c);
+     let geom = (*c).geom;
++    let origin = crate::infinity::origin(c);
+     Some(WindowGesture {
+         client: c,
+         original: geom,
++        pointer: crate::infinity::Point { x: (*g!().cursor).x, y: (*g!().cursor).y },
+         floating: (*c).isfloating,
+         resize,
+-        left: (*g!().cursor).x < (geom.x + geom.width / 2) as f64,
+-        top: (*g!().cursor).y < (geom.y + geom.height / 2) as f64,
++        left: (*g!().cursor).x < origin.0 as f64 + geom.width as f64 * crate::infinity::scale(c) / 2.0,
++        top: (*g!().cursor).y < origin.1 as f64 + geom.height as f64 * crate::infinity::scale(c) / 2.0,
+         dx: 0.0,
+         dy: 0.0,
+     })
+@@ -182,20 +251,54 @@
+
+ unsafe fn apply_window_gesture(gesture: WindowGesture) -> bool {
+     let c = gesture.client;
+-    if g!().locked || !g!().clients.contains(&c) || (*c).isfullscreen {
++    if g!().locked || !g!().active_constraint.is_null() || !(*g!().seat).drag.is_null()
++        || g!().cursor_mode != CursorMode::Normal
++        || !g!().clients.contains(&c) || (*c).isfullscreen {
+         return false;
+     }
+     if gesture.dx == 0.0 && gesture.dy == 0.0 {
+         return true;
+     }
+     focusclient(c, true);
+-    if !(*c).isfloating {
+-        setfloating(c, true);
+-    }
+-    let gain = if gesture.resize { TOUCHPAD_RESIZE_GAIN } else { TOUCHPAD_MOVE_GAIN };
+-    let geom = policy::dwr_gesture(gesture.original.into(), (gesture.dx, gesture.dy).into(),
+-                                    gain, gesture.resize, gesture.left, gesture.top, (*c).bw);
+-    resize(c, geom.into(), true);
++    if !(*c).isfloating && !crate::canvas_workspace::floating((*c).mon) { setfloating(c, true); }
++    let mut geom = gesture.original;
++    let gain = if gesture.resize {
++        TOUCHPAD_RESIZE_GAIN
++    } else {
++        TOUCHPAD_MOVE_GAIN
++    };
++    let (dx, dy) = (
++        (gesture.dx * gain / crate::infinity::scale(c)).round() as i32,
++        (gesture.dy * gain / crate::infinity::scale(c)).round() as i32,
++    );
++    if gesture.resize {
++        let min_size = 64.max(2 * (*c).bw + 1);
++        if gesture.left {
++            geom.width = (gesture.original.width - dx).max(min_size);
++            geom.x += gesture.original.width - geom.width;
++        } else {
++            geom.width = (geom.width + dx).max(min_size);
++        }
++        if gesture.top {
++            geom.height = (gesture.original.height - dy).max(min_size);
++            geom.y += gesture.original.height - geom.height;
++        } else {
++            geom.height = (geom.height + dy).max(min_size);
++        }
++    } else {
++        geom.x += dx;
++        geom.y += dy;
++    }
++    resize(c, geom, true);
++    let actual = (*c).geom;
++    let scale = crate::infinity::scale(c);
++    let dx = actual.x - gesture.original.x
++        + if gesture.resize && !gesture.left { actual.width - gesture.original.width } else { 0 };
++    let dy = actual.y - gesture.original.y
++        + if gesture.resize && !gesture.top { actual.height - gesture.original.height } else { 0 };
++    wlr_cursor_warp_closest(g!().cursor, null_mut(),
++        gesture.pointer.x + dx as f64 * scale, gesture.pointer.y + dy as f64 * scale);
++    motionnotify0();
+     wlr_idle_notifier_v1_notify_activity(g!().idle_notifier, g!().seat);
+     true
+ }
+@@ -208,15 +311,36 @@
+     if cancelled {
+         resize(c, gesture.original, true);
+         setfloating(c, gesture.floating);
++        wlr_cursor_warp_closest(g!().cursor, null_mut(), gesture.pointer.x, gesture.pointer.y);
++        motionnotify0();
+     } else if gesture.dx != 0.0 || gesture.dy != 0.0 {
+         let geom = (*c).geom;
+-        let monitor = xytomon(
++        let point = crate::infinity::screen(c,
+             (geom.x + geom.width / 2) as f64,
+             (geom.y + geom.height / 2) as f64,
+         );
++        let monitor = xytomon(point.x, point.y);
+         if !monitor.is_null() && monitor != (*c).mon {
+             setmon(c, monitor, 0);
+         }
++    }
++}
++
++pub unsafe fn cancel_gestures() {
++    let gestures = g!().desktop.as_mut().map(|desktop| {
++        desktop.pinch = None;
++        [desktop.swipe.take(), desktop.scroll_drag.take()]
++    }).unwrap_or_default();
++    for gesture in gestures.into_iter().flatten() {
++        finish_window_gesture(gesture, true);
++    }
++}
++
++pub unsafe fn modifiers_changed() {
++    if cleanmask(keyboard_mods()) != WLR_MODIFIER_ALT { crate::canvas_workspace::end_scroll(); crate::infinity::end_axis(); }
++    if cleanmask(keyboard_mods()) != MODKEY {
++        let gesture = g!().desktop.as_mut().and_then(|desktop| desktop.scroll_drag.take());
++        if let Some(gesture) = gesture { finish_window_gesture(gesture, false); }
+     }
+ }
+
+@@ -224,6 +348,7 @@
+     if event.source != WL_POINTER_AXIS_SOURCE_FINGER {
+         return false;
+     }
++    if crate::canvas_workspace::scroll(event) { return true; }
+     let Some(d) = g!().desktop.as_mut() else {
+         return false;
+     };
+@@ -237,7 +362,8 @@
+         }
+         return true;
+     }
+-    let previous = d.scroll_drag.take();
++    let previous = d.scroll_drag.take().filter(|_| now_msec().wrapping_sub(d.scroll_at) < 200);
++    d.scroll_at = now_msec();
+     let Some(mut gesture) = previous.or_else(|| begin_window_gesture(false)) else {
+         return false;
+     };
+@@ -254,6 +380,9 @@
+
+ pub unsafe fn swipe_begin(_: *mut c_void, data: *mut c_void) {
+     let e = &*(data as *mut wlr_pointer_swipe_begin_event);
++    cancel_gestures();
++    crate::infinity::cancel_gestures();
++    crate::infinity::swipe_begin(e);
+     let gesture = if window_gesture_enabled(keyboard_mods(), e.fingers, true) {
+         begin_window_gesture(true)
+     } else {
+@@ -266,6 +395,9 @@
+
+ pub unsafe fn swipe_update(_: *mut c_void, data: *mut c_void) {
+     let e = &*(data as *mut wlr_pointer_swipe_update_event);
++    if crate::infinity::swipe_update(e) {
++        return;
++    }
+     let gesture = g!().desktop.as_mut().and_then(|d| d.swipe.take());
+     if let Some(mut gesture) = gesture {
+         gesture.dx += e.dx;
+@@ -278,6 +410,7 @@
+
+ pub unsafe fn swipe_end(_: *mut c_void, data: *mut c_void) {
+     let e = &*(data as *mut wlr_pointer_swipe_end_event);
++    crate::infinity::swipe_end(e.cancelled);
+     let gesture = g!().desktop.as_mut().and_then(|d| d.swipe.take());
+     if let Some(gesture) = gesture {
+         finish_window_gesture(gesture, e.cancelled);
+@@ -286,35 +419,35 @@
+
+ pub unsafe fn pinch_begin(_: *mut c_void, data: *mut c_void) {
+     let e = &*(data as *mut wlr_pointer_pinch_begin_event);
+-    let c = if window_gesture_enabled(keyboard_mods(), e.fingers, true) {
++    cancel_gestures();
++    crate::infinity::cancel_gestures();
++    crate::infinity::pinch_begin(e);
++    let c = if cleanmask(keyboard_mods()) == WLR_MODIFIER_ALT && e.fingers == 3 {
+         gesture_target()
+     } else {
+         null_mut()
+     };
+     if let Some(d) = g!().desktop.as_mut() {
+-        d.pinch = if c.is_null() { None } else { Some((c, 1.0)) };
++        d.pinch = if c.is_null() { None } else { Some((c, false)) };
+     }
+ }
+
+ pub unsafe fn pinch_update(_: *mut c_void, data: *mut c_void) {
+     let e = &*(data as *mut wlr_pointer_pinch_update_event);
+-    if let Some((_, scale)) = g!().desktop.as_mut().and_then(|d| d.pinch.as_mut()) {
+-        *scale = e.scale;
++    crate::infinity::pinch_update(e);
++    if let Some((client, false)) = g!().desktop.as_ref().and_then(|desktop| desktop.pinch) {
++        if !g!().locked && pinch_crossed_threshold(e.scale) && g!().clients.contains(&client) {
++            g!().desktop.as_mut().unwrap().pinch = Some((client, true));
++            focusclient(client, true);
++            setfullscreen(client, !(*client).isfullscreen);
++        }
+     }
+ }
+
+ pub unsafe fn pinch_end(_: *mut c_void, data: *mut c_void) {
+     let e = &*(data as *mut wlr_pointer_pinch_end_event);
+-    let pinch = g!().desktop.as_mut().and_then(|d| d.pinch.take());
+-    if e.cancelled || g!().locked {
+-        return;
+-    }
+-    if let Some((c, scale)) = pinch {
+-        if pinch_crossed_threshold(scale) && g!().clients.contains(&c) {
+-            focusclient(c, true);
+-            setfullscreen(c, !(*c).isfullscreen);
+-        }
+-    }
++    crate::infinity::pinch_end(e.cancelled);
++    if let Some(desktop) = g!().desktop.as_mut() { desktop.pinch = None; }
+ }
+
+ pub unsafe fn update_caps() {
+@@ -512,6 +645,7 @@
+ }
+
+ pub unsafe fn cancel_touches() {
++    crate::infinity::cancel_gestures();
+     if let Some(d) = g!().desktop.as_mut() {
+         d.swipe = None;
+         d.scroll_drag = None;
+@@ -563,3 +697,103 @@
+     if result != command.len() as isize { die("cannot reach compositor"); }
+     0
+ }
++
++fn quote(text: &str) -> String {
++    let mut out = String::from("\"");
++    for ch in text.chars() {
++        match ch {
++            '"' => out.push_str("\\\""),
++            '\\' => out.push_str("\\\\"),
++            '\n' => out.push_str("\\n"),
++            '\r' => out.push_str("\\r"),
++            '\t' => out.push_str("\\t"),
++            c if c < ' ' => out.push_str(&format!("\\u{:04x}", c as u32)),
++            c => out.push(c),
++        }
++    }
++    out.push('"');
++    out
++}
++
++// Keep motion separate from the window list. The winter overlay uses it to
++// sweep snow from window edges without reloading the full shell state.
++pub unsafe fn pointer_changed() {
++    if let Some(d) = g!().desktop.as_mut() {
++        if !d.pointer_pending && !d.pointer_timer.is_null() {
++            d.pointer_pending = wl_event_source_timer_update(d.pointer_timer, 32) == 0;
++        }
++    }
++}
++
++unsafe extern "C" fn flush_pointer(_: *mut c_void) -> i32 {
++    let Some(d) = g!().desktop.as_mut() else { return 0; };
++    d.pointer_pending = false;
++    let dragging = d.swipe.is_some() || d.scroll_drag.is_some() || !g!().grabc.is_null();
++    if g!().locked || g!().cursor.is_null() { return 0; }
++    let cursor = g!().cursor;
++    let text = format!("[{},{}]", (*cursor).x, (*cursor).y);
++    let tmp = runtime_path("pointer.tmp");
++    if std::fs::write(&tmp, text.as_bytes()).is_ok()
++        && libc::chmod(CString::new(tmp.clone()).unwrap().as_ptr(), 0o600) == 0 {
++        let _ = std::fs::rename(tmp, runtime_path("pointer"));
++    }
++    if dragging { publish_json(); }
++    0
++}
++
++unsafe fn publish_json() {
++    if g!().desktop.is_none() { return; }
++    let mut monitors = Vec::new();
++    for &m in g!().mons.iter() {
++        let output = (*m).wlr_output;
++        let (position, scale) = crate::canvas_workspace::camera(m);
++        let area = (*m).m;
++        monitors.push(format!(
++            "{{\"name\":{},\"x\":{},\"y\":{},\"width\":{},\"height\":{},\"refreshHz\":{},\"tags\":{},\"focused\":{},\"canvas\":{},\"camera\":[{},{},{}]}}",
++            quote(&cstr((*output).name)), area.x, area.y, area.width, area.height,
++            (*output).refresh as f64 / 1000.0, (*m).workspace.tags, m == g!().selmon,
++            crate::canvas_workspace::floating(m), position.x, position.y, scale));
++    }
++    let mut clients = Vec::new();
++    for &c in g!().clients.iter() {
++        let m = (*c).mon;
++        let handle = (*c).foreign_toplevel_handle;
++        let identifier = if handle.is_null() { String::new() } else { cstr((*handle).identifier) };
++        let name = if m.is_null() { String::new() } else { cstr((*(*m).wlr_output).name) };
++        let area = (*c).geom;
++        clients.push(format!(
++            "{{\"id\":{},\"identifier\":{},\"title\":{},\"appId\":{},\"monitor\":{},\"tags\":{},\"focused\":{},\"fullscreen\":{},\"floating\":{},\"urgent\":{},\"stack\":{},\"geometry\":[{},{},{},{}]}}",
++            (*c).id, quote(&identifier), quote(&client_get_title(c)), quote(&client_get_appid(c)),
++            quote(&name), (*c).tags, c == g!().focused_client, (*c).isfullscreen,
++            (*c).isfloating || crate::canvas_workspace::floating(m), (*c).isurgent,
++            g!().fstack.iter().position(|&item| item == c).unwrap_or(g!().fstack.len()),
++            area.x, area.y, area.width, area.height));
++    }
++    let keyboard = wlr_seat_get_keyboard(g!().seat);
++    let mut layouts = Vec::new();
++    let mut active = 0;
++    let mut caps = false;
++    let mut num = false;
++    if !keyboard.is_null() {
++        let keymap = (*keyboard).keymap;
++        for index in 0..xkb_keymap_num_layouts(keymap) {
++            layouts.push(quote(&cstr(xkb_keymap_layout_get_name(keymap, index))));
++        }
++        active = (*keyboard).modifiers.group;
++        const MODS_LOCKED: u32 = 1 << 2;
++        caps = xkb_state_mod_name_is_active((*keyboard).xkb_state, c"Lock".as_ptr(), MODS_LOCKED) > 0;
++        num = xkb_state_mod_name_is_active((*keyboard).xkb_state, c"Mod2".as_ptr(), MODS_LOCKED) > 0;
++    }
++    let text = format!(
++        "{{\"version\":1,\"monitors\":[{}],\"clients\":[{}],\"animationDuration\":{},\"cursor\":[{},{}],\"keyboard\":{{\"layouts\":[{}],\"active\":{},\"capsLock\":{},\"numLock\":{}}}}}",
++        monitors.join(","), clients.join(","), g!().settings.animation_ms,
++        (*g!().cursor).x, (*g!().cursor).y, layouts.join(","), active, caps, num);
++    let desktop = g!().desktop.as_mut().unwrap();
++    if desktop.json_status == text { return; }
++    let tmp = runtime_path("json.tmp");
++    if std::fs::write(&tmp, text.as_bytes()).is_ok()
++        && libc::chmod(CString::new(tmp.clone()).unwrap().as_ptr(), 0o600) == 0
++        && std::fs::rename(tmp, runtime_path("json")).is_ok() {
++        desktop.json_status = text;
++    }
++}
+--- a/dwl.rt
++++ b/dwl.rt
+@@ -46,7 +46,7 @@
+     g!().listeners.push(l);
+ }
+
+-unsafe fn motionnotify0() {
++pub unsafe fn motionnotify0() {
+     motionnotify(0, null_mut(), 0.0, 0.0, 0.0, 0.0);
+ }
+
+@@ -72,28 +72,77 @@
+ /* actions (dwl's `void (*func)(const Arg *)`)                            */
+
+ pub unsafe fn run_action(a: Action) {
++    if !g!().locked { crate::canvas_workspace::activate(g!().selmon); }
+     match a {
+         Action::Spawn(argv) | Action::SpawnOnce(argv) => spawn(argv),
+-        Action::FocusStack(i) => focusstack(i),
++        Action::FocusStack(i) => crate::infinity::cycle(i),
++        Action::FocusClient(id) => {
++            if let Some(client) = g!().clients.iter().copied().find(|client| (**client).id == id) {
++                g!().selmon = (*client).mon;
++                if !g!().selmon.is_null() {
++                    if !visibleon(client, g!().selmon) { view((*client).tags); }
++                    focusclient(client, true);
++                    crate::infinity::center(client);
++                }
++            }
++        }
++        Action::ShellShortcut(name) => spawn(&["iwc-caelestia", "shortcut", name]),
++        Action::CloseClient(id) => {
++            if let Some(client) = g!().clients.iter().copied().find(|client| (**client).id == id) {
++                client_send_close(client);
++            }
++        }
++        Action::FocusOutput(index) => {
++            if let Some(monitor) = g!().mons.clone().get(index).copied() {
++                g!().selmon = monitor;
++                focusclient(focustop(monitor), true);
++                printstatus();
++            }
++        }
++        Action::KeyboardLayout(layout) => {
++            let keyboard = seat_keyboard();
++            if !keyboard.is_null() && layout < xkb_keymap_num_layouts((*keyboard).keymap) {
++                let modifiers = (*keyboard).modifiers;
++                wlr_keyboard_notify_modifiers(keyboard, modifiers.depressed, modifiers.latched, modifiers.locked, layout);
++                printstatus();
++            }
++        }
++        Action::PrintStatus => printstatus(),
++        Action::SetAnimations(enabled) => {
++            crate::animation::settle();
++            g!().settings.animation_ms = if enabled { 180 } else { 0 };
++            crate::canvas_scene::sync();
++            printstatus();
++        }
++        Action::FocusDirection(horizontal, vertical) => crate::infinity::focus_direction(horizontal, vertical),
++        Action::Pan(horizontal, vertical) => crate::infinity::step(horizontal, vertical),
++        Action::CanvasZoom(step) => crate::infinity::zoom_by(step),
++        Action::CenterWindow => crate::infinity::center(g!().focused_client),
+         Action::IncNMaster(i) => incnmaster(i),
+         Action::SetMFact(f) => setmfact(f),
+         Action::Zoom => zoom(),
+         Action::View(ui) => view(ui),
+         Action::StepTag(step) => crate::desktop::step_tag(step),
+         Action::ToggleView(ui) => change_view(ui, true),
+-        Action::Tag(ui) => change_tags(ui, false),
+-        Action::ToggleTag(ui) => change_tags(ui, true),
++        Action::Tag(ui) => { change_tags(ui, false); crate::infinity::center(focustop(g!().selmon)); },
++        Action::ToggleTag(ui) => { change_tags(ui, true); crate::infinity::center(focustop(g!().selmon)); },
+         Action::KillClient => killclient(),
+         Action::SetLayout(lt) => setlayout(lt),
+-        Action::CycleLayout => {
++        Action::Tiling(index) => {
+             let m = g!().selmon;
+-            if !m.is_null() {
+-                setlayout(Some(((*m).workspace.layout + 1) % LAYOUTS.len()));
++            if !m.is_null() && !g!().locked {
++                (*m).workspace = policy::dwr_select_layout((*m).workspace, index, TILING_SYMBOLS.len());
++                setlayout(Some(0));
++                arrange(m);
++                printstatus();
+             }
+         }
++        Action::CycleLayout => setlayout(None),
++        Action::ReloadConfig => crate::lua_config::reload(),
+         Action::ToggleFloating => togglefloating(),
++        Action::TileWindow => tilewindow(),
+         Action::ToggleFullscreen => togglefullscreen(),
+-        Action::FocusMon(dir) => focusmon(dir),
++        Action::FocusMon(dir) => { focusmon(dir); crate::infinity::center(focustop(g!().selmon)); },
+         Action::TagMon(dir) => tagmon(dir),
+         Action::MoveResize(mode) => moveresize(mode),
+         Action::Chvt(n) => chvt(n),
+@@ -104,6 +153,11 @@
+ /* ---------------------------------------------------------------------- */
+
+ pub unsafe fn applybounds(c: *mut Client, bbox: &wlr_box) {
++    if crate::canvas_workspace::floating((*c).mon) || (!(*c).mon.is_null() && (*(*c).mon).workspace.layout == NIRI_INDEX && !(*c).isfloating) {
++        (*c).geom.width = (*c).geom.width.max(2 * (*c).bw + 1);
++        (*c).geom.height = (*c).geom.height.max(2 * (*c).bw + 1);
++        return;
++    }
+     let (hi, lo) = if !(*c).isfullscreen && (*c).isfloating {
+         client_get_size_hints(c)
+     } else {
+@@ -132,7 +186,12 @@
+     for c in g!().clients.clone() {
+         if (*c).mon == m {
+             let visible = visibleon(c, m);
+-            crate::animation::visibility(c, visible);
++            let border = if (*c).isfullscreen || crate::canvas_workspace::floating(m) { 0 } else { BORDERPX };
++            if visible && (*c).bw != border {
++                (*c).bw = border;
++                resize(c, (*c).geom, false);
++            }
++            wlr_scene_node_set_enabled(node((*c).scene), visible);
+             let src = (*c).image_capture_source;
+             client_set_suspended(
+                 c,
+@@ -147,8 +206,8 @@
+         !top.is_null() && (*top).isfullscreen,
+     );
+
+-    let lt = &LAYOUTS[(*m).workspace.layout];
+-    (*m).ltsymbol = lt.symbol.to_string();
++    let lt = &LAYOUTS[crate::canvas_workspace::layout(m)];
++    (*m).ltsymbol = if lt.arrange.is_none() { lt.symbol } else { TILING_SYMBOLS[(*m).workspace.layout] }.to_string();
+
+     /* We move all clients (except fullscreen and unmanaged) to LyrTile while
+      * in floating layout to avoid "real" floating clients be always on top */
+@@ -156,14 +215,15 @@
+         if (*c).mon != m || (*(*c).scene).node.parent == g!().layers[LYR_FS] {
+             continue;
+         }
+-        let parent = if lt.arrange.is_none() && (*c).isfloating {
++        let parent = if lt.arrange.is_none() || !(*c).isfloating {
+             g!().layers[LYR_TILE]
+-        } else if lt.arrange.is_some() && (*c).isfloating {
++        } else {
+             g!().layers[LYR_FLOAT]
+-        } else {
+-            (*(*c).scene).node.parent
+         };
+         wlr_scene_node_reparent(node((*c).scene), parent);
++        client_set_tiled(c, if lt.arrange.is_some() && !(*c).isfloating {
++            WLR_EDGE_TOP | WLR_EDGE_BOTTOM | WLR_EDGE_LEFT | WLR_EDGE_RIGHT
++        } else { WLR_EDGE_NONE });
+     }
+
+     if let Some(f) = lt.arrange {
+@@ -238,6 +298,9 @@
+      * event, for example when you move the scroll wheel. */
+     let event = data as *mut wlr_pointer_axis_event;
+     wlr_idle_notifier_v1_notify_activity(g!().idle_notifier, g!().seat);
++    if crate::infinity::axis(&*event) {
++        return;
++    }
+     if crate::desktop::touchpad_axis(&*event) {
+         return;
+     }
+@@ -271,6 +334,7 @@
+
+ pub unsafe fn buttonpress(_: *mut c_void, data: *mut c_void) {
+     let event = data as *mut wlr_pointer_button_event;
++    if crate::infinity::button(&*event) { return; }
+     let cursor = g!().cursor;
+     wlr_idle_notifier_v1_notify_activity(g!().idle_notifier, g!().seat);
+
+@@ -394,6 +458,8 @@
+ }
+
+ pub unsafe fn cleanup() {
++    g!().settings.animation_ms = 0;
++    crate::animation::finish();
+     g!().desktop.take();
+     g!().listeners.clear(); // cleanuplisteners()
+     g!().gpu_reset.remove();
+@@ -422,6 +488,7 @@
+     wl_display_destroy(g!().dpy);
+     /* Destroy after the wayland display (when the monitors are already
+      * destroyed) to avoid destroying them with an invalid scene output. */
++    crate::canvas_scene::finish();
+     wlr_scene_node_destroy(&mut (*g!().scene).tree.node);
+ }
+
+@@ -443,6 +510,7 @@
+     wlr_output_layout_remove(g!().output_layout, (*m).wlr_output);
+     wlr_scene_output_destroy((*m).scene_output);
+
++    crate::canvas_workspace::forget(m);
+     closemon(m);
+     wlr_scene_node_destroy(rect_node((*m).fullscreen_bg));
+     drop(Box::from_raw(m));
+@@ -575,8 +643,16 @@
+         return;
+     }
+     let mut bx = if ty == LAYER_SHELL { (*(*l).mon).m } else { (*(*c).mon).w };
+-    bx.x -= if ty == LAYER_SHELL { (*(*l).scene).node.x } else { (*c).geom.x };
+-    bx.y -= if ty == LAYER_SHELL { (*(*l).scene).node.y } else { (*c).geom.y };
++    let origin = if ty == LAYER_SHELL {
++        ((*(*l).scene).node.x, (*(*l).scene).node.y)
++    } else {
++        crate::infinity::origin(c)
++    };
++    let scale = if ty == LAYER_SHELL { 1.0 } else { crate::infinity::scale(c) };
++    bx.x = ((bx.x - origin.0) as f64 / scale).round() as i32;
++    bx.y = ((bx.y - origin.1) as f64 / scale).round() as i32;
++    bx.width = (bx.width as f64 / scale).round() as i32;
++    bx.height = (bx.height as f64 / scale).round() as i32;
+     wlr_xdg_popup_unconstrain_from_box(popup, &bx);
+     (*p).commit.remove();
+ }
+@@ -757,7 +833,8 @@
+         m: wlr_box::default(),
+         w: wlr_box::default(),
+         layers: Default::default(),
+-        workspace: policy::dwr_workspace(0, LAYOUTS.len(), 0),
++        workspaces: [Default::default(); TAGCOUNT as usize],
++        workspace: policy::dwr_workspace(0, TILING_SYMBOLS.len(), 0),
+         dwindle: Default::default(),
+         mfact: 0.0,
+         gamma_lut_changed: false,
+@@ -775,8 +852,8 @@
+             (*m).m.x = r.x;
+             (*m).m.y = r.y;
+             (*m).mfact = r.mfact;
+-            (*m).workspace = policy::dwr_workspace(r.lt, LAYOUTS.len(), r.nmaster);
+-            (*m).ltsymbol = LAYOUTS[(*m).workspace.layout].symbol.to_string();
++            (*m).workspace = policy::dwr_workspace(g!().settings.tiling, TILING_SYMBOLS.len(), r.nmaster);
++            (*m).ltsymbol = TILING_SYMBOLS[(*m).workspace.layout].to_string();
+             wlr_output_state_set_scale(&mut state, r.scale);
+             wlr_output_state_set_transform(&mut state, r.rr);
+             break;
+@@ -787,9 +864,13 @@
+      * supports only a specific set of modes. We just pick the monitor's
+      * preferred mode; a more sophisticated compositor would let the user
+      * configure it. */
+-    let mode = wlr_output_preferred_mode(wlr_output);
++    let mode = crate::visuals::mode(wlr_output);
+     if !mode.is_null() {
+         wlr_output_state_set_mode(&mut state, mode);
++        if mode != wlr_output_preferred_mode(wlr_output) && !wlr_output_test_state(wlr_output, &state) {
++            let preferred = wlr_output_preferred_mode(wlr_output);
++            if !preferred.is_null() { wlr_output_state_set_mode(&mut state, preferred); }
++        }
+     }
+
+     /* Set up event listeners */
+@@ -959,8 +1040,8 @@
+         wlr_cursor_warp(
+             g!().cursor,
+             null_mut(),
+-            sx + ((*c).geom.x + (*c).bw) as f64,
+-            sy + ((*c).geom.y + (*c).bw) as f64,
++            crate::infinity::origin(c).0 as f64 + (sx + (*c).bw as f64) * crate::infinity::scale(c),
++            crate::infinity::origin(c).1 as f64 + (sy + (*c).bw as f64) * crate::infinity::scale(c),
+         );
+         wlr_seat_pointer_warp((*ac).seat, sx, sy);
+     }
+@@ -1106,6 +1187,7 @@
+     }
+
+     /* Raise client in stacking order if requested */
++    if c.is_null() { crate::canvas_workspace::activate(g!().selmon); }
+     if !c.is_null() && lift {
+         wlr_scene_node_raise_to_top(node((*c).scene));
+     }
+@@ -1131,6 +1213,8 @@
+         remove_ptr(&mut g!().fstack, c);
+         g!().fstack.insert(0, c);
+         g!().selmon = (*c).mon;
++        crate::canvas_workspace::activate(g!().selmon);
++        crate::canvas_workspace::reveal(c);
+         (*c).isurgent = false;
+
+         /* Don't change border color if there is an exclusive focus or we are
+@@ -1146,6 +1230,10 @@
+     if !old.is_null()
+         && (c.is_null() || client_surface(c) != old)
+         && old_client_type == LAYER_SHELL
++        && !old_l.is_null()
++        && (*old_l).mapped
++        && !(*old_l).scene.is_null()
++        && !(*old_l).layer_surface.is_null()
+         && wlr_scene_node_coords(node((*old_l).scene), &mut unused_lx, &mut unused_ly)
+         && (*(*old_l).layer_surface).current.layer >= ZWLR_LAYER_SHELL_V1_LAYER_TOP
+         && (*(*old_l).layer_surface).current.keyboard_interactive
+@@ -1171,6 +1259,7 @@
+         /* With no client, all we have left is to clear focus */
+         input_method_relay_set_focus(g!().input_method_relay, null_mut());
+         wlr_seat_keyboard_notify_clear_focus(seat);
++        crate::canvas_scene::sync();
+         return;
+     }
+
+@@ -1188,6 +1277,7 @@
+     if !client_is_unmanaged(c) {
+         g!().focused_client = c;
+     }
++    crate::canvas_scene::sync();
+ }
+
+ pub unsafe fn focusmon(dir: wlr_direction) {
+@@ -1245,7 +1335,7 @@
+     let old_drw = g!().drw;
+     let old_alloc = g!().alloc;
+
+-    g!().drw = wlr_renderer_autocreate(g!().backend);
++    g!().drw = crate::visuals::renderer(g!().backend);
+     if g!().drw.is_null() {
+         die("couldn't recreate renderer");
+     }
+@@ -1309,7 +1399,7 @@
+     /* Here we handle compositor keybindings. This is when the compositor is
+      * processing keys, rather than passing them on to the client for its own
+      * processing. */
+-    g!().keys
++    g!().settings.keys
+         .iter()
+         .find(|k| cleanmask(mods) == cleanmask(k.modifiers) && sym == k.keysym)
+         .map(|k| k.action)
+@@ -1394,8 +1484,10 @@
+     }
+     let kb: *mut wlr_keyboard = &mut (*(*group).wlr_group).keyboard;
+     wlr_seat_set_keyboard(g!().seat, kb);
++    crate::desktop::modifiers_changed();
+     /* Send modifiers to the client. */
+     wlr_seat_keyboard_notify_modifiers(g!().seat, &mut (*kb).modifiers);
++    printstatus();
+ }
+
+ unsafe extern "C" fn keyrepeat(data: *mut c_void) -> i32 {
+@@ -1524,6 +1616,7 @@
+         p = client_get_parent(c);
+         if !p.is_null() {
+             (*c).isfloating = true;
++            (*c).float_pinned = true;
+             setmon(c, (*p).mon, (*p).tags);
+         } else {
+             applyrules(c);
+@@ -1542,6 +1635,10 @@
+             setfullscreen(w, false);
+         }
+     }
++    if !client_is_unmanaged(c) && p.is_null() {
++        crate::infinity::center(c);
++    }
++    crate::canvas_scene::sync();
+ }
+
+ pub unsafe fn maximizenotify(c: *mut Client, _: *mut c_void) {
+@@ -1612,6 +1709,10 @@
+ ) {
+     let cursor = g!().cursor;
+     let seat = g!().seat;
++    if time != 0 && crate::infinity::motion(dx, dy) {
++        wlr_idle_notifier_v1_notify_activity(g!().idle_notifier, seat);
++        return;
++    }
+
+     /* Find the client under the pointer and send the event along. */
+     let hit = xytonode((*cursor).x, (*cursor).y);
+@@ -1627,9 +1728,13 @@
+             c = w;
+             surface = focused;
+             sx = (*cursor).x
+-                - if !focusedl.is_null() { (*(*focusedl).scene).node.x } else { (*w).geom.x } as f64;
++                - if !focusedl.is_null() { (*(*focusedl).scene).node.x } else { crate::infinity::origin(w).0 } as f64;
+             sy = (*cursor).y
+-                - if !focusedl.is_null() { (*(*focusedl).scene).node.y } else { (*w).geom.y } as f64;
++                - if !focusedl.is_null() { (*(*focusedl).scene).node.y } else { crate::infinity::origin(w).1 } as f64;
++            if focusedl.is_null() {
++                sx /= crate::infinity::scale(w);
++                sy /= crate::infinity::scale(w);
++            }
+         }
+     }
+
+@@ -1658,20 +1763,22 @@
+         if !ac.is_null() && mode != CursorMode::Resize && mode != CursorMode::Move {
+             c = toplevel_from_wlr_surface((*ac).surface).1;
+             if !c.is_null() && (*ac).surface == (*seat).pointer_state.focused_surface {
+-                sx = (*cursor).x - ((*c).geom.x + (*c).bw) as f64;
+-                sy = (*cursor).y - ((*c).geom.y + (*c).bw) as f64;
++                let origin = crate::infinity::origin(c);
++                let scale = crate::infinity::scale(c);
++                sx = ((*cursor).x - origin.0 as f64) / scale - (*c).bw as f64;
++                sy = ((*cursor).y - origin.1 as f64) / scale - (*c).bw as f64;
+                 let (mut sx_confined, mut sy_confined) = (0.0, 0.0);
+                 if wlr_region_confine(
+                     &(*ac).region,
+                     sx,
+                     sy,
+-                    sx + dx,
+-                    sy + dy,
++                    sx + dx / scale,
++                    sy + dy / scale,
+                     &mut sx_confined,
+                     &mut sy_confined,
+                 ) {
+-                    dx = sx_confined - sx;
+-                    dy = sy_confined - sy;
++                    dx = (sx_confined - sx) * scale;
++                    dy = (sy_confined - sy) * scale;
+                 }
+
+                 if (*ac).type_ == WLR_POINTER_CONSTRAINT_V1_LOCKED {
+@@ -1681,11 +1788,13 @@
+         }
+
+         wlr_cursor_move(cursor, device, dx, dy);
++        crate::desktop::pointer_changed();
+         wlr_idle_notifier_v1_notify_activity(g!().idle_notifier, seat);
+
+         /* Update selmon (even while dragging a window) */
+         if SLOPPYFOCUS {
+             g!().selmon = xytomon((*cursor).x, (*cursor).y);
++            crate::canvas_workspace::activate(g!().selmon);
+         }
+     }
+
+@@ -1701,20 +1810,40 @@
+     match g!().cursor_mode {
+         CursorMode::Move if !grabc.is_null() => {
+             /* Move the grabbed client to the new position. */
+-            let m = g!().selmon;
+-            let (area, snap) = if m.is_null() { (wlr_box::default(), 0) } else { ((*m).w, SNAP) };
+-            let point = ((*cursor).x, (*cursor).y).into();
+-            let rect = policy::dwr_move((*grabc).geom.into(), area.into(), point, g!().grabcx, g!().grabcy, snap);
+-            resize(grabc, rect.into(), true);
++            let point = crate::infinity::world(grabc, (*cursor).x, (*cursor).y);
++            let nx = point.x.round() as i32 - g!().grabcx;
++            let ny = point.y.round() as i32 - g!().grabcy;
++            let gw = (*grabc).geom;
++            resize(grabc, wlr_box(nx, ny, gw.width, gw.height), true);
++            let point = crate::infinity::screen(grabc, ((*grabc).geom.x + g!().grabcx) as f64, ((*grabc).geom.y + g!().grabcy) as f64);
++            wlr_cursor_warp_closest(cursor, null_mut(), point.x, point.y);
+             return;
+         }
+         CursorMode::Resize if !grabc.is_null() => {
+-            if time != 0 && !g!().locked {
+-                drag_resize(grabc);
+-            }
++            if tiled_grab(grabc) { drag_resize(grabc); return; }
++            let gw = (*grabc).geom;
++            let point = crate::infinity::world(grabc, (*cursor).x, (*cursor).y);
++            resize(
++                grabc,
++                wlr_box(
++                    gw.x,
++                    gw.y,
++                    point.x.round() as i32 - gw.x,
++                    point.y.round() as i32 - gw.y,
++                ),
++                true,
++            );
++            let point = crate::infinity::screen(grabc, ((*grabc).geom.x + (*grabc).geom.width) as f64, ((*grabc).geom.y + (*grabc).geom.height) as f64);
++            wlr_cursor_warp_closest(cursor, null_mut(), point.x, point.y);
+             return;
+         }
+         _ => {}
++    }
++
++    if crate::infinity::panning() {
++        wlr_seat_pointer_clear_focus(seat);
++        wlr_cursor_set_xcursor(cursor, g!().cursor_mgr, c"grabbing".as_ptr());
++        return;
+     }
+
+     /* If there's no client surface under the cursor, set the cursor image to
+@@ -1746,7 +1875,7 @@
+ }
+
+ unsafe fn tiled_grab(c: *mut Client) -> bool {
+-    !(*c).mon.is_null() && !(*c).isfloating && !(*c).isfullscreen
++    !(*c).mon.is_null() && !crate::canvas_workspace::floating((*c).mon) && !(*c).isfloating && !(*c).isfullscreen
+ }
+
+ unsafe fn grab_point(_c: *mut Client) -> (i32, i32) {
+@@ -1789,6 +1918,32 @@
+         return;
+     }
+
++    crate::animation::interrupt(grabc);
++    if crate::canvas_workspace::floating((*grabc).mon) || (*grabc).isfloating {
++    g!().cursor_mode = mode;
++    match mode {
++        CursorMode::Move => {
++            let point = crate::infinity::world(grabc, (*cursor).x, (*cursor).y);
++            g!().grabcx = point.x.round() as i32 - (*grabc).geom.x;
++            g!().grabcy = point.y.round() as i32 - (*grabc).geom.y;
++            wlr_cursor_set_xcursor(cursor, g!().cursor_mgr, c"all-scroll".as_ptr());
++        }
++        CursorMode::Resize => {
++            /* Doesn't work for X11 output - the next absolute motion event
++             * returns the cursor to where it started */
++            let point = crate::infinity::screen(grabc, ((*grabc).geom.x + (*grabc).geom.width) as f64, ((*grabc).geom.y + (*grabc).geom.height) as f64);
++            wlr_cursor_warp_closest(
++                cursor,
++                null_mut(),
++                point.x,
++                point.y,
++            );
++            wlr_cursor_set_xcursor(cursor, g!().cursor_mgr, c"se-resize".as_ptr());
++        }
++        _ => {}
++    }
++        return;
++    }
+     g!().cursor_mode = mode;
+     match mode {
+         CursorMode::Move => {
+@@ -2007,7 +2162,7 @@
+ }
+
+ pub unsafe fn rendermon(m: *mut Monitor, _: *mut c_void) {
+-    crate::animation::tick();
++    crate::canvas_scene::sync();
+     /* This function is called every time an output is ready to display a
+      * frame, generally at the output's refresh rate (e.g. 60Hz). */
+     if !wlr_scene_output_needs_frame((*m).scene_output) {
+@@ -2049,13 +2204,16 @@
+
+     let bbox = if interact { g!().sgeom } else { (*(*c).mon).w };
+
++    let fresh = (*c).geom.width == 0;
++    let previous_size = crate::animation::size(c);
+     client_set_bounds(c, geo.width, geo.height);
+     (*c).geom = geo;
+     applybounds(c, &bbox);
+
+     /* Update scene-graph, including borders */
+     let (gm, bw) = ((*c).geom, (*c).bw);
+-    crate::animation::position(c, gm.x, gm.y, interact);
++    crate::animation::resize(c, previous_size);
++    crate::animation::position(c, crate::infinity::Point { x: gm.x as f64, y: gm.y as f64 }, fresh, interact);
+     wlr_scene_node_set_position(node((*c).scene_surface), bw, bw);
+     wlr_scene_rect_set_size((*c).border[0], gm.width, bw);
+     wlr_scene_rect_set_size((*c).border[1], gm.width, bw);
+@@ -2068,6 +2226,7 @@
+     client_set_size(c, (gm.width - 2 * bw) as u32, (gm.height - 2 * bw) as u32);
+     let clip = client_get_clip(c);
+     wlr_scene_subsurface_tree_set_clip(node((*c).scene_surface), &clip);
++    crate::canvas_scene::sync();
+ }
+
+ pub unsafe fn run(startup_cmd: Option<&str>) {
+@@ -2160,7 +2319,7 @@
+     (*c).isfloating = floating;
+     /* If in floating layout do not change the client's layer */
+     let m = (*c).mon;
+-    if m.is_null() || !client_mapped(c) || LAYOUTS[(*m).workspace.layout].arrange.is_none() {
++    if m.is_null() || !client_mapped(c) || crate::canvas_workspace::floating(m) {
+         return;
+     }
+     let layer = if (*c).isfullscreen || (!p.is_null() && (*p).isfullscreen) {
+@@ -2180,7 +2339,7 @@
+     if (*c).mon.is_null() || !client_mapped(c) {
+         return;
+     }
+-    (*c).bw = if fullscreen { 0 } else { BORDERPX };
++    (*c).bw = if fullscreen || crate::canvas_workspace::floating((*c).mon) { 0 } else { BORDERPX };
+     client_set_fullscreen(c, fullscreen);
+     let layer = if (*c).isfullscreen {
+         LYR_FS
+@@ -2204,22 +2363,13 @@
+ }
+
+ pub unsafe fn setlayout(lt: Option<usize>) {
+-    let selmon = g!().selmon;
+-    if selmon.is_null() {
+-        return;
+-    }
+-    (*selmon).workspace = policy::dwr_select_layout(
+-        (*selmon).workspace, lt.unwrap_or(LAYOUTS.len()), LAYOUTS.len()
+-    );
+-    (*selmon).ltsymbol = LAYOUTS[(*selmon).workspace.layout].symbol.to_string();
+-    arrange(selmon);
+-    printstatus();
++    crate::canvas_workspace::set_layout(lt);
+ }
+
+ /// arg > 1.0 will set mfact absolutely
+ pub unsafe fn setmfact(f: f32) {
+     let selmon = g!().selmon;
+-    if selmon.is_null() || LAYOUTS[(*selmon).workspace.layout].arrange.is_none() {
++    if selmon.is_null() || crate::canvas_workspace::floating(selmon) || (*selmon).workspace.layout == NIRI_INDEX {
+         return;
+     }
+     let tags = (*selmon).workspace.tags;
+@@ -2248,13 +2398,8 @@
+         return;
+     }
+     (*c).mon = m;
+-    if oldmon.is_null()
+-        && !m.is_null()
+-        && (*c).isfloating
+-        && client_mapped(c)
+-        && client_get_appid(c) == "okno"
+-    {
+-        (*c).geom = policy::dwr_center((*c).geom.into(), (*m).m.into()).into();
++    if oldmon.is_null() && !m.is_null() && client_mapped(c) {
++        crate::infinity::place(c, m);
+     }
+     (*c).prev = (*c).geom;
+
+@@ -2292,7 +2437,7 @@
+
+ pub unsafe fn setup(debug: bool) {
+     install(Box::into_raw(Box::new(Dwl::new())));
+-    g!().keys = keys();
++    crate::lua_config::reload();
+
+     wlr_log_init(if debug { WLR_DEBUG } else { LOG_LEVEL }, None);
+     /* The Wayland display is managed by libwayland. It handles accepting
+@@ -2323,6 +2468,7 @@
+         g!().layers[i] = wlr_scene_tree_create(&mut (*scene).tree);
+     }
+     g!().drag_icon = wlr_scene_tree_create(&mut (*scene).tree);
++    crate::canvas_scene::init();
+     wlr_scene_node_place_below(node(g!().drag_icon), node(g!().layers[LYR_BLOCK]));
+
+     /* Autocreates a renderer, either Pixman, GLES2 or Vulkan for us. The user
+@@ -2480,6 +2626,8 @@
+     listen_global(&mut (*cursor).events.pinch_begin, crate::desktop::pinch_begin);
+     listen_global(&mut (*cursor).events.pinch_update, crate::desktop::pinch_update);
+     listen_global(&mut (*cursor).events.pinch_end, crate::desktop::pinch_end);
++    listen_global(&mut (*cursor).events.hold_begin, crate::infinity::hold_begin);
++    listen_global(&mut (*cursor).events.hold_end, crate::infinity::hold_end);
+     listen_global(&mut (*cursor).events.touch_down, crate::desktop::touch_down);
+     listen_global(&mut (*cursor).events.touch_motion, crate::desktop::touch_motion);
+     listen_global(&mut (*cursor).events.touch_up, crate::desktop::touch_up);
+@@ -2568,7 +2716,7 @@
+         .collect();
+     let outer: policy::Rect = (*m).w.into();
+     let mut slots = vec![outer; tiled.len()];
+-    policy::dwr_tile(outer, GAPPX, (*m).workspace.masters, (*m).mfact, &mut slots);
++    policy::dwr_tile(outer, g!().settings.gaps, (*m).workspace.masters, (*m).mfact, &mut slots);
+     for (client, rect) in tiled.into_iter().zip(slots) {
+         resize(client, rect.into(), false);
+     }
+@@ -2576,7 +2724,7 @@
+
+ unsafe fn tile_area(m: *mut Monitor) -> (wlr_box, i32) {
+     let outer = (*m).w.into();
+-    let gap = policy::dwr_gap(outer, GAPPX);
++    let gap = policy::dwr_gap(outer, g!().settings.gaps);
+     (policy::dwr_inset(outer, gap).into(), gap)
+ }
+
+@@ -2603,7 +2751,15 @@
+     let sel = focustop(g!().selmon);
+     /* return if fullscreen */
+     if !sel.is_null() && !(*sel).isfullscreen {
++        let canvas = crate::canvas_workspace::floating((*sel).mon);
++        if !canvas && (*sel).isfloating {
++            (*sel).tiling_float_geom = (*sel).geom;
++        }
+         setfloating(sel, !(*sel).isfloating);
++        (*sel).float_pinned = (*sel).isfloating;
++        if !canvas && (*sel).isfloating && (*sel).tiling_float_geom.width > 0 {
++            resize(sel, (*sel).tiling_float_geom, false);
++        }
+     }
+ }
+
+@@ -2638,9 +2794,8 @@
+ }
+
+ pub unsafe fn unmapnotify(c: *mut Client, _: *mut c_void) {
+-    crate::animation::snapshot(c);
+-    (*c).motion = None;
+-    (*c).presented = false;
++    crate::animation::remove(c);
++    if c == g!().focused_client { crate::animation::cancel_camera(); }
+     /* Called when the surface is unmapped, and should no longer be shown. */
+     if c == g!().grabc {
+         g!().cursor_mode = CursorMode::Normal;
+@@ -2835,9 +2990,12 @@
+
+ unsafe fn change_view(ui: u32, toggle: bool) {
+     let selmon = g!().selmon;
+-    if selmon.is_null() || !policy::dwr_view(&mut (*selmon).workspace, ui, TAGMASK, toggle) {
+-        return;
+-    }
++    if selmon.is_null() { return; }
++    let mut next = (*selmon).workspace;
++    if !policy::dwr_view(&mut next, ui, TAGMASK, toggle) { return; }
++    crate::animation::workspace(selmon);
++    (*selmon).workspace = next;
++    crate::canvas_workspace::activate(selmon);
+     focusclient(focustop(selmon), true);
+     arrange(selmon);
+     printstatus();
+@@ -2899,7 +3057,21 @@
+         if layer == LYR_IMPOPUP {
+             continue;
+         }
+-        let n = wlr_scene_node_at(node(g!().layers[layer]), x, y, &mut nx, &mut ny);
++        let n = if [LYR_TILE, LYR_FLOAT, LYR_UNMANAGED].contains(&layer) {
++            let mut hit = null_mut();
++            let roots = wl_list_items!(&mut (*g!().layers[layer]).children, wlr_scene_node, link);
++            for root in roots.into_iter().rev() {
++                let client = (*root).data as *mut Client;
++                if !client.is_null() && !(*client).mon.is_null() && (*client).mon != xytomon(x, y) { continue; }
++                let point = crate::infinity::world((*root).data.cast(), x, y);
++                let point = crate::animation::input(client, point);
++                hit = wlr_scene_node_at(root, point.x, point.y, &mut nx, &mut ny);
++                if !hit.is_null() { break; }
++            }
++            hit
++        } else {
++            wlr_scene_node_at(node(g!().layers[layer]), x, y, &mut nx, &mut ny)
++        };
+         if n.is_null() {
+             continue;
+         }
+@@ -2921,7 +3093,7 @@
+
+     if sel.is_null()
+         || selmon.is_null()
+-        || LAYOUTS[(*selmon).workspace.layout].arrange.is_none()
++        || crate::canvas_workspace::floating(selmon) || (*selmon).workspace.layout == NIRI_INDEX
+         || (*sel).isfloating
+     {
+         return;
+@@ -2962,3 +3134,23 @@
+     focusclient(sel, true);
+     arrange(selmon);
+ }
++
++
++
++pub unsafe fn tilewindow() {
++    if g!().locked || g!().cursor_mode != CursorMode::Normal
++        || !g!().active_constraint.is_null() || !(*g!().seat).drag.is_null() {
++        return;
++    }
++    crate::desktop::cancel_gestures();
++    let selected = focustop(g!().selmon);
++    if selected.is_null() || (*selected).isfullscreen || client_is_unmanaged(selected) {
++        return;
++    }
++    if !crate::canvas_workspace::floating((*selected).mon) && (*selected).isfloating {
++        (*selected).tiling_float_geom = (*selected).geom;
++    }
++    (*selected).float_pinned = false;
++    setfloating(selected, false);
++    setlayout(Some(0));
++}
+--- a/ffi.rt
++++ b/ffi.rt
+@@ -654,7 +654,8 @@
+     pub pinch_begin: wl_signal,
+     pub pinch_update: wl_signal,
+     pub pinch_end: wl_signal,
+-    pub _pad176: [u8; 32],
++    pub hold_begin: wl_signal,
++    pub hold_end: wl_signal,
+     pub touch_up: wl_signal,
+     pub touch_down: wl_signal,
+     pub touch_motion: wl_signal,
+@@ -837,7 +838,7 @@
+     pub link: wl_list,
+     pub title: *mut c_char,
+     pub app_id: *mut c_char,
+-    pub _pad56: [u8; 8],
++    pub identifier: *mut c_char,
+     pub events: wlr_ext_foreign_toplevel_handle_v1__bindgen_ty_1,
+     pub data: *mut c_void,
+ }
+@@ -923,7 +924,7 @@
+     pub _pad8: [u8; 24],
+ }
+ #[repr(C)]
+-#[derive(Copy, Clone)]
++#[derive(Copy, Clone, Default)]
+ pub struct wlr_fbox {
+     pub x: f64,
+     pub y: f64,
+@@ -1155,7 +1156,7 @@
+ #[derive(Copy, Clone)]
+ pub struct wlr_keyboard_modifiers {
+     pub depressed: xkb_mod_mask_t,
+-    pub _pad4: [u8; 4],
++    pub latched: xkb_mod_mask_t,
+     pub locked: xkb_mod_mask_t,
+     pub group: xkb_layout_index_t,
+ }
+@@ -1247,7 +1248,7 @@
+     pub serial: *mut c_char,
+     pub _pad88: [u8; 16],
+     pub modes: wl_list,
+-    pub _pad120: [u8; 8],
++    pub current_mode: *mut wlr_output_mode,
+     pub width: i32,
+     pub height: i32,
+     pub refresh: i32,
+@@ -2845,3 +2846,47 @@
+ pub type zwlr_output_power_v1_mode = u32;
+ pub const ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE:
+     zwlr_layer_surface_v1_keyboard_interactivity = 1;
++
++pub const WLR_SCALE_FILTER_BILINEAR: wlr_scale_filter_mode = 0;
++pub const WLR_SCENE_NODE_TREE: wlr_scene_node_type = 0;
++pub const WLR_SCENE_NODE_RECT: wlr_scene_node_type = 1;
++
++#[repr(C)]
++pub struct wlr_pointer_hold_begin_event {
++    pub pointer: *mut wlr_pointer,
++    pub time_msec: u32,
++    pub fingers: u32,
++}
++#[repr(C)]
++pub struct wlr_pointer_hold_end_event {
++    pub pointer: *mut wlr_pointer,
++    pub time_msec: u32,
++    pub cancelled: bool,
++}
++
++unsafe extern "C" {
++    pub fn iwc_copy_color(dst: *mut wlr_scene_buffer, src: *mut wlr_scene_buffer);
++    pub fn iwc_buffer_width(buffer: *mut wlr_scene_buffer) -> i32;
++    pub fn iwc_buffer_height(buffer: *mut wlr_scene_buffer) -> i32;
++    pub fn wlr_scene_tree_from_node(node: *mut wlr_scene_node) -> *mut wlr_scene_tree;
++    pub fn wlr_scene_rect_from_node(node: *mut wlr_scene_node) -> *mut wlr_scene_rect;
++    pub fn wlr_scene_node_lower_to_bottom(node: *mut wlr_scene_node);
++    pub fn wlr_scene_buffer_set_buffer_with_damage(dst: *mut wlr_scene_buffer, buffer: *mut wlr_buffer, damage: *const pixman_region32);
++    pub fn wlr_fbox_transform(dst: *mut wlr_fbox, src: *const wlr_fbox, transform: wl_output_transform, width: f64, height: f64);
++    pub fn wlr_box_intersection(dst: *mut wlr_box, a: *const wlr_box, b: *const wlr_box) -> bool;
++    pub fn wlr_output_test_state(output: *mut wlr_output, state: *const wlr_output_state) -> bool;
++    pub fn wlr_keyboard_notify_modifiers(keyboard: *mut wlr_keyboard, depressed: u32, latched: u32, locked: u32, group: u32);
++    pub fn xkb_keymap_num_layouts(keymap: *mut xkb_keymap) -> u32;
++    pub fn xkb_keymap_layout_get_name(keymap: *mut xkb_keymap, index: u32) -> *const c_char;
++    pub fn xkb_state_mod_name_is_active(state: *mut xkb_state, name: *const c_char, components: u32) -> i32;
++    pub fn xkb_keysym_from_name(name: *const c_char, flags: u32) -> u32;
++}
++pub const XKB_KEY_0: u32 = 0x0030;
++pub const XKB_KEY_Home: u32 = 0xff50;
++pub const XKB_KEY_d: u32 = 0x0064;
++pub const XKB_KEY_equal: u32 = 0x003d;
++pub const XKB_KEY_f: u32 = 0x0066;
++pub const XKB_KEY_minus: u32 = 0x002d;
++pub const XKB_KEY_plus: u32 = 0x002b;
++pub const XKB_KEY_r: u32 = 0x0072;
++pub const XKB_KEY_t: u32 = 0x0074;
+--- a/main.rt
++++ b/main.rt
+@@ -9,6 +9,11 @@
+ mod session;
+ pub mod libc;
+ mod animation;
++mod infinity;
++mod lua_config;
++mod canvas_scene;
++mod canvas_workspace;
++mod visuals;
+ mod client;
+ mod config;
+ mod desktop;
+--- a/session.rt
++++ b/session.rt
+@@ -7,7 +7,7 @@
+ pub fn start() -> u8 {
+     let args: Vec<String> = std::env::args().collect();
+     let name = if args.is_empty() {
+-        "dwr"
++        "iwc"
+     } else {
+         args[0].as_str()
+     };
+@@ -31,7 +31,7 @@
+             match flag {
+                 'd' => debug = true,
+                 'v' => {
+-                    eprintln!("dwr-rattle 0.9.0");
++                    eprintln!("iwc 0.4.0 (DWR Rattle 0.9.0)");
+                     return 0;
+                 }
+                 's' => {
+--- a/state.rt
++++ b/state.rt
+@@ -98,6 +98,7 @@
+     pub w: wlr_box, // window area, layout-relative
+     /// LayerSurfaces per zwlr layer, newest first (like wl_list_insert at head).
+     pub layers: [Vec<*mut LayerSurface>; 4],
++    pub workspaces: [crate::canvas_workspace::Workspace; crate::config::TAGCOUNT as usize],
+     pub workspace: crate::policy::Workspace,
+     pub mfact: f32,
+     pub gamma_lut_changed: bool,
+@@ -127,7 +128,8 @@
+ }
+
+ pub struct Dwl {
+-    pub closing: Vec<crate::animation::Closing>,
++    pub animations: crate::animation::Animations,
++    pub canvas: crate::infinity::Canvas,
+     pub desktop: Option<crate::desktop::Desktop>,
+     pub child_pid: i32,
+     pub locked: bool,
+@@ -187,7 +189,7 @@
+     pub selmon: *mut Monitor,
+     pub consumed: Vec<bool>, // KEY_MAX + 1 entries
+
+-    pub keys: Vec<crate::config::Key>,
++    pub settings: crate::lua_config::Settings,
+
+     /// Global event handlers (dwl's static wl_listeners).
+     pub listeners: Vec<Listener>,
+@@ -203,7 +205,8 @@
+ impl Dwl {
+     pub fn new() -> Self {
+         Dwl {
+-            closing: Vec::new(),
++            animations: Default::default(),
++            canvas: Default::default(),
+             desktop: None,
+             child_pid: -1,
+             locked: false,
+@@ -255,7 +258,7 @@
+             mons: Vec::new(),
+             selmon: null_mut(),
+             consumed: vec![false; KEY_MAX as usize + 1],
+-            keys: Vec::new(),
++            settings: Default::default(),
+             listeners: Vec::new(),
+             gpu_reset: Listener::none(),
+             input_method_manager: null_mut(),

@@ -19,12 +19,12 @@
   stablePkgs ? import (import ../../lib/pin.nix ../../lib/nixpkgs.json) {
     inherit (stdenv.hostPlatform) system;
     config = { };
-    overlays = [ ];
+    overlays = [ (import ../overlay.nix) ];
   },
   unstablePkgs ? import (import ../../lib/pin.nix ../../lib/nixpkgs-unstable.json) {
     inherit (stdenv.hostPlatform) system;
     config = { };
-    overlays = [ ];
+    overlays = [ (import ../overlay.nix) ];
   },
 }:
 
@@ -49,15 +49,37 @@ let
   kernelNames = [
     "linuxPackages"
     "linuxPackages_latest"
+    "linuxPackages_7_4"
     "linuxPackages_6_12"
     "linuxPackages_6_6"
     "linuxPackages_zen"
     "linuxPackages_xanmod_latest"
   ];
-  versions = packages: lib.concatMapStringsSep "|" (name:
-    let version = builtins.tryEval ((packages.${name}.kernel.version or "") + "");
-    in if version.success then version.value else ""
-  ) kernelNames;
+  # Key by the IDs written to configuration.nix, independent of menu order.
+  versions = packages:
+    let
+      compositors = packages.callPackage ../nixith-compositors { };
+      caelestia = import ../iwc-caelestia {
+        pkgs = packages;
+        inherit lib;
+        compositor = compositors.iwc;
+      };
+      kernelVersion = name:
+        let
+          version = builtins.tryEval ((packages.${name}.kernel.version or "") + "");
+          # Retire the separate entry once the channel catches up.
+          redundant = name == "linuxPackages_7_4"
+            && lib.versionAtLeast packages.linuxPackages_latest.kernel.version "7.4";
+        in if redundant || !version.success then "" else version.value;
+    in builtins.toJSON (lib.genAttrs kernelNames kernelVersion // {
+      iwc = compositors.iwc.version;
+      caelestia = caelestia.shell.version;
+      gnome = packages.gnome-shell.version;
+      plasma = packages.kdePackages.plasma-workspace.version;
+      hyprland = packages.hyprland.version;
+      niri = packages.niri.version;
+      dwr = compositors.dwr.version;
+    });
   path = lib.makeBinPath [
     bash
     coreutils
@@ -95,8 +117,8 @@ rustPlatform.buildRustPackage {
     NIXITH_PROFILES = lib.concatStringsSep "|" names;
     NIXITH_STABLE = "${stablePkgs.lib.trivial.release} ${stablePkgs.lib.trivial.codeName} (stable)";
     NIXITH_UNSTABLE = "${unstablePkgs.lib.trivial.release} ${unstablePkgs.lib.trivial.codeName} (unstable)";
-    NIXITH_KERNELS_STABLE = versions stablePkgs;
-    NIXITH_KERNELS_UNSTABLE = versions unstablePkgs;
+    NIXITH_VERSIONS_STABLE = versions stablePkgs;
+    NIXITH_VERSIONS_UNSTABLE = versions unstablePkgs;
   };
 
   postInstall = ''

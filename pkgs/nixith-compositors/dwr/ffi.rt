@@ -1,0 +1,2847 @@
+#![dialect(Rust)]
+//! wlroots 0.20.2 and Wayland ABI, Linux x86_64. Unused fields are opaque.
+pub const BTN_LEFT: u32 = 272;
+pub const BTN_RIGHT: u32 = 273;
+pub const BTN_MIDDLE: u32 = 274;
+pub const KEY_MAX: u32 = 767;
+pub const XKB_KEY_NoSymbol: u32 = 0;
+pub const XKB_KEY_Tab: u32 = 65289;
+pub const XKB_KEY_Return: u32 = 65293;
+pub const XKB_KEY_Left: u32 = 65361;
+pub const XKB_KEY_Up: u32 = 65362;
+pub const XKB_KEY_Right: u32 = 65363;
+pub const XKB_KEY_Down: u32 = 65364;
+pub const XKB_KEY_Prior: u32 = 65365;
+pub const XKB_KEY_Next: u32 = 65366;
+pub const XKB_KEY_Print: u32 = 65377;
+pub const XKB_KEY_F1: u32 = 65470;
+pub const XKB_KEY_F11: u32 = 65480;
+pub const XKB_KEY_space: u32 = 32;
+pub const XKB_KEY_comma: u32 = 44;
+pub const XKB_KEY_period: u32 = 46;
+pub const XKB_KEY_1: u32 = 49;
+pub const XKB_KEY_c: u32 = 99;
+pub const XKB_KEY_h: u32 = 104;
+pub const XKB_KEY_j: u32 = 106;
+pub const XKB_KEY_k: u32 = 107;
+pub const XKB_KEY_l: u32 = 108;
+pub const XKB_KEY_q: u32 = 113;
+pub const XKB_KEY_s: u32 = 115;
+pub const XKB_KEY_v: u32 = 118;
+pub const XKB_KEY_w: u32 = 119;
+pub const XKB_KEY_Cyrillic_de: u32 = 1732;
+pub const XKB_KEY_Cyrillic_em: u32 = 1741;
+pub const XKB_KEY_XF86MonBrightnessUp: u32 = 269025026;
+pub const XKB_KEY_XF86MonBrightnessDown: u32 = 269025027;
+pub const XKB_KEY_XF86KbdBrightnessUp: u32 = 269025029;
+pub const XKB_KEY_XF86KbdBrightnessDown: u32 = 269025030;
+pub const XKB_KEY_XF86AudioLowerVolume: u32 = 269025041;
+pub const XKB_KEY_XF86AudioMute: u32 = 269025042;
+pub const XKB_KEY_XF86AudioRaiseVolume: u32 = 269025043;
+pub const XKB_KEY_XF86AudioMicMute: u32 = 269025202;
+pub const WLR_KEYBOARD_KEYS_CAP: u32 = 32;
+pub const XDG_TOPLEVEL_STATE_TILED_RIGHT_SINCE_VERSION: u32 = 2;
+pub const LIBINPUT_CONFIG_TAP_MAP_LRM: libinput_config_tap_button_map = 0;
+pub const LIBINPUT_CONFIG_TAP_MAP_LMR: libinput_config_tap_button_map = 1;
+pub const LIBINPUT_CONFIG_SEND_EVENTS_ENABLED: libinput_config_send_events_mode = 0;
+pub const LIBINPUT_CONFIG_ACCEL_PROFILE_ADAPTIVE: libinput_config_accel_profile = 2;
+pub const LIBINPUT_CONFIG_CLICK_METHOD_NONE: libinput_config_click_method = 0;
+pub const LIBINPUT_CONFIG_CLICK_METHOD_CLICKFINGER: libinput_config_click_method = 2;
+pub const LIBINPUT_CONFIG_SCROLL_NO_SCROLL: libinput_config_scroll_method = 0;
+pub const LIBINPUT_CONFIG_SCROLL_2FG: libinput_config_scroll_method = 1;
+pub const WL_EVENT_READABLE: _bindgen_ty_2 = 1;
+pub const WL_SEAT_CAPABILITY_POINTER: wl_seat_capability = 1;
+pub const WL_SEAT_CAPABILITY_KEYBOARD: wl_seat_capability = 2;
+pub const WL_SEAT_CAPABILITY_TOUCH: wl_seat_capability = 4;
+pub const WL_POINTER_BUTTON_STATE_RELEASED: wl_pointer_button_state = 0;
+pub const WL_POINTER_BUTTON_STATE_PRESSED: wl_pointer_button_state = 1;
+pub const WL_POINTER_AXIS_VERTICAL_SCROLL: wl_pointer_axis = 0;
+pub const WL_POINTER_AXIS_HORIZONTAL_SCROLL: wl_pointer_axis = 1;
+pub const WL_POINTER_AXIS_SOURCE_FINGER: wl_pointer_axis_source = 1;
+pub const WL_KEYBOARD_KEY_STATE_RELEASED: wl_keyboard_key_state = 0;
+pub const WL_KEYBOARD_KEY_STATE_PRESSED: wl_keyboard_key_state = 1;
+pub const WL_OUTPUT_TRANSFORM_NORMAL: wl_output_transform = 0;
+pub const WLR_BUFFER_CAP_DMABUF: wlr_buffer_cap = 2;
+pub const WLR_DIRECTION_UP: wlr_direction = 1;
+pub const WLR_DIRECTION_DOWN: wlr_direction = 2;
+pub const WLR_DIRECTION_LEFT: wlr_direction = 4;
+pub const WLR_DIRECTION_RIGHT: wlr_direction = 8;
+pub const WLR_INPUT_DEVICE_KEYBOARD: wlr_input_device_type = 0;
+pub const WLR_INPUT_DEVICE_POINTER: wlr_input_device_type = 1;
+pub const WLR_INPUT_DEVICE_TOUCH: wlr_input_device_type = 2;
+pub const XKB_CONTEXT_NO_FLAGS: xkb_context_flags = 0;
+pub const XKB_KEYMAP_COMPILE_NO_FLAGS: xkb_keymap_compile_flags = 0;
+pub const WLR_MODIFIER_SHIFT: wlr_keyboard_modifier = 1;
+pub const WLR_MODIFIER_CAPS: wlr_keyboard_modifier = 2;
+pub const WLR_MODIFIER_CTRL: wlr_keyboard_modifier = 4;
+pub const WLR_MODIFIER_ALT: wlr_keyboard_modifier = 8;
+pub const WLR_MODIFIER_LOGO: wlr_keyboard_modifier = 64;
+pub const WLR_EDGE_NONE: wlr_edges = 0;
+pub const WLR_EDGE_TOP: wlr_edges = 1;
+pub const WLR_EDGE_BOTTOM: wlr_edges = 2;
+pub const WLR_EDGE_LEFT: wlr_edges = 4;
+pub const WLR_EDGE_RIGHT: wlr_edges = 8;
+pub const ZWLR_LAYER_SHELL_V1_LAYER_TOP: zwlr_layer_shell_v1_layer = 2;
+pub const ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY: zwlr_layer_shell_v1_layer = 3;
+pub const WLR_POINTER_CONSTRAINT_V1_LOCKED: wlr_pointer_constraint_v1_type = 0;
+pub const WLR_SCENE_NODE_BUFFER: wlr_scene_node_type = 2;
+pub const WLR_SERVER_DECORATION_MANAGER_MODE_SERVER: wlr_server_decoration_manager_mode = 2;
+pub const WLR_TEXT_INPUT_V3_FEATURE_SURROUNDING_TEXT: wlr_text_input_v3_features = 1;
+pub const WLR_TEXT_INPUT_V3_FEATURE_CONTENT_TYPE: wlr_text_input_v3_features = 2;
+pub const WLR_TEXT_INPUT_V3_FEATURE_CURSOR_RECTANGLE: wlr_text_input_v3_features = 4;
+pub const XDG_POSITIONER_ANCHOR_BOTTOM_LEFT: xdg_positioner_anchor = 6;
+pub const XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT: xdg_positioner_gravity = 8;
+pub const XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_X: xdg_positioner_constraint_adjustment = 1;
+pub const XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_FLIP_Y: xdg_positioner_constraint_adjustment = 8;
+pub const WLR_XDG_SURFACE_ROLE_TOPLEVEL: wlr_xdg_surface_role = 1;
+pub const WLR_XDG_SURFACE_ROLE_POPUP: wlr_xdg_surface_role = 2;
+pub const WLR_XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN: wlr_xdg_toplevel_wm_capabilities = 4;
+pub const WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE: wlr_xdg_toplevel_decoration_v1_mode = 2;
+pub const WLR_ERROR: wlr_log_importance = 1;
+pub const WLR_DEBUG: wlr_log_importance = 3;
+pub const XCB_ICCCM_WM_HINT_X_URGENCY: xcb_icccm_wm_t = 256;
+pub const WLR_ICCCM_INPUT_MODEL_NONE: wlr_xwayland_icccm_input_model = 0;
+pub const WLR_XWAYLAND_NET_WM_WINDOW_TYPE_TOOLBAR: wlr_xwayland_net_wm_window_type = 2;
+pub const WLR_XWAYLAND_NET_WM_WINDOW_TYPE_UTILITY: wlr_xwayland_net_wm_window_type = 4;
+pub const WLR_XWAYLAND_NET_WM_WINDOW_TYPE_SPLASH: wlr_xwayland_net_wm_window_type = 5;
+pub const WLR_XWAYLAND_NET_WM_WINDOW_TYPE_DIALOG: wlr_xwayland_net_wm_window_type = 6;
+unsafe extern "C" {
+    pub fn libinput_device_config_tap_get_finger_count( device: *mut libinput_device, ) -> i32;
+    pub fn libinput_device_config_tap_set_enabled( device: *mut libinput_device, enable: libinput_config_tap_state, ) -> libinput_config_status;
+    pub fn libinput_device_config_tap_set_button_map( device: *mut libinput_device, map: libinput_config_tap_button_map, ) -> libinput_config_status;
+    pub fn libinput_device_config_tap_set_drag_enabled( device: *mut libinput_device, enable: libinput_config_drag_state, ) -> libinput_config_status;
+    pub fn libinput_device_config_tap_set_drag_lock_enabled( device: *mut libinput_device, enable: libinput_config_drag_lock_state, ) -> libinput_config_status;
+    pub fn libinput_device_config_send_events_get_modes(device: *mut libinput_device) -> u32;
+    pub fn libinput_device_config_send_events_set_mode( device: *mut libinput_device, mode: u32, ) -> libinput_config_status;
+    pub fn libinput_device_config_accel_is_available( device: *mut libinput_device, ) -> i32;
+    pub fn libinput_device_config_accel_set_speed( device: *mut libinput_device, speed: f64, ) -> libinput_config_status;
+    pub fn libinput_device_config_accel_set_profile( device: *mut libinput_device, profile: libinput_config_accel_profile, ) -> libinput_config_status;
+    pub fn libinput_device_config_scroll_has_natural_scroll( device: *mut libinput_device, ) -> i32;
+    pub fn libinput_device_config_scroll_set_natural_scroll_enabled( device: *mut libinput_device, enable: i32, ) -> libinput_config_status;
+    pub fn libinput_device_config_left_handed_is_available( device: *mut libinput_device, ) -> i32;
+    pub fn libinput_device_config_left_handed_set( device: *mut libinput_device, left_handed: i32, ) -> libinput_config_status;
+    pub fn libinput_device_config_click_get_methods(device: *mut libinput_device) -> u32;
+    pub fn libinput_device_config_click_set_method( device: *mut libinput_device, method: libinput_config_click_method, ) -> libinput_config_status;
+    pub fn libinput_device_config_middle_emulation_is_available( device: *mut libinput_device, ) -> i32;
+    pub fn libinput_device_config_middle_emulation_set_enabled( device: *mut libinput_device, enable: libinput_config_middle_emulation_state, ) -> libinput_config_status;
+    pub fn libinput_device_config_scroll_get_methods(device: *mut libinput_device) -> u32;
+    pub fn libinput_device_config_scroll_set_method( device: *mut libinput_device, method: libinput_config_scroll_method, ) -> libinput_config_status;
+    pub fn libinput_device_config_dwt_is_available( device: *mut libinput_device, ) -> i32;
+    pub fn libinput_device_config_dwt_set_enabled( device: *mut libinput_device, enable: libinput_config_dwt_state, ) -> libinput_config_status;
+    pub fn wl_list_insert(list: *mut wl_list, elm: *mut wl_list);
+    pub fn wl_list_remove(elm: *mut wl_list);
+    pub fn wl_list_length(list: *const wl_list) -> i32;
+    pub fn wl_list_empty(list: *const wl_list) -> i32;
+    pub fn wl_event_loop_add_fd( loop_: *mut wl_event_loop, fd: i32, mask: u32, func: wl_event_loop_fd_func_t, data: *mut c_void, ) -> *mut wl_event_source;
+    pub fn wl_event_loop_add_timer( loop_: *mut wl_event_loop, func: wl_event_loop_timer_func_t, data: *mut c_void, ) -> *mut wl_event_source;
+    pub fn wl_event_loop_add_signal( loop_: *mut wl_event_loop, signal_number: i32, func: wl_event_loop_signal_func_t, data: *mut c_void, ) -> *mut wl_event_source;
+    pub fn wl_event_source_timer_update( source: *mut wl_event_source, ms_delay: i32, ) -> i32;
+    pub fn wl_event_source_remove(source: *mut wl_event_source) -> i32;
+    pub fn wl_event_loop_dispatch( loop_: *mut wl_event_loop, timeout: i32, ) -> i32;
+    pub fn wl_display_create() -> *mut wl_display;
+    pub fn wl_display_destroy(display: *mut wl_display);
+    pub fn wl_display_get_event_loop(display: *mut wl_display) -> *mut wl_event_loop;
+    pub fn wl_display_add_socket_auto(display: *mut wl_display) -> *const c_char;
+    pub fn wl_display_terminate(display: *mut wl_display);
+    pub fn wl_display_run(display: *mut wl_display);
+    pub fn wl_display_flush_clients(display: *mut wl_display);
+    pub fn wl_display_destroy_clients(display: *mut wl_display);
+    pub fn wl_signal_emit_mutable(signal: *mut wl_signal, data: *mut c_void);
+    pub fn wl_resource_get_client(resource: *mut wl_resource) -> *mut wl_client;
+    pub fn wl_resource_get_version(resource: *const wl_resource) -> i32;
+    pub fn wlr_box_equal(a: *const wlr_box, b: *const wlr_box) -> bool;
+    pub fn wlr_renderer_autocreate(backend: *mut wlr_backend) -> *mut wlr_renderer;
+    pub fn wlr_renderer_get_texture_formats( r: *mut wlr_renderer, buffer_caps: u32, ) -> *const wlr_drm_format_set;
+    pub fn wlr_renderer_init_wl_display(r: *mut wlr_renderer, wl_display: *mut wl_display) -> bool;
+    pub fn wlr_renderer_init_wl_shm(r: *mut wlr_renderer, wl_display: *mut wl_display) -> bool;
+    pub fn wlr_renderer_get_drm_fd(r: *mut wlr_renderer) -> i32;
+    pub fn wlr_renderer_destroy(renderer: *mut wlr_renderer);
+    pub fn wlr_output_init_render( output: *mut wlr_output, allocator: *mut wlr_allocator, renderer: *mut wlr_renderer, ) -> bool;
+    pub fn wlr_output_preferred_mode(output: *mut wlr_output) -> *mut wlr_output_mode;
+    pub fn wlr_output_commit_state(output: *mut wlr_output, state: *const wlr_output_state) -> bool;
+    pub fn wlr_output_schedule_frame(output: *mut wlr_output);
+    pub fn wlr_output_state_init(state: *mut wlr_output_state);
+    pub fn wlr_output_state_finish(state: *mut wlr_output_state);
+    pub fn wlr_output_state_set_enabled(state: *mut wlr_output_state, enabled: bool);
+    pub fn wlr_output_state_set_mode(state: *mut wlr_output_state, mode: *mut wlr_output_mode);
+    pub fn wlr_output_state_set_scale(state: *mut wlr_output_state, scale: f32);
+    pub fn wlr_output_state_set_transform( state: *mut wlr_output_state, transform: wl_output_transform, );
+    pub fn wlr_output_state_set_buffer(state: *mut wlr_output_state, buffer: *mut wlr_buffer);
+    pub fn wlr_backend_autocreate( loop_: *mut wl_event_loop, session_ptr: *mut *mut wlr_session, ) -> *mut wlr_backend;
+    pub fn wlr_backend_start(backend: *mut wlr_backend) -> bool;
+    pub fn wlr_backend_destroy(backend: *mut wlr_backend);
+    pub fn wlr_backend_commit( backend: *mut wlr_backend, states: *const wlr_backend_output_state, states_len: usize, ) -> bool;
+    pub fn wlr_session_change_vt(session: *mut wlr_session, vt: u32) -> bool;
+    pub fn wlr_libinput_get_device_handle(dev: *mut wlr_input_device) -> *mut libinput_device;
+    pub fn wlr_input_device_is_libinput(device: *mut wlr_input_device) -> bool;
+    pub fn wlr_allocator_autocreate( backend: *mut wlr_backend, renderer: *mut wlr_renderer, ) -> *mut wlr_allocator;
+    pub fn wlr_allocator_destroy(alloc: *mut wlr_allocator);
+    pub fn wlr_swapchain_acquire(swapchain: *mut wlr_swapchain) -> *mut wlr_buffer;
+    pub fn wlr_alpha_modifier_v1_create(display: *mut wl_display) -> *mut wlr_alpha_modifier_v1;
+    pub fn wlr_surface_get_root_surface(surface: *mut wlr_surface) -> *mut wlr_surface;
+    pub fn wlr_surface_send_enter(surface: *mut wlr_surface, output: *mut wlr_output);
+    pub fn wlr_surface_set_preferred_buffer_scale(surface: *mut wlr_surface, scale: i32);
+    pub fn wlr_compositor_create( display: *mut wl_display, version: u32, renderer: *mut wlr_renderer, ) -> *mut wlr_compositor;
+    pub fn wlr_compositor_set_renderer( compositor: *mut wlr_compositor, renderer: *mut wlr_renderer, );
+    pub fn wlr_output_layout_create(display: *mut wl_display) -> *mut wlr_output_layout;
+    pub fn wlr_output_layout_get( layout: *mut wlr_output_layout, reference: *mut wlr_output, ) -> *mut wlr_output_layout_output;
+    pub fn wlr_output_layout_output_at( layout: *mut wlr_output_layout, lx: f64, ly: f64, ) -> *mut wlr_output;
+    pub fn wlr_output_layout_add( layout: *mut wlr_output_layout, output: *mut wlr_output, lx: i32, ly: i32, ) -> *mut wlr_output_layout_output;
+    pub fn wlr_output_layout_add_auto( layout: *mut wlr_output_layout, output: *mut wlr_output, ) -> *mut wlr_output_layout_output;
+    pub fn wlr_output_layout_remove(layout: *mut wlr_output_layout, output: *mut wlr_output);
+    pub fn wlr_output_layout_closest_point( layout: *mut wlr_output_layout, reference: *mut wlr_output, lx: f64, ly: f64, dest_lx: *mut f64, dest_ly: *mut f64, );
+    pub fn wlr_output_layout_get_box( layout: *mut wlr_output_layout, reference: *mut wlr_output, dest_box: *mut wlr_box, );
+    pub fn wlr_output_layout_adjacent_output( layout: *mut wlr_output_layout, direction: wlr_direction, reference: *mut wlr_output, ref_lx: f64, ref_ly: f64, ) -> *mut wlr_output;
+    pub fn wlr_output_layout_farthest_output( layout: *mut wlr_output_layout, direction: wlr_direction, reference: *mut wlr_output, ref_lx: f64, ref_ly: f64, ) -> *mut wlr_output;
+    pub fn wlr_cursor_create() -> *mut wlr_cursor;
+    pub fn wlr_cursor_warp( cur: *mut wlr_cursor, dev: *mut wlr_input_device, lx: f64, ly: f64, ) -> bool;
+    pub fn wlr_cursor_absolute_to_layout_coords( cur: *mut wlr_cursor, dev: *mut wlr_input_device, x: f64, y: f64, lx: *mut f64, ly: *mut f64, );
+    pub fn wlr_cursor_warp_closest( cur: *mut wlr_cursor, dev: *mut wlr_input_device, x: f64, y: f64, );
+    pub fn wlr_cursor_warp_absolute( cur: *mut wlr_cursor, dev: *mut wlr_input_device, x: f64, y: f64, );
+    pub fn wlr_cursor_move( cur: *mut wlr_cursor, dev: *mut wlr_input_device, delta_x: f64, delta_y: f64, );
+    pub fn wlr_cursor_set_xcursor( cur: *mut wlr_cursor, manager: *mut wlr_xcursor_manager, name: *const c_char, );
+    pub fn wlr_cursor_set_surface( cur: *mut wlr_cursor, surface: *mut wlr_surface, hotspot_x: i32, hotspot_y: i32, );
+    pub fn wlr_cursor_attach_input_device(cur: *mut wlr_cursor, dev: *mut wlr_input_device);
+    pub fn wlr_cursor_attach_output_layout(cur: *mut wlr_cursor, l: *mut wlr_output_layout);
+    pub fn wlr_cursor_map_input_to_output( cur: *mut wlr_cursor, dev: *mut wlr_input_device, output: *mut wlr_output, );
+    pub fn wlr_cursor_shape_manager_v1_create( display: *mut wl_display, version: u32, ) -> *mut wlr_cursor_shape_manager_v1;
+    pub fn wlr_cursor_shape_v1_name( shape: wp_cursor_shape_device_v1_shape, ) -> *const c_char;
+    pub fn xkb_context_new(flags: xkb_context_flags) -> *mut xkb_context;
+    pub fn xkb_context_unref(context: *mut xkb_context);
+    pub fn xkb_keymap_new_from_names( context: *mut xkb_context, names: *const xkb_rule_names, flags: xkb_keymap_compile_flags, ) -> *mut xkb_keymap;
+    pub fn xkb_keymap_unref(keymap: *mut xkb_keymap);
+    pub fn xkb_keymap_key_get_syms_by_level( keymap: *mut xkb_keymap, key: xkb_keycode_t, layout: xkb_layout_index_t, level: xkb_level_index_t, syms_out: *mut *const xkb_keysym_t, ) -> i32;
+    pub fn xkb_state_key_get_layout( state: *mut xkb_state, key: xkb_keycode_t, ) -> xkb_layout_index_t;
+    pub fn wlr_keyboard_from_input_device(input_device: *mut wlr_input_device) -> *mut wlr_keyboard;
+    pub fn wlr_keyboard_set_keymap(kb: *mut wlr_keyboard, keymap: *mut xkb_keymap) -> bool;
+    pub fn wlr_keyboard_set_repeat_info(kb: *mut wlr_keyboard, rate_hz: i32, delay_ms: i32);
+    pub fn wlr_keyboard_get_modifiers(keyboard: *mut wlr_keyboard) -> u32;
+    pub fn wlr_pointer_from_input_device(input_device: *mut wlr_input_device) -> *mut wlr_pointer;
+    pub fn wlr_seat_create( display: *mut wl_display, name: *const c_char, ) -> *mut wlr_seat;
+    pub fn wlr_seat_set_capabilities(wlr_seat: *mut wlr_seat, capabilities: u32);
+    pub fn wlr_seat_pointer_clear_focus(wlr_seat: *mut wlr_seat);
+    pub fn wlr_seat_pointer_notify_enter( wlr_seat: *mut wlr_seat, surface: *mut wlr_surface, sx: f64, sy: f64, );
+    pub fn wlr_seat_pointer_notify_clear_focus(wlr_seat: *mut wlr_seat);
+    pub fn wlr_seat_pointer_warp(wlr_seat: *mut wlr_seat, sx: f64, sy: f64);
+    pub fn wlr_seat_pointer_notify_motion( wlr_seat: *mut wlr_seat, time_msec: u32, sx: f64, sy: f64, );
+    pub fn wlr_seat_pointer_notify_button( wlr_seat: *mut wlr_seat, time_msec: u32, button: u32, state: wl_pointer_button_state, ) -> u32;
+    pub fn wlr_seat_pointer_notify_axis( wlr_seat: *mut wlr_seat, time_msec: u32, orientation: wl_pointer_axis, value: f64, value_discrete: i32, source: wl_pointer_axis_source, relative_direction: wl_pointer_axis_relative_direction, );
+    pub fn wlr_seat_pointer_notify_frame(wlr_seat: *mut wlr_seat);
+    pub fn wlr_seat_set_keyboard(seat: *mut wlr_seat, keyboard: *mut wlr_keyboard);
+    pub fn wlr_seat_get_keyboard(seat: *mut wlr_seat) -> *mut wlr_keyboard;
+    pub fn wlr_seat_keyboard_clear_focus(wlr_seat: *mut wlr_seat);
+    pub fn wlr_seat_keyboard_notify_key(seat: *mut wlr_seat, time_msec: u32, key: u32, state: u32);
+    pub fn wlr_seat_keyboard_notify_modifiers( seat: *mut wlr_seat, modifiers: *const wlr_keyboard_modifiers, );
+    pub fn wlr_seat_keyboard_notify_enter( seat: *mut wlr_seat, surface: *mut wlr_surface, keycodes: *const u32, num_keycodes: usize, modifiers: *const wlr_keyboard_modifiers, );
+    pub fn wlr_seat_keyboard_notify_clear_focus(wlr_seat: *mut wlr_seat);
+    pub fn wlr_seat_touch_get_point(seat: *mut wlr_seat, touch_id: i32) -> *mut wlr_touch_point;
+    pub fn wlr_seat_touch_notify_down( seat: *mut wlr_seat, surface: *mut wlr_surface, time_msec: u32, touch_id: i32, sx: f64, sy: f64, ) -> u32;
+    pub fn wlr_seat_touch_notify_up(seat: *mut wlr_seat, time_msec: u32, touch_id: i32) -> u32;
+    pub fn wlr_seat_touch_notify_motion( seat: *mut wlr_seat, time_msec: u32, touch_id: i32, sx: f64, sy: f64, );
+    pub fn wlr_seat_touch_notify_cancel(seat: *mut wlr_seat, seat_client: *mut wlr_seat_client);
+    pub fn wlr_seat_touch_notify_frame(seat: *mut wlr_seat);
+    pub fn wlr_seat_touch_num_points(seat: *mut wlr_seat) -> i32;
+    pub fn wlr_seat_validate_pointer_grab_serial( seat: *mut wlr_seat, origin: *mut wlr_surface, serial: u32, ) -> bool;
+    pub fn wlr_surface_accepts_touch(surface: *mut wlr_surface, wlr_seat: *mut wlr_seat) -> bool;
+    pub fn wlr_data_control_manager_v1_create( display: *mut wl_display, ) -> *mut wlr_data_control_manager_v1;
+    pub fn wlr_data_device_manager_create(display: *mut wl_display) -> *mut wlr_data_device_manager;
+    pub fn wlr_seat_set_selection(seat: *mut wlr_seat, source: *mut wlr_data_source, serial: u32);
+    pub fn wlr_seat_start_pointer_drag(seat: *mut wlr_seat, drag: *mut wlr_drag, serial: u32);
+    pub fn wlr_data_source_destroy(source: *mut wlr_data_source);
+    pub fn wlr_drm_create(display: *mut wl_display, renderer: *mut wlr_renderer) -> *mut wlr_drm;
+    pub fn wlr_export_dmabuf_manager_v1_create( display: *mut wl_display, ) -> *mut wlr_export_dmabuf_manager_v1;
+    pub fn wlr_ext_data_control_manager_v1_create( display: *mut wl_display, version: u32, ) -> *mut wlr_ext_data_control_manager_v1;
+    pub fn wlr_ext_output_image_capture_source_manager_v1_create( display: *mut wl_display, version: u32, ) -> *mut wlr_ext_output_image_capture_source_manager_v1;
+    pub fn wlr_ext_foreign_toplevel_image_capture_source_manager_v1_create( display: *mut wl_display, version: u32, ) -> *mut wlr_ext_foreign_toplevel_image_capture_source_manager_v1;
+    pub fn wlr_ext_foreign_toplevel_image_capture_source_manager_v1_request_accept( request: *mut wlr_ext_foreign_toplevel_image_capture_source_manager_v1_request, source: *mut wlr_ext_image_capture_source_v1, ) -> bool;
+    pub fn wlr_ext_image_capture_source_v1_create_with_scene_node( node: *mut wlr_scene_node, event_loop: *mut wl_event_loop, allocator: *mut wlr_allocator, renderer: *mut wlr_renderer, ) -> *mut wlr_ext_image_capture_source_v1;
+    pub fn wlr_ext_image_copy_capture_manager_v1_create( display: *mut wl_display, version: u32, ) -> *mut wlr_ext_image_copy_capture_manager_v1;
+    pub fn wlr_ext_foreign_toplevel_list_v1_create( display: *mut wl_display, version: u32, ) -> *mut wlr_ext_foreign_toplevel_list_v1;
+    pub fn wlr_ext_foreign_toplevel_handle_v1_create( list: *mut wlr_ext_foreign_toplevel_list_v1, state: *const wlr_ext_foreign_toplevel_handle_v1_state, ) -> *mut wlr_ext_foreign_toplevel_handle_v1;
+    pub fn wlr_ext_foreign_toplevel_handle_v1_destroy( toplevel: *mut wlr_ext_foreign_toplevel_handle_v1, );
+    pub fn wlr_ext_foreign_toplevel_handle_v1_update_state( toplevel: *mut wlr_ext_foreign_toplevel_handle_v1, state: *const wlr_ext_foreign_toplevel_handle_v1_state, );
+    pub fn wlr_fractional_scale_v1_notify_scale(surface: *mut wlr_surface, scale: f64);
+    pub fn wlr_fractional_scale_manager_v1_create( display: *mut wl_display, version: u32, ) -> *mut wlr_fractional_scale_manager_v1;
+    pub fn wlr_gamma_control_manager_v1_create( display: *mut wl_display, ) -> *mut wlr_gamma_control_manager_v1;
+    pub fn wlr_idle_inhibit_v1_create(display: *mut wl_display) -> *mut wlr_idle_inhibit_manager_v1;
+    pub fn wlr_idle_notifier_v1_create(display: *mut wl_display) -> *mut wlr_idle_notifier_v1;
+    pub fn wlr_idle_notifier_v1_set_inhibited(notifier: *mut wlr_idle_notifier_v1, inhibited: bool);
+    pub fn wlr_idle_notifier_v1_notify_activity( notifier: *mut wlr_idle_notifier_v1, seat: *mut wlr_seat, );
+    pub fn wlr_input_method_manager_v2_create( display: *mut wl_display, ) -> *mut wlr_input_method_manager_v2;
+    pub fn wlr_input_method_v2_send_activate(input_method: *mut wlr_input_method_v2);
+    pub fn wlr_input_method_v2_send_deactivate(input_method: *mut wlr_input_method_v2);
+    pub fn wlr_input_method_v2_send_surrounding_text( input_method: *mut wlr_input_method_v2, text: *const c_char, cursor: u32, anchor: u32, );
+    pub fn wlr_input_method_v2_send_content_type( input_method: *mut wlr_input_method_v2, hint: u32, purpose: u32, );
+    pub fn wlr_input_method_v2_send_text_change_cause( input_method: *mut wlr_input_method_v2, cause: u32, );
+    pub fn wlr_input_method_v2_send_done(input_method: *mut wlr_input_method_v2);
+    pub fn wlr_input_method_v2_send_unavailable(input_method: *mut wlr_input_method_v2);
+    pub fn wlr_input_popup_surface_v2_send_text_input_rectangle( popup_surface: *mut wlr_input_popup_surface_v2, sbox: *mut wlr_box, );
+    pub fn wlr_input_method_keyboard_grab_v2_send_key( keyboard_grab: *mut wlr_input_method_keyboard_grab_v2, time: u32, key: u32, state: u32, );
+    pub fn wlr_input_method_keyboard_grab_v2_send_modifiers( keyboard_grab: *mut wlr_input_method_keyboard_grab_v2, modifiers: *mut wlr_keyboard_modifiers, );
+    pub fn wlr_input_method_keyboard_grab_v2_set_keyboard( keyboard_grab: *mut wlr_input_method_keyboard_grab_v2, keyboard: *mut wlr_keyboard, );
+    pub fn wlr_keyboard_group_create() -> *mut wlr_keyboard_group;
+    pub fn wlr_keyboard_group_add_keyboard( group: *mut wlr_keyboard_group, keyboard: *mut wlr_keyboard, ) -> bool;
+    pub fn wlr_keyboard_group_destroy(group: *mut wlr_keyboard_group);
+    pub fn wlr_layer_shell_v1_create( display: *mut wl_display, version: u32, ) -> *mut wlr_layer_shell_v1;
+    pub fn wlr_layer_surface_v1_destroy(surface: *mut wlr_layer_surface_v1);
+    pub fn wlr_layer_surface_v1_try_from_wlr_surface( surface: *mut wlr_surface, ) -> *mut wlr_layer_surface_v1;
+    pub fn wlr_linux_dmabuf_v1_create_with_renderer( display: *mut wl_display, version: u32, renderer: *mut wlr_renderer, ) -> *mut wlr_linux_dmabuf_v1;
+    pub fn wlr_linux_drm_syncobj_manager_v1_create( display: *mut wl_display, version: u32, drm_fd: i32, ) -> *mut wlr_linux_drm_syncobj_manager_v1;
+    pub fn wlr_output_manager_v1_create(display: *mut wl_display) -> *mut wlr_output_manager_v1;
+    pub fn wlr_output_manager_v1_set_configuration( manager: *mut wlr_output_manager_v1, config: *mut wlr_output_configuration_v1, );
+    pub fn wlr_output_configuration_v1_create() -> *mut wlr_output_configuration_v1;
+    pub fn wlr_output_configuration_v1_destroy(config: *mut wlr_output_configuration_v1);
+    pub fn wlr_output_configuration_v1_send_succeeded(config: *mut wlr_output_configuration_v1);
+    pub fn wlr_output_configuration_v1_send_failed(config: *mut wlr_output_configuration_v1);
+    pub fn wlr_output_configuration_head_v1_create( config: *mut wlr_output_configuration_v1, output: *mut wlr_output, ) -> *mut wlr_output_configuration_head_v1;
+    pub fn wlr_output_configuration_v1_build_state( config: *const wlr_output_configuration_v1, states_len: *mut usize, ) -> *mut wlr_backend_output_state;
+    pub fn wlr_output_power_manager_v1_create( display: *mut wl_display, ) -> *mut wlr_output_power_manager_v1;
+    pub fn wlr_output_swapchain_manager_init( manager: *mut wlr_output_swapchain_manager, backend: *mut wlr_backend, );
+    pub fn wlr_output_swapchain_manager_prepare( manager: *mut wlr_output_swapchain_manager, states: *const wlr_backend_output_state, states_len: usize, ) -> bool;
+    pub fn wlr_output_swapchain_manager_get_swapchain( manager: *mut wlr_output_swapchain_manager, output: *mut wlr_output, ) -> *mut wlr_swapchain;
+    pub fn wlr_output_swapchain_manager_apply(manager: *mut wlr_output_swapchain_manager);
+    pub fn wlr_output_swapchain_manager_finish(manager: *mut wlr_output_swapchain_manager);
+    pub fn wlr_pointer_constraints_v1_create( display: *mut wl_display, ) -> *mut wlr_pointer_constraints_v1;
+    pub fn wlr_pointer_constraint_v1_send_activated(constraint: *mut wlr_pointer_constraint_v1);
+    pub fn wlr_pointer_constraint_v1_send_deactivated(constraint: *mut wlr_pointer_constraint_v1);
+    pub fn wlr_presentation_create( display: *mut wl_display, backend: *mut wlr_backend, version: u32, ) -> *mut wlr_presentation;
+    pub fn wlr_seat_set_primary_selection( seat: *mut wlr_seat, source: *mut wlr_primary_selection_source, serial: u32, );
+    pub fn wlr_primary_selection_v1_device_manager_create( display: *mut wl_display, ) -> *mut wlr_primary_selection_v1_device_manager;
+    pub fn wlr_relative_pointer_manager_v1_create( display: *mut wl_display, ) -> *mut wlr_relative_pointer_manager_v1;
+    pub fn wlr_relative_pointer_manager_v1_send_relative_motion( manager: *mut wlr_relative_pointer_manager_v1, seat: *mut wlr_seat, time_usec: u64, dx: f64, dy: f64, dx_unaccel: f64, dy_unaccel: f64, );
+    pub fn wlr_scene_node_destroy(node: *mut wlr_scene_node);
+    pub fn wlr_scene_node_set_enabled(node: *mut wlr_scene_node, enabled: bool);
+    pub fn wlr_scene_node_set_position( node: *mut wlr_scene_node, x: i32, y: i32, );
+    pub fn wlr_scene_node_place_above(node: *mut wlr_scene_node, sibling: *mut wlr_scene_node);
+    pub fn wlr_scene_node_place_below(node: *mut wlr_scene_node, sibling: *mut wlr_scene_node);
+    pub fn wlr_scene_node_raise_to_top(node: *mut wlr_scene_node);
+    pub fn wlr_scene_node_reparent(node: *mut wlr_scene_node, new_parent: *mut wlr_scene_tree);
+    pub fn wlr_scene_node_coords( node: *mut wlr_scene_node, lx: *mut i32, ly: *mut i32, ) -> bool;
+    pub fn wlr_scene_node_for_each_buffer( node: *mut wlr_scene_node, iterator: wlr_scene_buffer_iterator_func_t, user_data: *mut c_void, );
+    pub fn wlr_scene_node_at( node: *mut wlr_scene_node, lx: f64, ly: f64, nx: *mut f64, ny: *mut f64, ) -> *mut wlr_scene_node;
+    pub fn wlr_scene_create() -> *mut wlr_scene;
+    pub fn wlr_scene_set_linux_dmabuf_v1( scene: *mut wlr_scene, linux_dmabuf_v1: *mut wlr_linux_dmabuf_v1, );
+    pub fn wlr_scene_set_gamma_control_manager_v1( scene: *mut wlr_scene, gamma_control: *mut wlr_gamma_control_manager_v1, );
+    pub fn wlr_scene_tree_create(parent: *mut wlr_scene_tree) -> *mut wlr_scene_tree;
+    pub fn wlr_scene_surface_create( parent: *mut wlr_scene_tree, surface: *mut wlr_surface, ) -> *mut wlr_scene_surface;
+    pub fn wlr_scene_buffer_from_node(node: *mut wlr_scene_node) -> *mut wlr_scene_buffer;
+    pub fn wlr_scene_surface_try_from_buffer( scene_buffer: *mut wlr_scene_buffer, ) -> *mut wlr_scene_surface;
+    pub fn wlr_scene_rect_create( parent: *mut wlr_scene_tree, width: i32, height: i32, color: *const f32, ) -> *mut wlr_scene_rect;
+    pub fn wlr_scene_rect_set_size( rect: *mut wlr_scene_rect, width: i32, height: i32, );
+    pub fn wlr_scene_rect_set_color(rect: *mut wlr_scene_rect, color: *const f32);
+    pub fn wlr_scene_buffer_create( parent: *mut wlr_scene_tree, buffer: *mut wlr_buffer, ) -> *mut wlr_scene_buffer;
+    pub fn wlr_scene_buffer_set_source_box( scene_buffer: *mut wlr_scene_buffer, box_: *const wlr_fbox, );
+    pub fn wlr_scene_buffer_set_dest_size( scene_buffer: *mut wlr_scene_buffer, width: i32, height: i32, );
+    pub fn wlr_scene_buffer_set_transform( scene_buffer: *mut wlr_scene_buffer, transform: wl_output_transform, );
+    pub fn wlr_scene_buffer_set_opacity(scene_buffer: *mut wlr_scene_buffer, opacity: f32);
+    pub fn wlr_scene_buffer_set_filter_mode( scene_buffer: *mut wlr_scene_buffer, filter_mode: wlr_scale_filter_mode, );
+    pub fn wlr_scene_output_create( scene: *mut wlr_scene, output: *mut wlr_output, ) -> *mut wlr_scene_output;
+    pub fn wlr_scene_output_destroy(scene_output: *mut wlr_scene_output);
+    pub fn wlr_scene_output_set_position( scene_output: *mut wlr_scene_output, lx: i32, ly: i32, );
+    pub fn wlr_scene_output_needs_frame(scene_output: *mut wlr_scene_output) -> bool;
+    pub fn wlr_scene_output_commit( scene_output: *mut wlr_scene_output, options: *const wlr_scene_output_state_options, ) -> bool;
+    pub fn wlr_scene_output_send_frame_done( scene_output: *mut wlr_scene_output, now: *mut timespec, );
+    pub fn wlr_scene_subsurface_tree_create( parent: *mut wlr_scene_tree, surface: *mut wlr_surface, ) -> *mut wlr_scene_tree;
+    pub fn wlr_scene_subsurface_tree_set_clip(node: *mut wlr_scene_node, clip: *const wlr_box);
+    pub fn wlr_scene_xdg_surface_create( parent: *mut wlr_scene_tree, xdg_surface: *mut wlr_xdg_surface, ) -> *mut wlr_scene_tree;
+    pub fn wlr_scene_layer_surface_v1_create( parent: *mut wlr_scene_tree, layer_surface: *mut wlr_layer_surface_v1, ) -> *mut wlr_scene_layer_surface_v1;
+    pub fn wlr_scene_layer_surface_v1_configure( scene_layer_surface: *mut wlr_scene_layer_surface_v1, full_area: *const wlr_box, usable_area: *mut wlr_box, );
+    pub fn wlr_scene_drag_icon_create( parent: *mut wlr_scene_tree, drag_icon: *mut wlr_drag_icon, ) -> *mut wlr_scene_tree;
+    pub fn wlr_screencopy_manager_v1_create( display: *mut wl_display, ) -> *mut wlr_screencopy_manager_v1;
+    pub fn wlr_server_decoration_manager_create( display: *mut wl_display, ) -> *mut wlr_server_decoration_manager;
+    pub fn wlr_server_decoration_manager_set_default_mode( manager: *mut wlr_server_decoration_manager, default_mode: u32, );
+    pub fn wlr_session_lock_manager_v1_create( display: *mut wl_display, ) -> *mut wlr_session_lock_manager_v1;
+    pub fn wlr_session_lock_v1_send_locked(lock: *mut wlr_session_lock_v1);
+    pub fn wlr_session_lock_v1_destroy(lock: *mut wlr_session_lock_v1);
+    pub fn wlr_session_lock_surface_v1_configure( lock_surface: *mut wlr_session_lock_surface_v1, width: u32, height: u32, ) -> u32;
+    pub fn wlr_single_pixel_buffer_manager_v1_create( display: *mut wl_display, ) -> *mut wlr_single_pixel_buffer_manager_v1;
+    pub fn wlr_subcompositor_create(display: *mut wl_display) -> *mut wlr_subcompositor;
+    pub fn wlr_text_input_manager_v3_create( wl_display: *mut wl_display, ) -> *mut wlr_text_input_manager_v3;
+    pub fn wlr_text_input_v3_send_enter( text_input: *mut wlr_text_input_v3, wlr_surface: *mut wlr_surface, );
+    pub fn wlr_text_input_v3_send_leave(text_input: *mut wlr_text_input_v3);
+    pub fn wlr_text_input_v3_send_preedit_string( text_input: *mut wlr_text_input_v3, text: *const c_char, cursor_begin: i32, cursor_end: i32, );
+    pub fn wlr_text_input_v3_send_commit_string( text_input: *mut wlr_text_input_v3, text: *const c_char, );
+    pub fn wlr_text_input_v3_send_delete_surrounding_text( text_input: *mut wlr_text_input_v3, before_length: u32, after_length: u32, );
+    pub fn wlr_text_input_v3_send_done(text_input: *mut wlr_text_input_v3);
+    pub fn wlr_viewporter_create(display: *mut wl_display) -> *mut wlr_viewporter;
+    pub fn wlr_virtual_keyboard_manager_v1_create( display: *mut wl_display, ) -> *mut wlr_virtual_keyboard_manager_v1;
+    pub fn wlr_input_device_get_virtual_keyboard( wlr_dev: *mut wlr_input_device, ) -> *mut wlr_virtual_keyboard_v1;
+    pub fn wlr_virtual_pointer_manager_v1_create( display: *mut wl_display, ) -> *mut wlr_virtual_pointer_manager_v1;
+    pub fn wlr_xcursor_image_get_buffer(image: *mut wlr_xcursor_image) -> *mut wlr_buffer;
+    pub fn wlr_xcursor_manager_create( name: *const c_char, size: u32, ) -> *mut wlr_xcursor_manager;
+    pub fn wlr_xcursor_manager_destroy(manager: *mut wlr_xcursor_manager);
+    pub fn wlr_xcursor_manager_get_xcursor( manager: *mut wlr_xcursor_manager, name: *const c_char, scale: f32, ) -> *mut wlr_xcursor;
+    pub fn wlr_xdg_activation_v1_create(display: *mut wl_display) -> *mut wlr_xdg_activation_v1;
+    pub fn wlr_xdg_shell_create(display: *mut wl_display, version: u32) -> *mut wlr_xdg_shell;
+    pub fn wlr_xdg_toplevel_set_size( toplevel: *mut wlr_xdg_toplevel, width: i32, height: i32, ) -> u32;
+    pub fn wlr_xdg_toplevel_set_activated(toplevel: *mut wlr_xdg_toplevel, activated: bool) -> u32;
+    pub fn wlr_xdg_toplevel_set_maximized(toplevel: *mut wlr_xdg_toplevel, maximized: bool) -> u32;
+    pub fn wlr_xdg_toplevel_set_fullscreen( toplevel: *mut wlr_xdg_toplevel, fullscreen: bool, ) -> u32;
+    pub fn wlr_xdg_toplevel_set_tiled(toplevel: *mut wlr_xdg_toplevel, tiled_edges: u32) -> u32;
+    pub fn wlr_xdg_toplevel_set_bounds( toplevel: *mut wlr_xdg_toplevel, width: i32, height: i32, ) -> u32;
+    pub fn wlr_xdg_toplevel_set_wm_capabilities(toplevel: *mut wlr_xdg_toplevel, caps: u32) -> u32;
+    pub fn wlr_xdg_toplevel_set_suspended(toplevel: *mut wlr_xdg_toplevel, suspended: bool) -> u32;
+    pub fn wlr_xdg_toplevel_send_close(toplevel: *mut wlr_xdg_toplevel);
+    pub fn wlr_xdg_popup_destroy(popup: *mut wlr_xdg_popup);
+    pub fn wlr_xdg_positioner_rules_get_geometry( rules: *const wlr_xdg_positioner_rules, box_: *mut wlr_box, );
+    pub fn wlr_xdg_positioner_rules_unconstrain_box( rules: *const wlr_xdg_positioner_rules, constraint: *const wlr_box, box_: *mut wlr_box, );
+    pub fn wlr_xdg_popup_unconstrain_from_box( popup: *mut wlr_xdg_popup, toplevel_space_box: *const wlr_box, );
+    pub fn wlr_xdg_surface_try_from_wlr_surface(surface: *mut wlr_surface) -> *mut wlr_xdg_surface;
+    pub fn wlr_xdg_toplevel_try_from_wlr_surface( surface: *mut wlr_surface, ) -> *mut wlr_xdg_toplevel;
+    pub fn wlr_xdg_popup_try_from_wlr_surface(surface: *mut wlr_surface) -> *mut wlr_xdg_popup;
+    pub fn wlr_xdg_surface_schedule_configure(surface: *mut wlr_xdg_surface) -> u32;
+    pub fn wlr_xdg_decoration_manager_v1_create( display: *mut wl_display, ) -> *mut wlr_xdg_decoration_manager_v1;
+    pub fn wlr_xdg_toplevel_decoration_v1_set_mode( decoration: *mut wlr_xdg_toplevel_decoration_v1, mode: wlr_xdg_toplevel_decoration_v1_mode, ) -> u32;
+    pub fn wlr_xdg_output_manager_v1_create( display: *mut wl_display, layout: *mut wlr_output_layout, ) -> *mut wlr_xdg_output_manager_v1;
+    pub fn wlr_log_init(verbosity: wlr_log_importance, callback: wlr_log_func_t);
+    pub fn wlr_region_confine( region: *const pixman_region32_t, x1: f64, y1: f64, x2: f64, y2: f64, x2_out: *mut f64, y2_out: *mut f64, ) -> bool;
+    pub fn wlr_xwayland_create( wl_display: *mut wl_display, compositor: *mut wlr_compositor, lazy: bool, ) -> *mut wlr_xwayland;
+    pub fn wlr_xwayland_destroy(wlr_xwayland: *mut wlr_xwayland);
+    pub fn wlr_xwayland_set_cursor( wlr_xwayland: *mut wlr_xwayland, buffer: *mut wlr_buffer, hotspot_x: i32, hotspot_y: i32, );
+    pub fn wlr_xwayland_surface_activate(surface: *mut wlr_xwayland_surface, activated: bool);
+    pub fn wlr_xwayland_surface_configure( surface: *mut wlr_xwayland_surface, x: i16, y: i16, width: u16, height: u16, );
+    pub fn wlr_xwayland_surface_close(surface: *mut wlr_xwayland_surface);
+    pub fn wlr_xwayland_surface_set_maximized( surface: *mut wlr_xwayland_surface, maximized_horz: bool, maximized_vert: bool, );
+    pub fn wlr_xwayland_surface_set_fullscreen( surface: *mut wlr_xwayland_surface, fullscreen: bool, );
+    pub fn wlr_xwayland_set_seat(xwayland: *mut wlr_xwayland, seat: *mut wlr_seat);
+    pub fn wlr_xwayland_surface_try_from_wlr_surface( surface: *mut wlr_surface, ) -> *mut wlr_xwayland_surface;
+    pub fn wlr_xwayland_surface_has_window_type( xsurface: *const wlr_xwayland_surface, window_type: wlr_xwayland_net_wm_window_type, ) -> bool;
+    pub fn wlr_xwayland_surface_override_redirect_wants_focus( xsurface: *const wlr_xwayland_surface, ) -> bool;
+    pub fn wlr_xwayland_surface_icccm_input_model( xsurface: *const wlr_xwayland_surface, ) -> wlr_xwayland_icccm_input_model;
+}
+pub type _bindgen_ty_2 = u32;
+pub type c_char = i8;
+#[repr(C)]
+pub struct c_void(u8);
+pub type libinput = u8;
+pub type libinput_config_accel_profile = u32;
+pub type libinput_config_click_method = u32;
+pub type libinput_config_drag_lock_state = u32;
+pub type libinput_config_drag_state = u32;
+pub type libinput_config_dwt_state = u32;
+pub type libinput_config_middle_emulation_state = u32;
+pub type libinput_config_scroll_method = u32;
+pub type libinput_config_send_events_mode = u32;
+pub type libinput_config_status = u32;
+pub type libinput_config_tap_button_map = u32;
+pub type libinput_config_tap_state = u32;
+pub type libinput_device = u8;
+pub type pid_t = __pid_t;
+pub type __pid_t = i32;
+pub type pixman_region32_t = pixman_region32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct pixman_region32 {
+    pub _pad0: [u8; 16],
+    pub data: *mut pixman_region32_data_t,
+}
+pub type pixman_region32_data_t = pixman_region32_data;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct pixman_region32_data {
+    pub size: i64,
+    pub _pad8: [u8; 8],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct timespec {
+    pub tv_sec: __time_t,
+    pub tv_nsec: __syscall_slong_t,
+}
+pub type __syscall_slong_t = i64;
+pub type __time_t = i64;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wl_client {
+    pub _opaque: u8,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wl_display {
+    pub _opaque: u8,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wl_event_loop {
+    pub _opaque: u8,
+}
+pub type wl_event_loop_fd_func_t = Option< unsafe extern "C" fn( fd: i32, mask: u32, data: *mut c_void, ) -> i32, >;
+pub type wl_event_loop_signal_func_t = Option< unsafe extern "C" fn( signal_number: i32, data: *mut c_void, ) -> i32, >;
+pub type wl_event_loop_timer_func_t = Option< unsafe extern "C" fn(data: *mut c_void) -> i32, >;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wl_event_source {
+    pub _opaque: u8,
+}
+pub type wl_keyboard_key_state = u32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wl_list {
+    pub prev: *mut wl_list,
+    pub next: *mut wl_list,
+}
+impl Default for wl_list { fn default() -> Self { unsafe { std::mem::zeroed() } } }
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wl_listener {
+    pub link: wl_list,
+    pub notify: wl_notify_func_t,
+}
+pub type wl_notify_func_t = Option< unsafe extern "C" fn(listener: *mut wl_listener, data: *mut c_void), >;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wl_output {
+    pub _opaque: u8,
+}
+pub type wl_output_transform = u32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wl_pointer {
+    pub _opaque: u8,
+}
+pub type wl_pointer_axis = u32;
+pub type wl_pointer_axis_relative_direction = u32;
+pub type wl_pointer_axis_source = u32;
+pub type wl_pointer_button_state = u32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wl_resource {
+    pub object: wl_object,
+    pub destroy: wl_resource_destroy_func_t,
+    pub link: wl_list,
+    pub _pad48: [u8; 16],
+    pub client: *mut wl_client,
+    pub data: *mut c_void,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wl_object {
+    pub interface: *const wl_interface,
+    pub implementation: *const c_void,
+    pub id: u32,
+    pub _pad20: [u8; 4],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wl_interface {
+    pub name: *const c_char,
+    pub version: i32,
+    pub _pad12: [u8; 20],
+    pub events: *const wl_message,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wl_message {
+    pub name: *const c_char,
+    pub _pad8: [u8; 8],
+    pub types: *mut *const wl_interface,
+}
+pub type wl_resource_destroy_func_t = Option<unsafe extern "C" fn(resource: *mut wl_resource)>;
+pub type wl_seat_capability = u32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wl_signal {
+    pub listener_list: wl_list,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_allocator {
+    pub _pad0: [u8; 16],
+    pub events: wlr_allocator__bindgen_ty_1,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_allocator__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_alpha_modifier_v1 {
+    pub global: *mut wl_global,
+    pub _pad8: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wl_global {
+    pub _opaque: u8,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_backend {
+    pub _pad0: [u8; 12],
+    pub features: wlr_backend__bindgen_ty_1,
+    pub _pad13: [u8; 3],
+    pub events: wlr_backend__bindgen_ty_2,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_backend__bindgen_ty_1 {
+    pub timeline: bool,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_backend__bindgen_ty_2 {
+    pub destroy: wl_signal,
+    pub new_input: wl_signal,
+    pub new_output: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_backend_output_state {
+    pub output: *mut wlr_output,
+    pub base: wlr_output_state,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_box {
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+}
+impl Default for wlr_box { fn default() -> Self { unsafe { std::mem::zeroed() } } }
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_buffer {
+    pub _pad0: [u8; 8],
+    pub width: i32,
+    pub height: i32,
+    pub _pad16: [u8; 24],
+    pub events: wlr_buffer__bindgen_ty_1,
+    pub _pad72: [u8; 16],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_buffer__bindgen_ty_1 {
+    pub destroy: wl_signal,
+    pub release: wl_signal,
+}
+pub type wlr_buffer_cap = u32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_compositor {
+    pub global: *mut wl_global,
+    pub renderer: *mut wlr_renderer,
+    pub events: wlr_compositor__bindgen_ty_1,
+    pub _pad48: [u8; 48],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_compositor__bindgen_ty_1 {
+    pub new_surface: wl_signal,
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_cursor {
+    pub state: *mut wlr_cursor_state,
+    pub x: f64,
+    pub y: f64,
+    pub events: wlr_cursor__bindgen_ty_1,
+    pub data: *mut c_void,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_cursor__bindgen_ty_1 {
+    pub motion: wl_signal,
+    pub motion_absolute: wl_signal,
+    pub button: wl_signal,
+    pub axis: wl_signal,
+    pub frame: wl_signal,
+    pub swipe_begin: wl_signal,
+    pub swipe_update: wl_signal,
+    pub swipe_end: wl_signal,
+    pub pinch_begin: wl_signal,
+    pub pinch_update: wl_signal,
+    pub pinch_end: wl_signal,
+    pub _pad176: [u8; 32],
+    pub touch_up: wl_signal,
+    pub touch_down: wl_signal,
+    pub touch_motion: wl_signal,
+    pub touch_cancel: wl_signal,
+    pub touch_frame: wl_signal,
+    pub _pad288: [u8; 64],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_cursor_shape_manager_v1 {
+    pub global: *mut wl_global,
+    pub events: wlr_cursor_shape_manager_v1__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad48: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_cursor_shape_manager_v1__bindgen_ty_1 {
+    pub request_set_shape: wl_signal,
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_cursor_shape_manager_v1_request_set_shape_event {
+    pub seat_client: *mut wlr_seat_client,
+    pub _pad8: [u8; 16],
+    pub serial: u32,
+    pub shape: wp_cursor_shape_device_v1_shape,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_cursor_state {
+    pub _opaque: u8,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_data_control_manager_v1 {
+    pub global: *mut wl_global,
+    pub devices: wl_list,
+    pub events: wlr_data_control_manager_v1__bindgen_ty_1,
+    pub _pad56: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_data_control_manager_v1__bindgen_ty_1 {
+    pub destroy: wl_signal,
+    pub _pad16: [u8; 16],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_data_device_manager {
+    pub global: *mut wl_global,
+    pub _pad8: [u8; 16],
+    pub events: wlr_data_device_manager__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad48: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_data_device_manager__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_data_source {
+    pub _pad0: [u8; 32],
+    pub actions: i32,
+    pub _pad36: [u8; 12],
+    pub events: wlr_data_source__bindgen_ty_1,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_data_source__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+pub type wlr_direction = u32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_drag {
+    pub _pad0: [u8; 8],
+    pub keyboard_grab: wlr_seat_keyboard_grab,
+    pub _pad32: [u8; 48],
+    pub seat: *mut wlr_seat,
+    pub seat_client: *mut wlr_seat_client,
+    pub _pad96: [u8; 8],
+    pub icon: *mut wlr_drag_icon,
+    pub focus: *mut wlr_surface,
+    pub source: *mut wlr_data_source,
+    pub started: bool,
+    pub _pad129: [u8; 7],
+    pub touch_id: i32,
+    pub _pad140: [u8; 4],
+    pub events: wlr_drag__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad216: [u8; 96],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_drag__bindgen_ty_1 {
+    pub focus: wl_signal,
+    pub motion: wl_signal,
+    pub drop: wl_signal,
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_drag_icon {
+    pub drag: *mut wlr_drag,
+    pub surface: *mut wlr_surface,
+    pub events: wlr_drag_icon__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad40: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_drag_icon__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_drm {
+    pub global: *mut wl_global,
+    pub events: wlr_drm__bindgen_ty_1,
+    pub _pad24: [u8; 56],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_drm__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_drm_format_set {
+    pub len: usize,
+    pub _pad8: [u8; 8],
+    pub formats: *mut wlr_drm_format,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_drm_format {
+    pub format: u32,
+    pub _pad4: [u8; 4],
+    pub len: usize,
+    pub _pad16: [u8; 8],
+    pub modifiers: *mut u64,
+}
+pub type wlr_edges = u32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_export_dmabuf_manager_v1 {
+    pub global: *mut wl_global,
+    pub _pad8: [u8; 16],
+    pub events: wlr_export_dmabuf_manager_v1__bindgen_ty_1,
+    pub _pad40: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_export_dmabuf_manager_v1__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_ext_data_control_manager_v1 {
+    pub global: *mut wl_global,
+    pub devices: wl_list,
+    pub events: wlr_ext_data_control_manager_v1__bindgen_ty_1,
+    pub _pad56: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_ext_data_control_manager_v1__bindgen_ty_1 {
+    pub destroy: wl_signal,
+    pub _pad16: [u8; 16],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_ext_foreign_toplevel_handle_v1 {
+    pub list: *mut wlr_ext_foreign_toplevel_list_v1,
+    pub resources: wl_list,
+    pub link: wl_list,
+    pub title: *mut c_char,
+    pub app_id: *mut c_char,
+    pub _pad56: [u8; 8],
+    pub events: wlr_ext_foreign_toplevel_handle_v1__bindgen_ty_1,
+    pub data: *mut c_void,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_ext_foreign_toplevel_handle_v1__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_ext_foreign_toplevel_handle_v1_state {
+    pub title: *const c_char,
+    pub app_id: *const c_char,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_ext_foreign_toplevel_image_capture_source_manager_v1 {
+    pub global: *mut wl_global,
+    pub events: wlr_ext_foreign_toplevel_image_capture_source_manager_v1__bindgen_ty_1,
+    pub _pad40: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_ext_foreign_toplevel_image_capture_source_manager_v1__bindgen_ty_1 {
+    pub destroy: wl_signal,
+    pub new_request: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_ext_foreign_toplevel_image_capture_source_manager_v1_request {
+    pub toplevel_handle: *mut wlr_ext_foreign_toplevel_handle_v1,
+    pub client: *mut wl_client,
+    pub _pad16: [u8; 8],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_ext_foreign_toplevel_list_v1 {
+    pub global: *mut wl_global,
+    pub resources: wl_list,
+    pub _pad24: [u8; 16],
+    pub events: wlr_ext_foreign_toplevel_list_v1__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad64: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_ext_foreign_toplevel_list_v1__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_ext_image_capture_source_v1 {
+    pub _pad0: [u8; 8],
+    pub resources: wl_list,
+    pub width: u32,
+    pub height: u32,
+    pub _pad32: [u8; 48],
+    pub events: wlr_ext_image_capture_source_v1__bindgen_ty_1,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_ext_image_capture_source_v1__bindgen_ty_1 {
+    pub _pad0: [u8; 16],
+    pub frame: wl_signal,
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_ext_image_copy_capture_manager_v1 {
+    pub global: *mut wl_global,
+    pub events: wlr_ext_image_copy_capture_manager_v1__bindgen_ty_1,
+    pub _pad24: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_ext_image_copy_capture_manager_v1__bindgen_ty_1 {
+    pub _pad0: [u8; 16],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_ext_output_image_capture_source_manager_v1 {
+    pub global: *mut wl_global,
+    pub _pad8: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_fbox {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_fractional_scale_manager_v1 {
+    pub global: *mut wl_global,
+    pub events: wlr_fractional_scale_manager_v1__bindgen_ty_1,
+    pub _pad24: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_fractional_scale_manager_v1__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_gamma_control_manager_v1 {
+    pub global: *mut wl_global,
+    pub _pad8: [u8; 24],
+    pub events: wlr_gamma_control_manager_v1__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad72: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_gamma_control_manager_v1__bindgen_ty_1 {
+    pub destroy: wl_signal,
+    pub _pad16: [u8; 16],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_idle_inhibit_manager_v1 {
+    pub inhibitors: wl_list,
+    pub global: *mut wl_global,
+    pub events: wlr_idle_inhibit_manager_v1__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad64: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_idle_inhibit_manager_v1__bindgen_ty_1 {
+    pub new_inhibitor: wl_signal,
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_idle_inhibitor_v1 {
+    pub surface: *mut wlr_surface,
+    pub resource: *mut wl_resource,
+    pub link: wl_list,
+    pub events: wlr_idle_inhibitor_v1__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad56: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_idle_inhibitor_v1__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_idle_notifier_v1 {
+    pub global: *mut wl_global,
+    pub _pad8: [u8; 48],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_input_device {
+    pub type_: wlr_input_device_type,
+    pub _pad4: [u8; 4],
+    pub name: *mut c_char,
+    pub events: wlr_input_device__bindgen_ty_1,
+    pub data: *mut c_void,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_input_device__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+pub type wlr_input_device_type = u32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_input_method_keyboard_grab_v2 {
+    pub resource: *mut wl_resource,
+    pub input_method: *mut wlr_input_method_v2,
+    pub keyboard: *mut wlr_keyboard,
+    pub events: wlr_input_method_keyboard_grab_v2__bindgen_ty_1,
+    pub _pad40: [u8; 72],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_input_method_keyboard_grab_v2__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_input_method_manager_v2 {
+    pub global: *mut wl_global,
+    pub _pad8: [u8; 16],
+    pub events: wlr_input_method_manager_v2__bindgen_ty_1,
+    pub _pad56: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_input_method_manager_v2__bindgen_ty_1 {
+    pub new_input_method: wl_signal,
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_input_method_v2 {
+    pub resource: *mut wl_resource,
+    pub seat: *mut wlr_seat,
+    pub seat_client: *mut wlr_seat_client,
+    pub pending: wlr_input_method_v2_state,
+    pub current: wlr_input_method_v2_state,
+    pub active: bool,
+    pub _pad89: [u8; 23],
+    pub keyboard_grab: *mut wlr_input_method_keyboard_grab_v2,
+    pub link: wl_list,
+    pub events: wlr_input_method_v2__bindgen_ty_1,
+    pub _pad200: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_input_method_v2__bindgen_ty_1 {
+    pub commit: wl_signal,
+    pub new_popup_surface: wl_signal,
+    pub grab_keyboard: wl_signal,
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_input_method_v2_state {
+    pub preedit: wlr_input_method_v2_preedit_string,
+    pub commit_text: *mut c_char,
+    pub delete: wlr_input_method_v2_delete_surrounding_text,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_input_method_v2_delete_surrounding_text {
+    pub before_length: u32,
+    pub after_length: u32,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_input_method_v2_preedit_string {
+    pub text: *mut c_char,
+    pub cursor_begin: i32,
+    pub cursor_end: i32,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_input_popup_surface_v2 {
+    pub resource: *mut wl_resource,
+    pub input_method: *mut wlr_input_method_v2,
+    pub link: wl_list,
+    pub surface: *mut wlr_surface,
+    pub events: wlr_input_popup_surface_v2__bindgen_ty_1,
+    pub data: *mut c_void,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_input_popup_surface_v2__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_keyboard {
+    pub base: wlr_input_device,
+    pub _pad40: [u8; 8],
+    pub group: *mut wlr_keyboard_group,
+    pub _pad56: [u8; 24],
+    pub keymap: *mut xkb_keymap,
+    pub xkb_state: *mut xkb_state,
+    pub _pad96: [u8; 20],
+    pub mod_indexes: [xkb_mod_index_t; 8usize],
+    pub _pad148: [u8; 4],
+    pub keycodes: [u32; 32usize],
+    pub num_keycodes: usize,
+    pub modifiers: wlr_keyboard_modifiers,
+    pub repeat_info: wlr_keyboard__bindgen_ty_1,
+    pub events: wlr_keyboard__bindgen_ty_2,
+    pub data: *mut c_void,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_keyboard__bindgen_ty_1 {
+    pub rate: i32,
+    pub delay: i32,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_keyboard__bindgen_ty_2 {
+    pub key: wl_signal,
+    pub modifiers: wl_signal,
+    pub keymap: wl_signal,
+    pub repeat_info: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_keyboard_group {
+    pub keyboard: wlr_keyboard,
+    pub devices: wl_list,
+    pub keys: wl_list,
+    pub events: wlr_keyboard_group__bindgen_ty_1,
+    pub data: *mut c_void,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_keyboard_group__bindgen_ty_1 {
+    pub enter: wl_signal,
+    pub leave: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_keyboard_key_event {
+    pub time_msec: u32,
+    pub keycode: u32,
+    pub _pad8: [u8; 4],
+    pub state: wl_keyboard_key_state,
+}
+pub type wlr_keyboard_modifier = u32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_keyboard_modifiers {
+    pub depressed: xkb_mod_mask_t,
+    pub _pad4: [u8; 4],
+    pub locked: xkb_mod_mask_t,
+    pub group: xkb_layout_index_t,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_layer_shell_v1 {
+    pub global: *mut wl_global,
+    pub events: wlr_layer_shell_v1__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad48: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_layer_shell_v1__bindgen_ty_1 {
+    pub new_surface: wl_signal,
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_layer_surface_v1 {
+    pub surface: *mut wlr_surface,
+    pub output: *mut wlr_output,
+    pub resource: *mut wl_resource,
+    pub shell: *mut wlr_layer_shell_v1,
+    pub popups: wl_list,
+    pub _pad48: [u8; 8],
+    pub configured: bool,
+    pub _pad57: [u8; 23],
+    pub current: wlr_layer_surface_v1_state,
+    pub pending: wlr_layer_surface_v1_state,
+    pub initialized: bool,
+    pub initial_commit: bool,
+    pub _pad202: [u8; 6],
+    pub events: wlr_layer_surface_v1__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad248: [u8; 40],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_layer_surface_v1__bindgen_ty_1 {
+    pub destroy: wl_signal,
+    pub new_popup: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_layer_surface_v1_state {
+    pub committed: u32,
+    pub anchor: u32,
+    pub exclusive_zone: i32,
+    pub _pad12: [u8; 16],
+    pub keyboard_interactive: zwlr_layer_surface_v1_keyboard_interactivity,
+    pub _pad32: [u8; 8],
+    pub layer: zwlr_layer_shell_v1_layer,
+    pub _pad44: [u8; 16],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_linux_dmabuf_v1 {
+    pub global: *mut wl_global,
+    pub events: wlr_linux_dmabuf_v1__bindgen_ty_1,
+    pub _pad24: [u8; 96],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_linux_dmabuf_v1__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_linux_drm_syncobj_manager_v1 {
+    pub global: *mut wl_global,
+    pub _pad8: [u8; 32],
+}
+pub type wlr_log_func_t = Option< unsafe extern "C" fn( importance: wlr_log_importance, fmt: *const c_char, args: *mut __va_list_tag, ), >;
+pub type __va_list_tag = u8;
+pub type wlr_log_importance = u32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_output {
+    pub _pad0: [u8; 8],
+    pub backend: *mut wlr_backend,
+    pub event_loop: *mut wl_event_loop,
+    pub global: *mut wl_global,
+    pub resources: wl_list,
+    pub name: *mut c_char,
+    pub _pad56: [u8; 8],
+    pub make: *mut c_char,
+    pub model: *mut c_char,
+    pub serial: *mut c_char,
+    pub _pad88: [u8; 16],
+    pub modes: wl_list,
+    pub _pad120: [u8; 8],
+    pub width: i32,
+    pub height: i32,
+    pub refresh: i32,
+    pub _pad140: [u8; 8],
+    pub enabled: bool,
+    pub _pad149: [u8; 3],
+    pub scale: f32,
+    pub _pad156: [u8; 4],
+    pub transform: wl_output_transform,
+    pub _pad164: [u8; 28],
+    pub events: wlr_output__bindgen_ty_1,
+    pub _pad352: [u8; 24],
+    pub cursors: wl_list,
+    pub _pad392: [u8; 32],
+    pub layers: wl_list,
+    pub allocator: *mut wlr_allocator,
+    pub renderer: *mut wlr_renderer,
+    pub swapchain: *mut wlr_swapchain,
+    pub _pad464: [u8; 16],
+    pub data: *mut c_void,
+    pub _pad488: [u8; 136],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_output__bindgen_ty_1 {
+    pub frame: wl_signal,
+    pub _pad16: [u8; 48],
+    pub commit: wl_signal,
+    pub present: wl_signal,
+    pub bind: wl_signal,
+    pub _pad112: [u8; 16],
+    pub request_state: wl_signal,
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_output_configuration_head_v1 {
+    pub state: wlr_output_head_v1_state,
+    pub config: *mut wlr_output_configuration_v1,
+    pub link: wl_list,
+    pub resource: *mut wl_resource,
+    pub _pad88: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_output_configuration_v1 {
+    pub heads: wl_list,
+    pub manager: *mut wlr_output_manager_v1,
+    pub serial: u32,
+    pub _pad28: [u8; 4],
+    pub resource: *mut wl_resource,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_output_event_request_state {
+    pub output: *mut wlr_output,
+    pub state: *const wlr_output_state,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_output_head_v1_state {
+    pub output: *mut wlr_output,
+    pub enabled: bool,
+    pub _pad9: [u8; 7],
+    pub mode: *mut wlr_output_mode,
+    pub _pad24: [u8; 12],
+    pub x: i32,
+    pub y: i32,
+    pub transform: wl_output_transform,
+    pub scale: f32,
+    pub _pad52: [u8; 4],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_output_layout {
+    pub outputs: wl_list,
+    pub display: *mut wl_display,
+    pub events: wlr_output_layout__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad80: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_output_layout__bindgen_ty_1 {
+    pub add: wl_signal,
+    pub change: wl_signal,
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_output_layout_output {
+    pub layout: *mut wlr_output_layout,
+    pub output: *mut wlr_output,
+    pub x: i32,
+    pub y: i32,
+    pub link: wl_list,
+    pub _pad40: [u8; 8],
+    pub events: wlr_output_layout_output__bindgen_ty_1,
+    pub _pad64: [u8; 56],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_output_layout_output__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_output_manager_v1 {
+    pub display: *mut wl_display,
+    pub global: *mut wl_global,
+    pub resources: wl_list,
+    pub heads: wl_list,
+    pub serial: u32,
+    pub _pad52: [u8; 4],
+    pub events: wlr_output_manager_v1__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad112: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_output_manager_v1__bindgen_ty_1 {
+    pub apply: wl_signal,
+    pub test: wl_signal,
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_output_mode {
+    pub width: i32,
+    pub height: i32,
+    pub refresh: i32,
+    pub preferred: bool,
+    pub _pad13: [u8; 11],
+    pub link: wl_list,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_output_power_manager_v1 {
+    pub global: *mut wl_global,
+    pub _pad8: [u8; 16],
+    pub events: wlr_output_power_manager_v1__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad64: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_output_power_manager_v1__bindgen_ty_1 {
+    pub set_mode: wl_signal,
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_output_power_v1_set_mode_event {
+    pub output: *mut wlr_output,
+    pub mode: zwlr_output_power_v1_mode,
+    pub _pad12: [u8; 4],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_output_state {
+    pub committed: u32,
+    pub _pad4: [u8; 28],
+    pub enabled: bool,
+    pub _pad33: [u8; 3],
+    pub scale: f32,
+    pub transform: wl_output_transform,
+    pub _pad44: [u8; 12],
+    pub buffer: *mut wlr_buffer,
+    pub _pad64: [u8; 56],
+    pub mode: *mut wlr_output_mode,
+    pub _pad128: [u8; 16],
+    pub layers: *mut wlr_output_layer_state,
+    pub _pad152: [u8; 56],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_output_layer_state {
+    pub _pad0: [u8; 1],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_output_swapchain_manager {
+    pub backend: *mut wlr_backend,
+    pub _pad8: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_pointer {
+    pub base: wlr_input_device,
+    pub _pad40: [u8; 80],
+    pub button_count: usize,
+    pub events: wlr_pointer__bindgen_ty_1,
+    pub data: *mut c_void,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_pointer__bindgen_ty_1 {
+    pub motion: wl_signal,
+    pub motion_absolute: wl_signal,
+    pub button: wl_signal,
+    pub axis: wl_signal,
+    pub frame: wl_signal,
+    pub swipe_begin: wl_signal,
+    pub swipe_update: wl_signal,
+    pub swipe_end: wl_signal,
+    pub pinch_begin: wl_signal,
+    pub pinch_update: wl_signal,
+    pub pinch_end: wl_signal,
+    pub _pad176: [u8; 32],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_pointer_axis_event {
+    pub pointer: *mut wlr_pointer,
+    pub time_msec: u32,
+    pub source: wl_pointer_axis_source,
+    pub orientation: wl_pointer_axis,
+    pub relative_direction: wl_pointer_axis_relative_direction,
+    pub delta: f64,
+    pub delta_discrete: i32,
+    pub _pad36: [u8; 4],
+}
+impl Default for wlr_pointer_axis_event { fn default() -> Self { unsafe { std::mem::zeroed() } } }
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_pointer_button_event {
+    pub pointer: *mut wlr_pointer,
+    pub time_msec: u32,
+    pub button: u32,
+    pub state: wl_pointer_button_state,
+    pub _pad20: [u8; 4],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_pointer_constraint_v1 {
+    pub pointer_constraints: *mut wlr_pointer_constraints_v1,
+    pub resource: *mut wl_resource,
+    pub surface: *mut wlr_surface,
+    pub seat: *mut wlr_seat,
+    pub _pad32: [u8; 4],
+    pub type_: wlr_pointer_constraint_v1_type,
+    pub region: pixman_region32_t,
+    pub current: wlr_pointer_constraint_v1_state,
+    pub pending: wlr_pointer_constraint_v1_state,
+    pub link: wl_list,
+    pub events: wlr_pointer_constraint_v1__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad232: [u8; 96],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_pointer_constraint_v1__bindgen_ty_1 {
+    pub _pad0: [u8; 16],
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_pointer_constraint_v1_state {
+    pub committed: u32,
+    pub _pad4: [u8; 4],
+    pub region: pixman_region32_t,
+    pub cursor_hint: wlr_pointer_constraint_v1_state__bindgen_ty_1,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_pointer_constraint_v1_state__bindgen_ty_1 {
+    pub enabled: bool,
+    pub _pad1: [u8; 7],
+    pub x: f64,
+    pub y: f64,
+}
+pub type wlr_pointer_constraint_v1_type = u32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_pointer_constraints_v1 {
+    pub global: *mut wl_global,
+    pub constraints: wl_list,
+    pub events: wlr_pointer_constraints_v1__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad64: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_pointer_constraints_v1__bindgen_ty_1 {
+    pub destroy: wl_signal,
+    pub new_constraint: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_pointer_motion_absolute_event {
+    pub pointer: *mut wlr_pointer,
+    pub time_msec: u32,
+    pub _pad12: [u8; 4],
+    pub x: f64,
+    pub y: f64,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_pointer_motion_event {
+    pub pointer: *mut wlr_pointer,
+    pub time_msec: u32,
+    pub _pad12: [u8; 4],
+    pub delta_x: f64,
+    pub delta_y: f64,
+    pub unaccel_dx: f64,
+    pub unaccel_dy: f64,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_pointer_pinch_begin_event {
+    pub pointer: *mut wlr_pointer,
+    pub time_msec: u32,
+    pub fingers: u32,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_pointer_pinch_end_event {
+    pub pointer: *mut wlr_pointer,
+    pub time_msec: u32,
+    pub cancelled: bool,
+    pub _pad13: [u8; 3],
+}
+impl Default for wlr_pointer_pinch_end_event { fn default() -> Self { unsafe { std::mem::zeroed() } } }
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_pointer_pinch_update_event {
+    pub pointer: *mut wlr_pointer,
+    pub time_msec: u32,
+    pub fingers: u32,
+    pub dx: f64,
+    pub dy: f64,
+    pub scale: f64,
+    pub _pad40: [u8; 8],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_pointer_swipe_begin_event {
+    pub pointer: *mut wlr_pointer,
+    pub time_msec: u32,
+    pub fingers: u32,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_pointer_swipe_end_event {
+    pub pointer: *mut wlr_pointer,
+    pub time_msec: u32,
+    pub cancelled: bool,
+    pub _pad13: [u8; 3],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_pointer_swipe_update_event {
+    pub pointer: *mut wlr_pointer,
+    pub time_msec: u32,
+    pub fingers: u32,
+    pub dx: f64,
+    pub dy: f64,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_presentation {
+    pub global: *mut wl_global,
+    pub events: wlr_presentation__bindgen_ty_1,
+    pub _pad24: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_presentation__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_primary_selection_source {
+    pub _pad0: [u8; 32],
+    pub events: wlr_primary_selection_source__bindgen_ty_1,
+    pub data: *mut c_void,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_primary_selection_source__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_primary_selection_v1_device_manager {
+    pub global: *mut wl_global,
+    pub devices: wl_list,
+    pub events: wlr_primary_selection_v1_device_manager__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad48: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_primary_selection_v1_device_manager__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_relative_pointer_manager_v1 {
+    pub global: *mut wl_global,
+    pub _pad8: [u8; 16],
+    pub events: wlr_relative_pointer_manager_v1__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad64: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_relative_pointer_manager_v1__bindgen_ty_1 {
+    pub destroy: wl_signal,
+    pub _pad16: [u8; 16],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_renderer {
+    pub _pad0: [u8; 8],
+    pub events: wlr_renderer__bindgen_ty_1,
+    pub features: wlr_renderer__bindgen_ty_2,
+    pub _pad43: [u8; 13],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_renderer__bindgen_ty_1 {
+    pub destroy: wl_signal,
+    pub lost: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_renderer__bindgen_ty_2 {
+    pub _pad0: [u8; 2],
+    pub timeline: bool,
+}
+pub type wlr_scale_filter_mode = u32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_scene {
+    pub tree: wlr_scene_tree,
+    pub outputs: wl_list,
+    pub _pad144: [u8; 136],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_scene_buffer {
+    pub node: wlr_scene_node,
+    pub buffer: *mut wlr_buffer,
+    pub events: wlr_scene_buffer__bindgen_ty_1,
+    pub point_accepts_input: wlr_scene_buffer_point_accepts_input_func_t,
+    pub _pad208: [u8; 8],
+    pub opacity: f32,
+    pub filter_mode: wlr_scale_filter_mode,
+    pub src_box: wlr_fbox,
+    pub dst_width: i32,
+    pub dst_height: i32,
+    pub transform: wl_output_transform,
+    pub _pad268: [u8; 188],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_scene_buffer__bindgen_ty_1 {
+    pub _pad0: [u8; 80],
+}
+pub type wlr_scene_buffer_iterator_func_t = Option< unsafe extern "C" fn( buffer: *mut wlr_scene_buffer, sx: i32, sy: i32, user_data: *mut c_void, ), >;
+pub type wlr_scene_buffer_point_accepts_input_func_t = Option< unsafe extern "C" fn(buffer: *mut wlr_scene_buffer, sx: *mut f64, sy: *mut f64) -> bool, >;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_scene_layer_surface_v1 {
+    pub tree: *mut wlr_scene_tree,
+    pub layer_surface: *mut wlr_layer_surface_v1,
+    pub _pad16: [u8; 96],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_scene_node {
+    pub type_: wlr_scene_node_type,
+    pub _pad4: [u8; 4],
+    pub parent: *mut wlr_scene_tree,
+    pub link: wl_list,
+    pub enabled: bool,
+    pub _pad33: [u8; 3],
+    pub x: i32,
+    pub y: i32,
+    pub _pad44: [u8; 4],
+    pub events: wlr_scene_node__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad72: [u8; 40],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_scene_node__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+pub type wlr_scene_node_type = u32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_scene_output {
+    pub output: *mut wlr_output,
+    pub link: wl_list,
+    pub scene: *mut wlr_scene,
+    pub _pad32: [u8; 72],
+    pub x: i32,
+    pub y: i32,
+    pub events: wlr_scene_output__bindgen_ty_1,
+    pub _pad128: [u8; 216],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_scene_output__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_scene_output_state_options {
+    pub timer: *mut wlr_scene_timer,
+    pub _pad8: [u8; 8],
+    pub swapchain: *mut wlr_swapchain,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_scene_rect {
+    pub node: wlr_scene_node,
+    pub width: i32,
+    pub height: i32,
+    pub color: [f32; 4usize],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_scene_surface {
+    pub buffer: *mut wlr_scene_buffer,
+    pub surface: *mut wlr_surface,
+    pub _pad16: [u8; 168],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_scene_timer {
+    pub _pad0: [u8; 16],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_scene_tree {
+    pub node: wlr_scene_node,
+    pub children: wl_list,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_screencopy_manager_v1 {
+    pub global: *mut wl_global,
+    pub _pad8: [u8; 16],
+    pub events: wlr_screencopy_manager_v1__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad48: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_screencopy_manager_v1__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_seat {
+    pub global: *mut wl_global,
+    pub display: *mut wl_display,
+    pub clients: wl_list,
+    pub name: *mut c_char,
+    pub capabilities: u32,
+    pub _pad44: [u8; 52],
+    pub drag: *mut wlr_drag,
+    pub _pad104: [u8; 32],
+    pub pointer_state: wlr_seat_pointer_state,
+    pub keyboard_state: wlr_seat_keyboard_state,
+    pub touch_state: wlr_seat_touch_state,
+    pub events: wlr_seat__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad960: [u8; 96],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_seat__bindgen_ty_1 {
+    pub _pad0: [u8; 96],
+    pub request_set_cursor: wl_signal,
+    pub request_set_selection: wl_signal,
+    pub _pad128: [u8; 16],
+    pub request_set_primary_selection: wl_signal,
+    pub _pad160: [u8; 16],
+    pub request_start_drag: wl_signal,
+    pub start_drag: wl_signal,
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_seat_client {
+    pub client: *mut wl_client,
+    pub seat: *mut wlr_seat,
+    pub link: wl_list,
+    pub resources: wl_list,
+    pub pointers: wl_list,
+    pub keyboards: wl_list,
+    pub touches: wl_list,
+    pub _pad96: [u8; 16],
+    pub events: wlr_seat_client__bindgen_ty_1,
+    pub _pad128: [u8; 1072],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_seat_client__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_seat_keyboard_grab {
+    pub interface: *const wlr_keyboard_grab_interface,
+    pub seat: *mut wlr_seat,
+    pub data: *mut c_void,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_keyboard_grab_interface {
+    pub _pad0: [u8; 32],
+    pub cancel: Option<unsafe extern "C" fn(grab: *mut wlr_seat_keyboard_grab)>,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_seat_keyboard_state {
+    pub seat: *mut wlr_seat,
+    pub keyboard: *mut wlr_keyboard,
+    pub focused_client: *mut wlr_seat_client,
+    pub focused_surface: *mut wlr_surface,
+    pub grab: *mut wlr_seat_keyboard_grab,
+    pub _pad40: [u8; 8],
+    pub events: wlr_seat_keyboard_state__bindgen_ty_1,
+    pub _pad64: [u8; 96],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_seat_keyboard_state__bindgen_ty_1 {
+    pub _pad0: [u8; 16],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_seat_pointer_request_set_cursor_event {
+    pub seat_client: *mut wlr_seat_client,
+    pub surface: *mut wlr_surface,
+    pub serial: u32,
+    pub hotspot_x: i32,
+    pub hotspot_y: i32,
+    pub _pad28: [u8; 4],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_seat_pointer_state {
+    pub seat: *mut wlr_seat,
+    pub focused_client: *mut wlr_seat_client,
+    pub focused_surface: *mut wlr_surface,
+    pub sx: f64,
+    pub sy: f64,
+    pub grab: *mut wlr_seat_pointer_grab,
+    pub _pad48: [u8; 272],
+    pub button_count: usize,
+    pub _pad328: [u8; 16],
+    pub events: wlr_seat_pointer_state__bindgen_ty_1,
+    pub _pad360: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_seat_pointer_grab {
+    pub interface: *const wlr_pointer_grab_interface,
+    pub seat: *mut wlr_seat,
+    pub data: *mut c_void,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_pointer_grab_interface {
+    pub _pad0: [u8; 40],
+    pub frame: Option<unsafe extern "C" fn(grab: *mut wlr_seat_pointer_grab)>,
+    pub cancel: Option<unsafe extern "C" fn(grab: *mut wlr_seat_pointer_grab)>,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_seat_pointer_state__bindgen_ty_1 {
+    pub _pad0: [u8; 16],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_seat_request_set_primary_selection_event {
+    pub source: *mut wlr_primary_selection_source,
+    pub serial: u32,
+    pub _pad12: [u8; 4],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_seat_request_set_selection_event {
+    pub source: *mut wlr_data_source,
+    pub serial: u32,
+    pub _pad12: [u8; 4],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_seat_request_start_drag_event {
+    pub drag: *mut wlr_drag,
+    pub origin: *mut wlr_surface,
+    pub serial: u32,
+    pub _pad20: [u8; 4],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_seat_touch_state {
+    pub seat: *mut wlr_seat,
+    pub touch_points: wl_list,
+    pub _pad24: [u8; 8],
+    pub grab: *mut wlr_seat_touch_grab,
+    pub _pad40: [u8; 8],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_seat_touch_grab {
+    pub interface: *const wlr_touch_grab_interface,
+    pub seat: *mut wlr_seat,
+    pub data: *mut c_void,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_server_decoration_manager {
+    pub global: *mut wl_global,
+    pub resources: wl_list,
+    pub decorations: wl_list,
+    pub _pad40: [u8; 8],
+    pub events: wlr_server_decoration_manager__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad88: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_server_decoration_manager__bindgen_ty_1 {
+    pub _pad0: [u8; 16],
+    pub destroy: wl_signal,
+}
+pub type wlr_server_decoration_manager_mode = u32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_session {
+    pub active: bool,
+    pub seat: [c_char; 256usize],
+    pub _pad257: [u8; 15],
+    pub mon: *mut udev_monitor,
+    pub _pad280: [u8; 24],
+    pub devices: wl_list,
+    pub event_loop: *mut wl_event_loop,
+    pub events: wlr_session__bindgen_ty_1,
+    pub _pad376: [u8; 24],
+}
+pub type udev_monitor = u8;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_session__bindgen_ty_1 {
+    pub active: wl_signal,
+    pub _pad16: [u8; 16],
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_session_lock_manager_v1 {
+    pub global: *mut wl_global,
+    pub events: wlr_session_lock_manager_v1__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad48: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_session_lock_manager_v1__bindgen_ty_1 {
+    pub new_lock: wl_signal,
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_session_lock_surface_v1 {
+    pub resource: *mut wl_resource,
+    pub link: wl_list,
+    pub output: *mut wlr_output,
+    pub surface: *mut wlr_surface,
+    pub configured: bool,
+    pub _pad41: [u8; 23],
+    pub current: wlr_session_lock_surface_v1_state,
+    pub pending: wlr_session_lock_surface_v1_state,
+    pub events: wlr_session_lock_surface_v1__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad112: [u8; 64],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_session_lock_surface_v1__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_session_lock_surface_v1_configure {
+    pub link: wl_list,
+    pub serial: u32,
+    pub width: u32,
+    pub height: u32,
+    pub _pad28: [u8; 4],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_session_lock_surface_v1_state {
+    pub width: u32,
+    pub height: u32,
+    pub _pad8: [u8; 4],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_session_lock_v1 {
+    pub resource: *mut wl_resource,
+    pub surfaces: wl_list,
+    pub events: wlr_session_lock_v1__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad80: [u8; 8],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_session_lock_v1__bindgen_ty_1 {
+    pub new_surface: wl_signal,
+    pub unlock: wl_signal,
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_single_pixel_buffer_manager_v1 {
+    pub global: *mut wl_global,
+    pub _pad8: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_subcompositor {
+    pub global: *mut wl_global,
+    pub events: wlr_subcompositor__bindgen_ty_1,
+    pub _pad24: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_subcompositor__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_surface {
+    pub resource: *mut wl_resource,
+    pub compositor: *mut wlr_compositor,
+    pub buffer: *mut wlr_client_buffer,
+    pub _pad24: [u8; 72],
+    pub current: wlr_surface_state,
+    pub pending: wlr_surface_state,
+    pub _pad672: [u8; 16],
+    pub mapped: bool,
+    pub _pad689: [u8; 7],
+    pub role: *const wlr_surface_role,
+    pub _pad704: [u8; 8],
+    pub events: wlr_surface__bindgen_ty_1,
+    pub _pad808: [u8; 32],
+    pub data: *mut c_void,
+    pub _pad848: [u8; 120],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_client_buffer {
+    pub base: wlr_buffer,
+    pub _pad88: [u8; 8],
+    pub source: *mut wlr_buffer,
+    pub _pad104: [u8; 56],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_surface__bindgen_ty_1 {
+    pub _pad0: [u8; 16],
+    pub commit: wl_signal,
+    pub map: wl_signal,
+    pub unmap: wl_signal,
+    pub _pad64: [u8; 16],
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_surface_role {
+    pub name: *const c_char,
+    pub _pad8: [u8; 16],
+    pub commit: Option<unsafe extern "C" fn(surface: *mut wlr_surface)>,
+    pub map: Option<unsafe extern "C" fn(surface: *mut wlr_surface)>,
+    pub unmap: Option<unsafe extern "C" fn(surface: *mut wlr_surface)>,
+    pub destroy: Option<unsafe extern "C" fn(surface: *mut wlr_surface)>,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_surface_state {
+    pub committed: u32,
+    pub _pad4: [u8; 4],
+    pub buffer: *mut wlr_buffer,
+    pub dx: i32,
+    pub dy: i32,
+    pub _pad24: [u8; 48],
+    pub opaque: pixman_region32_t,
+    pub input: pixman_region32_t,
+    pub transform: wl_output_transform,
+    pub scale: i32,
+    pub _pad128: [u8; 16],
+    pub width: i32,
+    pub height: i32,
+    pub _pad152: [u8; 136],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_swapchain {
+    pub allocator: *mut wlr_allocator,
+    pub width: i32,
+    pub height: i32,
+    pub format: wlr_drm_format,
+    pub slots: [wlr_swapchain_slot; 4usize],
+    pub _pad208: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_swapchain_slot {
+    pub buffer: *mut wlr_buffer,
+    pub _pad8: [u8; 32],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_text_input_manager_v3 {
+    pub global: *mut wl_global,
+    pub text_inputs: wl_list,
+    pub events: wlr_text_input_manager_v3__bindgen_ty_1,
+    pub _pad56: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_text_input_manager_v3__bindgen_ty_1 {
+    pub new_text_input: wl_signal,
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_text_input_v3 {
+    pub seat: *mut wlr_seat,
+    pub resource: *mut wl_resource,
+    pub focused_surface: *mut wlr_surface,
+    pub pending: wlr_text_input_v3_state,
+    pub current: wlr_text_input_v3_state,
+    pub _pad120: [u8; 5],
+    pub current_enabled: bool,
+    pub _pad126: [u8; 2],
+    pub active_features: u32,
+    pub _pad132: [u8; 4],
+    pub link: wl_list,
+    pub events: wlr_text_input_v3__bindgen_ty_1,
+    pub _pad216: [u8; 48],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_text_input_v3__bindgen_ty_1 {
+    pub enable: wl_signal,
+    pub commit: wl_signal,
+    pub disable: wl_signal,
+    pub destroy: wl_signal,
+}
+pub type wlr_text_input_v3_features = u32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_text_input_v3_state {
+    pub surrounding: wlr_text_input_v3_state__bindgen_ty_1,
+    pub text_change_cause: u32,
+    pub content_type: wlr_text_input_v3_state__bindgen_ty_2,
+    pub cursor_rectangle: wlr_box,
+    pub features: u32,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_text_input_v3_state__bindgen_ty_1 {
+    pub text: *mut c_char,
+    pub cursor: u32,
+    pub anchor: u32,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_text_input_v3_state__bindgen_ty_2 {
+    pub hint: u32,
+    pub purpose: u32,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_touch {
+    pub base: wlr_input_device,
+    pub _pad40: [u8; 32],
+    pub events: wlr_touch__bindgen_ty_1,
+    pub data: *mut c_void,
+}
+impl Default for wlr_touch { fn default() -> Self { unsafe { std::mem::zeroed() } } }
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_touch__bindgen_ty_1 {
+    pub down: wl_signal,
+    pub up: wl_signal,
+    pub motion: wl_signal,
+    pub cancel: wl_signal,
+    pub frame: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_touch_cancel_event {
+    pub touch: *mut wlr_touch,
+    pub time_msec: u32,
+    pub touch_id: i32,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_touch_down_event {
+    pub touch: *mut wlr_touch,
+    pub time_msec: u32,
+    pub touch_id: i32,
+    pub x: f64,
+    pub y: f64,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_touch_grab_interface {
+    pub _pad0: [u8; 32],
+    pub frame: Option<unsafe extern "C" fn(grab: *mut wlr_seat_touch_grab)>,
+    pub cancel: Option<unsafe extern "C" fn(grab: *mut wlr_seat_touch_grab)>,
+    pub _pad48: [u8; 16],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_touch_motion_event {
+    pub touch: *mut wlr_touch,
+    pub time_msec: u32,
+    pub touch_id: i32,
+    pub x: f64,
+    pub y: f64,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_touch_point {
+    pub touch_id: i32,
+    pub _pad4: [u8; 4],
+    pub surface: *mut wlr_surface,
+    pub client: *mut wlr_seat_client,
+    pub _pad24: [u8; 16],
+    pub sx: f64,
+    pub sy: f64,
+    pub events: wlr_touch_point__bindgen_ty_1,
+    pub link: wl_list,
+    pub _pad88: [u8; 72],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_touch_point__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_touch_up_event {
+    pub touch: *mut wlr_touch,
+    pub time_msec: u32,
+    pub touch_id: i32,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_viewporter {
+    pub global: *mut wl_global,
+    pub events: wlr_viewporter__bindgen_ty_1,
+    pub _pad24: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_viewporter__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_virtual_keyboard_manager_v1 {
+    pub global: *mut wl_global,
+    pub _pad8: [u8; 16],
+    pub events: wlr_virtual_keyboard_manager_v1__bindgen_ty_1,
+    pub _pad56: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_virtual_keyboard_manager_v1__bindgen_ty_1 {
+    pub new_virtual_keyboard: wl_signal,
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_virtual_keyboard_v1 {
+    pub keyboard: wlr_keyboard,
+    pub resource: *mut wl_resource,
+    pub seat: *mut wlr_seat,
+    pub _pad400: [u8; 8],
+    pub link: wl_list,
+    pub _pad424: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_virtual_pointer_manager_v1 {
+    pub global: *mut wl_global,
+    pub _pad8: [u8; 16],
+    pub events: wlr_virtual_pointer_manager_v1__bindgen_ty_1,
+    pub _pad56: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_virtual_pointer_manager_v1__bindgen_ty_1 {
+    pub new_virtual_pointer: wl_signal,
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_virtual_pointer_v1_new_pointer_event {
+    pub new_pointer: *mut wlr_virtual_pointer_v1,
+    pub _pad8: [u8; 8],
+    pub suggested_output: *mut wlr_output,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_virtual_pointer_v1 {
+    pub pointer: wlr_pointer,
+    pub resource: *mut wl_resource,
+    pub _pad352: [u8; 80],
+    pub axis: wl_pointer_axis,
+    pub _pad436: [u8; 4],
+    pub link: wl_list,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xcursor {
+    pub _pad0: [u8; 8],
+    pub images: *mut *mut wlr_xcursor_image,
+    pub name: *mut c_char,
+    pub _pad24: [u8; 8],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xcursor_image {
+    pub width: u32,
+    pub height: u32,
+    pub hotspot_x: u32,
+    pub hotspot_y: u32,
+    pub delay: u32,
+    pub _pad20: [u8; 4],
+    pub buffer: *mut u8,
+    pub _pad32: [u8; 8],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xcursor_manager {
+    pub name: *mut c_char,
+    pub size: u32,
+    pub _pad12: [u8; 20],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_activation_v1 {
+    pub global: *mut wl_global,
+    pub _pad8: [u8; 24],
+    pub events: wlr_xdg_activation_v1__bindgen_ty_1,
+    pub _pad80: [u8; 32],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_activation_v1__bindgen_ty_1 {
+    pub destroy: wl_signal,
+    pub request_activate: wl_signal,
+    pub _pad32: [u8; 16],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_activation_v1_request_activate_event {
+    pub activation: *mut wlr_xdg_activation_v1,
+    pub _pad8: [u8; 8],
+    pub surface: *mut wlr_surface,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_decoration_manager_v1 {
+    pub global: *mut wl_global,
+    pub decorations: wl_list,
+    pub events: wlr_xdg_decoration_manager_v1__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad64: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_decoration_manager_v1__bindgen_ty_1 {
+    pub new_toplevel_decoration: wl_signal,
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_output_manager_v1 {
+    pub global: *mut wl_global,
+    pub layout: *mut wlr_output_layout,
+    pub outputs: wl_list,
+    pub events: wlr_xdg_output_manager_v1__bindgen_ty_1,
+    pub _pad48: [u8; 96],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_output_manager_v1__bindgen_ty_1 {
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_popup {
+    pub base: *mut wlr_xdg_surface,
+    pub link: wl_list,
+    pub resource: *mut wl_resource,
+    pub parent: *mut wlr_surface,
+    pub seat: *mut wlr_seat,
+    pub _pad48: [u8; 84],
+    pub current: wlr_xdg_popup_state,
+    pub pending: wlr_xdg_popup_state,
+    pub _pad172: [u8; 4],
+    pub events: wlr_xdg_popup__bindgen_ty_1,
+    pub _pad208: [u8; 56],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_popup__bindgen_ty_1 {
+    pub destroy: wl_signal,
+    pub _pad16: [u8; 16],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_popup_state {
+    pub geometry: wlr_box,
+    pub _pad16: [u8; 4],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_positioner_rules {
+    pub anchor_rect: wlr_box,
+    pub anchor: xdg_positioner_anchor,
+    pub gravity: xdg_positioner_gravity,
+    pub constraint_adjustment: xdg_positioner_constraint_adjustment,
+    pub _pad28: [u8; 8],
+    pub size: wlr_xdg_positioner_rules__bindgen_ty_1,
+    pub _pad44: [u8; 8],
+    pub offset: wlr_xdg_positioner_rules__bindgen_ty_2,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_positioner_rules__bindgen_ty_1 {
+    pub width: i32,
+    pub height: i32,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_positioner_rules__bindgen_ty_2 {
+    pub x: i32,
+    pub y: i32,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_shell {
+    pub global: *mut wl_global,
+    pub version: u32,
+    pub _pad12: [u8; 4],
+    pub clients: wl_list,
+    pub _pad32: [u8; 24],
+    pub events: wlr_xdg_shell__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad128: [u8; 24],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_shell__bindgen_ty_1 {
+    pub new_surface: wl_signal,
+    pub new_toplevel: wl_signal,
+    pub new_popup: wl_signal,
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_surface {
+    pub client: *mut wlr_xdg_client,
+    pub resource: *mut wl_resource,
+    pub surface: *mut wlr_surface,
+    pub link: wl_list,
+    pub role: wlr_xdg_surface_role,
+    pub _pad44: [u8; 12],
+    pub __bindgen_anon_1: wlr_xdg_surface__bindgen_ty_1,
+    pub popups: wl_list,
+    pub configured: bool,
+    pub _pad81: [u8; 39],
+    pub current: wlr_xdg_surface_state,
+    pub pending: wlr_xdg_surface_state,
+    pub initialized: bool,
+    pub initial_commit: bool,
+    pub _pad170: [u8; 2],
+    pub geometry: wlr_box,
+    pub _pad188: [u8; 4],
+    pub events: wlr_xdg_surface__bindgen_ty_2,
+    pub data: *mut c_void,
+    pub _pad280: [u8; 64],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_client {
+    pub shell: *mut wlr_xdg_shell,
+    pub resource: *mut wl_resource,
+    pub client: *mut wl_client,
+    pub surfaces: wl_list,
+    pub link: wl_list,
+    pub _pad56: [u8; 16],
+}
+pub type wlr_xdg_surface__bindgen_ty_1 = *mut c_void;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_surface__bindgen_ty_2 {
+    pub destroy: wl_signal,
+    pub _pad16: [u8; 16],
+    pub new_popup: wl_signal,
+    pub configure: wl_signal,
+    pub _pad64: [u8; 16],
+}
+pub type wlr_xdg_surface_role = u32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_surface_state {
+    pub committed: u32,
+    pub geometry: wlr_box,
+    pub _pad20: [u8; 4],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_toplevel {
+    pub resource: *mut wl_resource,
+    pub base: *mut wlr_xdg_surface,
+    pub parent: *mut wlr_xdg_toplevel,
+    pub current: wlr_xdg_toplevel_state,
+    pub pending: wlr_xdg_toplevel_state,
+    pub _pad104: [u8; 40],
+    pub requested: wlr_xdg_toplevel_requested,
+    pub title: *mut c_char,
+    pub app_id: *mut c_char,
+    pub events: wlr_xdg_toplevel__bindgen_ty_1,
+    pub _pad360: [u8; 64],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_toplevel__bindgen_ty_1 {
+    pub destroy: wl_signal,
+    pub request_maximize: wl_signal,
+    pub request_fullscreen: wl_signal,
+    pub _pad48: [u8; 80],
+    pub set_title: wl_signal,
+    pub _pad144: [u8; 16],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_toplevel_decoration_v1 {
+    pub resource: *mut wl_resource,
+    pub toplevel: *mut wlr_xdg_toplevel,
+    pub manager: *mut wlr_xdg_decoration_manager_v1,
+    pub link: wl_list,
+    pub current: wlr_xdg_toplevel_decoration_v1_state,
+    pub pending: wlr_xdg_toplevel_decoration_v1_state,
+    pub _pad48: [u8; 24],
+    pub events: wlr_xdg_toplevel_decoration_v1__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad112: [u8; 112],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_toplevel_decoration_v1__bindgen_ty_1 {
+    pub destroy: wl_signal,
+    pub request_mode: wl_signal,
+}
+pub type wlr_xdg_toplevel_decoration_v1_mode = u32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_toplevel_decoration_v1_state {
+    pub mode: wlr_xdg_toplevel_decoration_v1_mode,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_toplevel_requested {
+    pub _pad0: [u8; 2],
+    pub fullscreen: bool,
+    pub _pad3: [u8; 37],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xdg_toplevel_state {
+    pub _pad0: [u8; 1],
+    pub fullscreen: bool,
+    pub _pad2: [u8; 1],
+    pub activated: bool,
+    pub suspended: bool,
+    pub _pad5: [u8; 3],
+    pub tiled: u32,
+    pub _pad12: [u8; 4],
+    pub width: i32,
+    pub height: i32,
+    pub max_width: i32,
+    pub max_height: i32,
+    pub min_width: i32,
+    pub min_height: i32,
+}
+pub type wlr_xdg_toplevel_wm_capabilities = u32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xwayland {
+    pub server: *mut wlr_xwayland_server,
+    pub _pad8: [u8; 24],
+    pub display_name: *const c_char,
+    pub wl_display: *mut wl_display,
+    pub compositor: *mut wlr_compositor,
+    pub seat: *mut wlr_seat,
+    pub events: wlr_xwayland__bindgen_ty_1,
+    pub _pad128: [u8; 8],
+    pub data: *mut c_void,
+    pub _pad144: [u8; 136],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xwayland__bindgen_ty_1 {
+    pub destroy: wl_signal,
+    pub ready: wl_signal,
+    pub new_surface: wl_signal,
+    pub _pad48: [u8; 16],
+}
+pub type wlr_xwayland_icccm_input_model = u32;
+pub type wlr_xwayland_net_wm_window_type = u32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xwayland_server {
+    pub pid: pid_t,
+    pub _pad4: [u8; 4],
+    pub client: *mut wl_client,
+    pub _pad16: [u8; 24],
+    pub ready: bool,
+    pub _pad41: [u8; 15],
+    pub display: i32,
+    pub display_name: [c_char; 16usize],
+    pub _pad76: [u8; 28],
+    pub options: wlr_xwayland_server_options,
+    pub wl_display: *mut wl_display,
+    pub _pad120: [u8; 8],
+    pub events: wlr_xwayland_server__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad184: [u8; 48],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xwayland_server__bindgen_ty_1 {
+    pub start: wl_signal,
+    pub ready: wl_signal,
+    pub destroy: wl_signal,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xwayland_server_options {
+    pub _pad0: [u8; 8],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xwayland_surface {
+    pub _pad0: [u8; 24],
+    pub serial: u64,
+    pub link: wl_list,
+    pub _pad48: [u8; 32],
+    pub surface: *mut wlr_surface,
+    pub _pad88: [u8; 32],
+    pub x: i16,
+    pub y: i16,
+    pub width: u16,
+    pub height: u16,
+    pub override_redirect: bool,
+    pub _pad129: [u8; 3],
+    pub opacity: f32,
+    pub title: *mut c_char,
+    pub class: *mut c_char,
+    pub instance: *mut c_char,
+    pub role: *mut c_char,
+    pub _pad168: [u8; 8],
+    pub pid: pid_t,
+    pub _pad180: [u8; 4],
+    pub children: wl_list,
+    pub parent: *mut wlr_xwayland_surface,
+    pub _pad208: [u8; 32],
+    pub protocols: *mut xcb_atom_t,
+    pub _pad248: [u8; 8],
+    pub decorations: u32,
+    pub _pad260: [u8; 4],
+    pub hints: *mut xcb_icccm_wm_hints_t,
+    pub size_hints: *mut xcb_size_hints_t,
+    pub _pad280: [u8; 24],
+    pub modal: bool,
+    pub fullscreen: bool,
+    pub _pad306: [u8; 9],
+    pub below: bool,
+    pub _pad316: [u8; 4],
+    pub events: wlr_xwayland_surface__bindgen_ty_1,
+    pub data: *mut c_void,
+    pub _pad904: [u8; 88],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xwayland_surface__bindgen_ty_1 {
+    pub destroy: wl_signal,
+    pub request_configure: wl_signal,
+    pub _pad32: [u8; 48],
+    pub request_maximize: wl_signal,
+    pub request_fullscreen: wl_signal,
+    pub request_activate: wl_signal,
+    pub _pad128: [u8; 128],
+    pub associate: wl_signal,
+    pub dissociate: wl_signal,
+    pub set_title: wl_signal,
+    pub _pad304: [u8; 80],
+    pub set_hints: wl_signal,
+    pub _pad400: [u8; 64],
+    pub set_geometry: wl_signal,
+    pub _pad480: [u8; 96],
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct wlr_xwayland_surface_configure_event {
+    pub surface: *mut wlr_xwayland_surface,
+    pub x: i16,
+    pub y: i16,
+    pub width: u16,
+    pub height: u16,
+    pub mask: u16,
+    pub _pad18: [u8; 6],
+}
+pub type wp_cursor_shape_device_v1_shape = u32;
+pub type xcb_atom_t = u32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct xcb_icccm_wm_hints_t {
+    pub flags: i32,
+    pub input: u32,
+    pub _pad8: [u8; 28],
+}
+pub type xcb_icccm_wm_t = u32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct xcb_size_hints_t {
+    pub flags: u32,
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+    pub min_width: i32,
+    pub min_height: i32,
+    pub max_width: i32,
+    pub max_height: i32,
+    pub _pad36: [u8; 36],
+}
+pub type xdg_popup = u8;
+pub type xdg_positioner_anchor = u32;
+pub type xdg_positioner_constraint_adjustment = u32;
+pub type xdg_positioner_gravity = u32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct xkb_context {
+    pub _opaque: u8,
+}
+pub type xkb_context_flags = u32;
+pub type xkb_keycode_t = u32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct xkb_keymap {
+    pub _opaque: u8,
+}
+pub type xkb_keymap_compile_flags = u32;
+pub type xkb_keysym_t = u32;
+pub type xkb_layout_index_t = u32;
+pub type xkb_level_index_t = u32;
+pub type xkb_mod_index_t = u32;
+pub type xkb_mod_mask_t = u32;
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct xkb_rule_names {
+    pub rules: *const c_char,
+    pub model: *const c_char,
+    pub layout: *const c_char,
+    pub variant: *const c_char,
+    pub options: *const c_char,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct xkb_state {
+    pub _opaque: u8,
+}
+pub type zwlr_layer_shell_v1_layer = u32;
+pub type zwlr_layer_surface_v1_keyboard_interactivity = u32;
+pub type zwlr_output_power_v1_mode = u32;
+pub const ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE:
+    zwlr_layer_surface_v1_keyboard_interactivity = 1;

@@ -29,7 +29,7 @@ in {
       name = "nixith-install";
       desktopName = "Install NixithOS";
       exec = "foot sudo nixith-installer";
-      icon = "system-software-install";
+      icon = "nixithos";
       categories = [ "System" ];
     })
   ];

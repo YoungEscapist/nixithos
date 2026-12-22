@@ -1,0 +1,265 @@
+--- a/modules/ServiceLoader.qml
++++ b/modules/ServiceLoader.qml
+@@ -8,6 +8,7 @@
+         // Force certain singletons to load on shell init instead of lazily
+
+         IdleInhibitor;
++        Recorder;
+         GameMode;
+         Notifs;
+         Players;
+--- a/modules/bar/components/OsIcon.qml
++++ b/modules/bar/components/OsIcon.qml
+@@ -40,7 +40,7 @@
+
+         ColouredIcon {
+             source: SysInfo.osLogo
+-            implicitSize: Math.round(Tokens.font.body.large.pointSize * 1.2)
++            implicitSize: Math.round(Tokens.font.body.large.pointSize * 1.65)
+             colour: Colours.palette.m3tertiary
+         }
+     }
+--- a/modules/bar/popouts/ClipWrapper.qml
++++ b/modules/bar/popouts/ClipWrapper.qml
+@@ -1,6 +1,7 @@
+ pragma ComponentBehavior: Bound
+
+ import QtQuick
++import qs.modules.winter as Winter
+ import Quickshell
+ import qs.components
+ import qs.modules.bar.popouts // Need to import this module so the Wrapper type is the same as others
+@@ -33,7 +34,7 @@
+     }
+
+     Behavior on offsetScale {
+-        Anim {}
++        Winter.Spring { entering: root.x > 0 || root.content.hasCurrent }
+     }
+
+     Behavior on x {
+--- a/modules/dashboard/Wrapper.qml
++++ b/modules/dashboard/Wrapper.qml
+@@ -1,6 +1,7 @@
+ pragma ComponentBehavior: Bound
+
+ import QtQuick
++import qs.modules.winter as Winter
+ import Quickshell
+ import Caelestia
+ import Caelestia.Config
+@@ -35,10 +36,10 @@
+     anchors.topMargin: (-implicitHeight - 5) * offsetScale
+     implicitHeight: content.implicitHeight
+     implicitWidth: content.implicitWidth || 854 // Hard coded fallback for first open
+-    opacity: 1 - offsetScale
++    opacity: Math.min(1, 1 - offsetScale)
+
+     Behavior on offsetScale {
+-        Anim {}
++        Winter.Spring { entering: root.shouldBeActive }
+     }
+
+     Loader {
+--- a/modules/launcher/Wrapper.qml
++++ b/modules/launcher/Wrapper.qml
+@@ -1,6 +1,7 @@
+ pragma ComponentBehavior: Bound
+
+ import QtQuick
++import qs.modules.winter as Winter
+ import Quickshell
+ import Caelestia.Config
+ import qs.components
+@@ -35,12 +36,12 @@
+     anchors.bottomMargin: (-implicitHeight - 5) * offsetScale
+     implicitHeight: content.implicitHeight
+     implicitWidth: content.implicitWidth || 630 // Hard coded fallback for first open
+-    opacity: 1 - offsetScale
++    opacity: Math.min(1, 1 - offsetScale)
+
+     Component.onCompleted: Qt.callLater(() => Apps) // Load apps on init
+
+     Behavior on offsetScale {
+-        Anim {}
++        Winter.Spring { entering: root.shouldBeActive }
+     }
+
+     Loader {
+--- a/modules/notifications/Content.qml
++++ b/modules/notifications/Content.qml
+@@ -1,6 +1,7 @@
+ pragma ComponentBehavior: Bound
+
+ import QtQuick
++import qs.modules.winter as Winter
+ import Quickshell
+ import Quickshell.Widgets
+ import Caelestia
+@@ -81,13 +82,13 @@
+             delegate: NotifWrapper {}
+
+             move: Transition {
+-                Anim {
++                Winter.Spring {
+                     property: "y"
+                 }
+             }
+
+             displaced: Transition {
+-                Anim {
++                Winter.Spring {
+                     property: "y"
+                 }
+             }
+--- a/modules/osd/Wrapper.qml
++++ b/modules/osd/Wrapper.qml
+@@ -1,6 +1,7 @@
+ pragma ComponentBehavior: Bound
+
+ import QtQuick
++import qs.modules.winter as Winter
+ import Quickshell
+ import Caelestia.Config
+ import qs.components
+@@ -42,10 +43,10 @@
+     anchors.rightMargin: (-implicitWidth - 5 - sidebarOffset) * offsetScale
+     implicitWidth: content.implicitWidth
+     implicitHeight: content.implicitHeight
+-    opacity: 1 - offsetScale
++    opacity: Math.min(1, 1 - offsetScale)
+
+     Behavior on offsetScale {
+-        Anim {}
++        Winter.Spring { entering: root.shouldBeActive }
+     }
+
+     Connections {
+--- a/modules/session/Wrapper.qml
++++ b/modules/session/Wrapper.qml
+@@ -1,6 +1,7 @@
+ pragma ComponentBehavior: Bound
+
+ import QtQuick
++import qs.modules.winter as Winter
+ import Caelestia.Config
+ import qs.components
+
+@@ -19,10 +20,10 @@
+     anchors.rightMargin: (-implicitWidth - 5 - sidebarOffset) * offsetScale
+     implicitWidth: content.implicitWidth
+     implicitHeight: content.implicitHeight || 510 // Hard coded fallback for first open
+-    opacity: 1 - offsetScale
++    opacity: Math.min(1, 1 - offsetScale)
+
+     Behavior on offsetScale {
+-        Anim {}
++        Winter.Spring { entering: root.shouldBeActive }
+     }
+
+     Loader {
+--- a/modules/sidebar/Wrapper.qml
++++ b/modules/sidebar/Wrapper.qml
+@@ -1,6 +1,7 @@
+ pragma ComponentBehavior: Bound
+
+ import QtQuick
++import qs.modules.winter as Winter
+ import Caelestia
+ import Caelestia.Config
+ import qs.components
+@@ -17,10 +18,10 @@
+     visible: offsetScale < 1
+     anchors.rightMargin: (-implicitWidth - 5) * offsetScale
+     implicitWidth: Tokens.sizes.sidebar.width
+-    opacity: 1 - offsetScale
++    opacity: Math.min(1, 1 - offsetScale)
+
+     Behavior on offsetScale {
+-        Anim {}
++        Winter.Spring { entering: root.shouldBeActive }
+     }
+
+     Loader {
+--- a/modules/utilities/Content.qml
++++ b/modules/utilities/Content.qml
+@@ -15,8 +15,8 @@
+     required property BarPopouts.Wrapper popouts
+     required property matrix4x4 deformMatrix
+
+-    readonly property int enabledCards: (idleInhibit.active ? 1 : 0) + (record.active ? 1 : 0) + (toggles.active ? 1 : 0)
+-    readonly property real nonAnimHeight: ((idleInhibit.item as IdleInhibit)?.nonAnimHeight ?? 0) + ((record.item as Record)?.nonAnimHeight ?? 0) + ((toggles.item as Toggles)?.implicitHeight ?? 0) + layout.spacing * Math.max(0, enabledCards - 1)
++    readonly property int enabledCards: 1 + (idleInhibit.active ? 1 : 0) + (record.active ? 1 : 0) + (toggles.active ? 1 : 0)
++    readonly property real nonAnimHeight: winter.implicitHeight + ((idleInhibit.item as IdleInhibit)?.nonAnimHeight ?? 0) + ((record.item as Record)?.nonAnimHeight ?? 0) + ((toggles.item as Toggles)?.implicitHeight ?? 0) + layout.spacing * Math.max(0, enabledCards - 1)
+
+     implicitWidth: layout.implicitWidth
+     implicitHeight: layout.implicitHeight
+@@ -26,6 +26,7 @@
+
+         anchors.fill: parent
+         spacing: Tokens.spacing.medium
++        DesktopButton { id: winter; screenState: root.screenState; Layout.fillWidth: true }
+
+         Loader {
+             id: idleInhibit
+--- a/modules/utilities/Wrapper.qml
++++ b/modules/utilities/Wrapper.qml
+@@ -1,6 +1,7 @@
+ pragma ComponentBehavior: Bound
+
+ import QtQuick
++import qs.modules.winter as Winter
+ import Quickshell
+ import Caelestia
+ import Caelestia.Config
+@@ -34,7 +35,7 @@
+     anchors.bottomMargin: (-implicitHeight - 5) * offsetScale
+     implicitHeight: content.implicitHeight + totalPadding
+     implicitWidth: sidebar.width * (1 - sidebar.offsetScale) * horizontalStretch * sidebarLerp + Tokens.sizes.utilities.width * (1 - sidebarLerp)
+-    opacity: 1 - offsetScale
++    opacity: Math.min(1, 1 - offsetScale)
+
+     states: State {
+         name: "attachedToSidebar"
+@@ -67,7 +68,7 @@
+     ]
+
+     Behavior on offsetScale {
+-        Anim {}
++        Winter.Spring { entering: root.shouldBeActive }
+     }
+
+     Loader {
+--- a/shell.qml
++++ b/shell.qml
+@@ -5,6 +5,7 @@
+ //@ pragma DefaultEnv QT_QUICK_FLICKABLE_WHEEL_DECELERATION=10000
+
+ import "modules"
++import "modules/winter"
+ import "modules/drawers"
+ import "modules/background"
+ import "modules/areapicker"
+@@ -28,6 +29,8 @@
+     ServiceLoader {}
+
+     Background {}
++    Desktop { id: winterDesktop }
++    function desktopSettings() { winterDesktop.editing = true }
+     Drawers {}
+     AreaPicker {}
+     Lock {
+--- a/utils/SysInfo.qml
++++ b/utils/SysInfo.qml
+@@ -61,7 +61,10 @@
+             root.osIdLike = fd("ID_LIKE").split(" ");
+
+             const logo = Quickshell.iconPath(fd("LOGO"), true);
+-            if (GlobalConfig.general.logo === "caelestia") {
++            if (root.osId === "nixithos" && (!GlobalConfig.general.logo || GlobalConfig.general.logo === "caelestia")) {
++                root.osLogo = Qt.resolvedUrl("../assets/nixithos-symbolic.svg");
++                root.isDefaultLogo = false;
++            } else if (GlobalConfig.general.logo === "caelestia") {
+                 root.osLogo = Qt.resolvedUrl(`${Quickshell.shellDir}/assets/logo.svg`);
+                 root.isDefaultLogo = true;
+             } else if (GlobalConfig.general.logo) {

@@ -1,0 +1,81 @@
+#![dialect(Rust)]
+use super::types::*;
+
+pub fn dwr_workspace(layout: usize, count: usize, masters: i32) -> Workspace {
+    Workspace {
+        tags: 1,
+        previous: 1,
+        layout,
+        previous_layout: if count > 1 && layout != 1 { 1 } else { 0 },
+        masters,
+    }
+}
+
+pub fn dwr_select_layout(state: Workspace, index: usize, count: usize) -> Workspace {
+    let mut next = state;
+    // The host passes count to toggle between the two most recent layouts.
+    if index == count {
+        next.layout = state.previous_layout;
+        next.previous_layout = state.layout;
+    } else if index < count && index != state.layout {
+        next.layout = index;
+        next.previous_layout = state.layout;
+    }
+    next
+}
+
+pub fn dwr_masters(state: Workspace, change: i32) -> Workspace {
+    let mut next = state;
+    next.masters = next.masters.saturating_add(change).max(0);
+    next
+}
+
+pub fn dwr_step(mask: u32, step: i32, count: u32) -> u32 {
+    if count == 0 || count > 31 {
+        return 0;
+    }
+    let index = mask.trailing_zeros() % count;
+    let offset = step.rem_euclid(count as i32) as u32;
+    1u32 << crate::selection::step_index(index, offset, count)
+}
+
+pub fn dwr_tags(current: u32, request: u32, allowed: u32, toggle: bool) -> u32 {
+    let mask = request & allowed;
+    if toggle {
+        current ^ mask
+    } else {
+        mask
+    }
+}
+
+// Only switching views updates history. Toggling tags edits the current
+// view in place. Never leave an output without at least one selected tag.
+pub fn dwr_view(
+    state: &mut Workspace,
+    request: u32,
+    allowed: u32,
+    toggle: bool,
+) -> bool {
+    use crate::selection::{active_tags, apply_view, previous_tags};
+    let current = state.tags;
+    let next = dwr_tags(current, request, allowed, toggle);
+    if !apply_view(current, next, toggle) {
+        return false;
+    }
+    state.tags = active_tags(current, state.previous, next, toggle);
+    state.previous = previous_tags(current, state.previous, next, toggle);
+    true
+}
+
+pub fn dwr_mfact(current: f32, change: f32) -> f32 {
+    let f = if change < 1.0 {
+        current + change
+    } else {
+        change - 1.0
+    };
+    if f >= 0.1 && f <= 0.9 {
+        f
+    } else {
+        0.0
+    }
+}

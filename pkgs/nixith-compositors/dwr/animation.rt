@@ -1,0 +1,200 @@
+#![dialect(Rust)]
+//! Short, frame-driven transitions. Client configure sizes remain authoritative;
+//! animation only moves the scene and changes opacity, never floods clients
+//! with intermediate configure events. No timer or rendering work while idle.
+use crate::prelude::*;
+use crate::policy::{dwr_ease as ease, dwr_frame, Frame};
+use std::time::Instant;
+
+pub struct Motion {
+    start: Instant,
+    from: (i32, i32),
+    to: (i32, i32),
+    from_alpha: f32,
+}
+
+pub struct Closing {
+    tree: *mut wlr_scene_tree,
+    start: Instant,
+}
+
+fn enabled() -> bool {
+    ANIMATION_MS > 0.0 && std::env::var_os("DWR_REDUCED_MOTION").is_none_or(|v| v != "1")
+}
+
+unsafe extern "C" fn opacity(buffer: *mut wlr_scene_buffer, _: i32, _: i32, data: *mut c_void) {
+    wlr_scene_buffer_set_opacity(buffer, *(data as *const f32));
+}
+
+unsafe fn alpha(tree: *mut wlr_scene_tree, value: f32) {
+    let mut value = value.clamp(0.0, 1.0);
+    wlr_scene_node_for_each_buffer(
+        &mut (*tree).node,
+        Some(opacity),
+        (&mut value as *mut f32).cast(),
+    );
+}
+
+unsafe fn request_frames() {
+    for &m in &g!().mons {
+        if (*(*m).wlr_output).enabled && !(*m).asleep {
+            wlr_output_schedule_frame((*m).wlr_output);
+        }
+    }
+}
+
+pub unsafe fn position(c: *mut Client, x: i32, y: i32, interactive: bool) {
+    let n = &raw mut (*(*c).scene).node;
+    if !enabled()
+        || g!().locked
+        || interactive
+        || (*c).isfullscreen
+        || !(*n).enabled
+        || !(*c).presented
+    {
+        (*c).motion = None;
+        (*c).visual_alpha = 1.0;
+        wlr_scene_node_set_position(n, x, y);
+        alpha((*c).scene, 1.0);
+        return;
+    }
+    if (*c).motion.as_ref().is_some_and(|m| m.to == (x, y)) || ((*n).x, (*n).y) == (x, y) {
+        return;
+    }
+    (*c).motion = Some(Motion {
+        start: Instant::now(),
+        from: ((*n).x, (*n).y),
+        to: (x, y),
+        from_alpha: (*c).visual_alpha,
+    });
+    request_frames();
+}
+
+pub unsafe fn visibility(c: *mut Client, visible: bool) {
+    let n = &raw mut (*(*c).scene).node;
+    if (*n).enabled == visible {
+        return;
+    }
+    if !visible {
+        snapshot(c);
+        (*c).motion = None;
+        (*c).presented = false;
+        (*c).visual_alpha = 1.0;
+        alpha((*c).scene, 1.0);
+        wlr_scene_node_set_enabled(n, false);
+        return;
+    }
+    wlr_scene_node_set_enabled(n, true);
+    if enabled() && !g!().locked && !(*c).isfullscreen {
+        // arrange() sets final geometry before the first rendered frame.
+        (*c).motion = Some(Motion {
+            start: Instant::now(),
+            from: ((*c).geom.x, (*c).geom.y + 10),
+            to: ((*c).geom.x, (*c).geom.y),
+            from_alpha: 0.0,
+        });
+        (*c).visual_alpha = 0.0;
+        alpha((*c).scene, 0.0);
+        request_frames();
+    }
+    (*c).presented = true;
+}
+
+unsafe extern "C" fn no_input(_: *mut wlr_scene_buffer, _: *mut f64, _: *mut f64) -> bool {
+    false
+}
+
+unsafe extern "C" fn copy_buffer(src: *mut wlr_scene_buffer, x: i32, y: i32, data: *mut c_void) {
+    if (*src).buffer.is_null() {
+        return;
+    }
+    let tree = data as *mut wlr_scene_tree;
+    // scene_buffer_create retains the buffer; the original client can be
+    // destroyed immediately. The snapshot contains no Client pointers.
+    let dst = wlr_scene_buffer_create(tree, (*src).buffer);
+    if dst.is_null() {
+        return;
+    }
+    (*dst).point_accepts_input = Some(no_input);
+    wlr_scene_node_set_position(&mut (*dst).node, x, y);
+    wlr_scene_buffer_set_dest_size(dst, (*src).dst_width, (*src).dst_height);
+    wlr_scene_buffer_set_source_box(dst, &(*src).src_box);
+    wlr_scene_buffer_set_transform(dst, (*src).transform);
+    wlr_scene_buffer_set_filter_mode(dst, (*src).filter_mode);
+}
+
+pub unsafe fn snapshot(c: *mut Client) {
+    if !enabled()
+        || g!().locked
+        || (*c).isfullscreen
+        || (*c).scene.is_null()
+        || !(*(*c).scene).node.enabled
+        || (*c).visual_alpha < 0.1
+    {
+        return;
+    }
+    let tree = wlr_scene_tree_create((*(*c).scene).node.parent);
+    if tree.is_null() {
+        return;
+    }
+    wlr_scene_node_for_each_buffer(&mut (*(*c).scene).node, Some(copy_buffer), tree.cast());
+    if wl_list_is_empty(&(*tree).children) {
+        wlr_scene_node_destroy(&mut (*tree).node);
+        return;
+    }
+    wlr_scene_node_place_above(&mut (*tree).node, &mut (*(*c).scene).node);
+    g!().closing.push(Closing {
+        tree,
+        start: Instant::now(),
+    });
+    request_frames();
+}
+
+pub unsafe fn tick() {
+    let now = Instant::now();
+    let mut active = false;
+    for c in g!().clients.clone() {
+        let Some(mut motion) = (*c).motion.take() else {
+            continue;
+        };
+        if (*c).scene.is_null() {
+            continue;
+        }
+        // The first configure during map may change size and position. Keep
+        // the entrance relative to its final layout instead of the origin.
+        if motion.from_alpha == 0.0 && motion.to != ((*c).geom.x, (*c).geom.y) {
+            motion.to = ((*c).geom.x, (*c).geom.y);
+            motion.from = (motion.to.0, motion.to.1 + 10);
+        }
+        let t = (now.duration_since(motion.start).as_secs_f64() * 1000.0 / ANIMATION_MS) as f32;
+        let frame = dwr_frame(
+            Frame { x: motion.from.0, y: motion.from.1, alpha: motion.from_alpha },
+            Frame { x: motion.to.0, y: motion.to.1, alpha: 1.0 },
+            if g!().locked { 1.0 } else { t },
+        );
+        wlr_scene_node_set_position(&mut (*(*c).scene).node, frame.x, frame.y);
+        (*c).visual_alpha = frame.alpha;
+        alpha((*c).scene, (*c).visual_alpha);
+        if t < 1.0 && !g!().locked {
+            (*c).motion = Some(motion);
+            active = true;
+        }
+    }
+    let closing = std::mem::take(&mut g!().closing);
+    for closing_window in closing {
+        let t =
+            (now.duration_since(closing_window.start).as_secs_f64() * 1000.0 / (ANIMATION_MS * 0.8)) as f32;
+        if t >= 1.0 || g!().locked {
+            wlr_scene_node_destroy(&mut (*closing_window.tree).node);
+        } else {
+            let e = ease(t);
+            alpha(closing_window.tree, 1.0 - e);
+            wlr_scene_node_set_position(&mut (*closing_window.tree).node, 0, (6.0 * e).round() as i32);
+            g!().closing.push(closing_window);
+            active = true;
+        }
+    }
+    if active {
+        request_frames();
+    }
+}

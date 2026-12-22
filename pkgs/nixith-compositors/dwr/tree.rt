@@ -1,0 +1,73 @@
+#![dialect(Rust)]
+//! Translate live Wayland clients to opaque IDs for the layout engine.
+use crate::policy::*;
+use crate::prelude::{wlr_box, Client};
+
+pub struct Tree(crate::dwindle::Tree);
+
+impl Default for Tree {
+    fn default() -> Self {
+        Self(crate::dwindle::Tree::Empty)
+    }
+}
+
+impl Tree {
+    pub fn ratio(&self) -> Option<f32> {
+        self.0.ratio()
+    }
+
+    pub fn set_ratio(&mut self, ratio: f32) {
+        self.0.set_ratio(ratio)
+    }
+
+    pub fn remove(&mut self, client: *mut Client) {
+        self.0.retain(&mut |id| id != client as usize);
+    }
+
+    pub fn swap(&mut self, a: *mut Client, b: *mut Client) {
+        self.0.swap(a as usize, b as usize)
+    }
+
+    pub fn drag(
+        &mut self,
+        client: *mut Client,
+        area: wlr_box,
+        gap: i32,
+        edges: [bool; 2],
+        delta: &[i32; 2],
+    ) {
+        let mut delta = *delta;
+        self.0.drag(client as usize, area.into(), gap, edges, &mut delta);
+    }
+
+    pub fn relocate(&mut self, client: *mut Client, area: wlr_box, gap: i32, cursor: (f64, f64)) {
+        self.0.relocate(client as usize, area.into(), gap, cursor.into())
+    }
+
+    pub fn layout(
+        &mut self,
+        clients: &[*mut Client],
+        area: wlr_box,
+        ratio: f32,
+        gap: i32,
+        cursor: (f64, f64),
+    ) -> Vec<(*mut Client, wlr_box)> {
+        let rect = area.into();
+        let mut slots: Vec<_> = clients
+            .iter()
+            .map(|&c| Placement {
+                id: c as usize,
+                rect,
+            })
+            .collect();
+        let n = self.0.layout(&mut slots, rect, ratio, gap, cursor.into());
+        // Only pass live client pointers back to wlroots.
+        let mut live: std::collections::HashMap<_, _> =
+            clients.iter().map(|&c| (c as usize, c)).collect();
+        slots
+            .into_iter()
+            .take(n)
+            .filter_map(|s| live.remove(&s.id).map(|c| (c, s.rect.into())))
+            .collect()
+    }
+}

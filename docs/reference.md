@@ -4,7 +4,7 @@
 
 <p align="center"><img src="../branding/nixithos.png" alt="NixithOS" width="420"></p>
 
-NixOS without systemd: choose s6, dinit, runit, OpenRC or Finit as the init
+NixOS without systemd: choose s6, dinit, runit, OpenRC, Finit or ninit as the init
 system and service manager. Devices are managed by `eudev`, logs by `s6-log`.
 The default is `s6-linux-init` with `s6-rc`.
 
@@ -156,7 +156,14 @@ $ openrcctl list | head -3
 [{+}     ] dbus
 ```
 
-### Finit, the fifth
+### ninit
+
+Experimental [ninit](https://github.com/YoungEscapist/ninit) starts system
+services from a graph computed at build time. User services stay on s6.
+[Switching init and rolling back](manual.md#services-and-init) require
+a reboot. See [checks and limitations](ninit.md).
+
+### Finit
 
 `nixithos.init = "finit";` makes Finit 4.17 PID 1 and the service manager.
 `unitc --init finit` writes the units as Finit stanzas, a `service` for each
@@ -365,9 +372,9 @@ afterwards:
 
 ```console
 $ nixith channel
-the nixpkgs of the running system: 26.11 (dd3cfcafd316)
-  stable:   nixos-26.11 26.11 (dd3cfcafd316)
-  unstable: nixos-unstable 27.05 (c555305170f8)
+the nixpkgs of the running system: 26.11 (1fbe61b5b277)
+  stable:   nixos-26.11 26.11 (1fbe61b5b277)
+  unstable: nixos-unstable 27.05 (23bf3288d87f)
 $ sudo nixith channel unstable     # writes /etc/nixith/nixpkgs.json
 $ sudo nixith boot && reboot       # a change of release is best booted into
 ```
@@ -519,17 +526,17 @@ what the system will have:
 
 | step | choice | in the configuration |
 |---|---|---|
-| Desktop | IWC, IWC + Caelestia, DWR, GNOME, KDE Plasma, Hyprland, niri or no desktop | `nixithos.desktop.<name>.enable` |
+| Desktop | IWC, IWC + Caelestia, DWR Rattle, GNOME, KDE Plasma, Hyprland, niri or no desktop | `nixithos.desktop.<name>.enable` |
 | Login | ly, greetd (tuigreet) or the console | `nixithos.desktop.displayManager` |
 | Shell | Bash, Zsh, fish, Nushell | `users.users.<name>.shell` |
 | Bootloader | systemd-boot, Limine, GRUB, rEFInd | `boot.loader.*` |
 
 then unfree software and partitioning. On BIOS the boot loader is always
 GRUB: the other three are UEFI only here. Without a display manager the
-automatic login is the console's. DWR starts on tty1, and IWC can be
+automatic login is the console's. DWR Rattle starts on tty1, and IWC can be
 started with `nixithos-iwc-session`. The installer writes the configuration to
 `/etc/nixith` and installs it with `nixith install`. The image carries the
-IWC and DWR packages. Other desktops need network access during installation.
+IWC and DWR Rattle packages. Other desktops need network access during installation.
 
 Several choices on these steps come with a screenshot of a real NixithOS
 ([branding/screenshots](../branding/screenshots)): desktops with open windows,

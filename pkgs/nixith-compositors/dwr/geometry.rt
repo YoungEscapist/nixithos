@@ -1,0 +1,184 @@
+#![dialect(Rust)]
+use super::types::*;
+
+fn extent(size: i32, border: i32, lo: i32, hi: i32) -> i32 {
+    let n = size.max(lo.max(1).saturating_add(border));
+    if hi > 0 {
+        n.min(hi.saturating_add(border))
+    } else {
+        n
+    }
+}
+
+// Reposition only when the whole window leaves the usable area.
+fn fit(mut start: i32, size: i32, origin: i32, span: i32) -> i32 {
+    let end = origin.saturating_add(span);
+    if start >= end {
+        start = end.saturating_sub(size);
+    }
+    if start.saturating_add(size) <= origin {
+        origin
+    } else {
+        start
+    }
+}
+
+pub fn dwr_bounds(r: Rect, area: Rect, bw: i32, lo: Rect, hi: Rect) -> Rect {
+    let mut r = r;
+    r.width = extent(r.width, 2 * bw, lo.width, hi.width);
+    r.height = extent(r.height, 2 * bw, lo.height, hi.height);
+    r.x = fit(r.x, r.width, area.x, area.width);
+    r.y = fit(r.y, r.height, area.y, area.height);
+    r
+}
+
+fn stretch(start: i32, size: i32, delta: i32, near: bool, min: i32) -> (i32, i32) {
+    if near {
+        let new = size.saturating_sub(delta).max(min);
+        (start.saturating_add(size - new), new)
+    } else {
+        (start, size.saturating_add(delta).max(min))
+    }
+}
+
+pub fn dwr_drag(r: Rect, dx: i32, dy: i32, left: bool, top: bool, min: i32) -> Rect {
+    let mut r = r;
+    let (x, w) = stretch(r.x, r.width, dx, left, min);
+    let (y, h) = stretch(r.y, r.height, dy, top, min);
+    r.x = x;
+    r.y = y;
+    r.width = w;
+    r.height = h;
+    r
+}
+
+pub fn dwr_gesture(
+    r: Rect,
+    delta: Cursor,
+    gain: f64,
+    resize: bool,
+    left: bool,
+    top: bool,
+    bw: i32,
+) -> Rect {
+    let mut r = r;
+    let dx = (delta.x * gain).round() as i32;
+    let dy = (delta.y * gain).round() as i32;
+    if resize {
+        return dwr_drag(r, dx, dy, left, top, 64.max(2 * bw + 1));
+    }
+    r.x = r.x.saturating_add(dx);
+    r.y = r.y.saturating_add(dy);
+    r
+}
+
+pub fn dwr_gap(r: Rect, preferred: i32) -> i32 {
+    preferred.min(r.width.min(r.height).max(0) / 4)
+}
+
+pub fn dwr_inset(r: Rect, gap: i32) -> Rect {
+    Rect {
+        x: r.x + gap,
+        y: r.y + gap,
+        width: r.width - 2 * gap,
+        height: r.height - 2 * gap,
+    }
+}
+
+// Compute both columns before wlroots can re-enter the compositor.
+pub fn dwr_tile(
+    outer: Rect,
+    preferred: i32,
+    masters: i32,
+    ratio: f32,
+    slots: &mut [Rect],
+) {
+    let count = slots.len();
+    if count == 0 {
+        return;
+    }
+    let n = count as i32;
+    let gap = preferred
+        .min((outer.width / 8).max(0))
+        .min((outer.height / n / 4).max(0));
+    let width = outer.width - gap;
+    let height = outer.height - gap;
+    let master = masters.max(0).min(n);
+    let split = if master == n {
+        width
+    } else if master == 0 {
+        0
+    } else {
+        (width as f32 * ratio).round() as i32
+    };
+    let offset = 2 * (gap / 2);
+    let mut used = 0;
+    for i in 0..n {
+        if i == master {
+            used = 0;
+        }
+        let (x, w, end) = if i < master {
+            (0, split, master)
+        } else {
+            (split, width - split, n)
+        };
+        let row = (height - used) / (end - i);
+        slots[i as usize] = Rect {
+            x: outer.x + offset + x,
+            y: outer.y + offset + used,
+            width: w - gap,
+            height: row - gap,
+        };
+        used += row;
+    }
+}
+
+pub fn dwr_ease(t: f32) -> f32 {
+    let back = 1.0 - t.max(0.0).min(1.0);
+    1.0 - back * back * back
+}
+
+pub fn dwr_frame(from: Frame, to: Frame, time: f32) -> Frame {
+    let e = dwr_ease(time);
+    Frame {
+        x: (from.x as f32 + (to.x as f32 - from.x as f32) * e).round() as i32,
+        y: (from.y as f32 + (to.y as f32 - from.y as f32) * e).round() as i32,
+        alpha: from.alpha + (to.alpha - from.alpha) * e,
+    }
+}
+
+fn snap_axis(pos: i32, size: i32, start: i32, span: i32, distance: i32) -> i32 {
+    let end = start.saturating_add(span).saturating_sub(size);
+    if (pos as i64 - start as i64).abs() < distance as i64 {
+        start
+    } else if (pos as i64 - end as i64).abs() < distance as i64 {
+        end
+    } else {
+        pos
+    }
+}
+
+pub fn dwr_move(
+    window: Rect,
+    area: Rect,
+    point: Cursor,
+    dx: i32,
+    dy: i32,
+    snap: i32,
+) -> Rect {
+    let x = (point.x.round() as i32).saturating_sub(dx);
+    let y = (point.y.round() as i32).saturating_sub(dy);
+    Rect {
+        x: snap_axis(x, window.width, area.x, area.width, snap),
+        y: snap_axis(y, window.height, area.y, area.height, snap),
+        width: window.width,
+        height: window.height,
+    }
+}
+
+pub fn dwr_center(window: Rect, output: Rect) -> Rect {
+    let mut result = window;
+    result.x = output.x + (output.width - window.width) / 2;
+    result.y = output.y + (output.height - window.height) / 2;
+    result
+}

@@ -2,7 +2,7 @@
   description = "NixithOS: NixOS without systemd, on s6, dinit, runit, OpenRC or Finit";
 
   # nixos-26.11; keep in step with lib/nixpkgs.json
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/dd3cfcafd3168dacca0c76edcb40f60247041ade";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/1fbe61b5b2777efca71359c92e61e1a638760997";
 
   outputs =
     { self, nixpkgs }:

@@ -1,0 +1,66 @@
+#![dialect(Rust)]
+fn usage(name: &str) -> u8 {
+    eprintln!("Usage: {name} [-v] [-d] [-s startup command] | --control command");
+    1
+}
+
+pub fn start() -> u8 {
+    let args: Vec<String> = std::env::args().collect();
+    let name = if args.is_empty() {
+        "dwr"
+    } else {
+        args[0].as_str()
+    };
+    if args.len() > 1 && args[1] == "--control" {
+        return unsafe { crate::desktop::send(&args[2..].join(" ")) };
+    }
+    let mut debug = false;
+    let mut command = None;
+    let mut i = 1;
+    while i < args.len() {
+        let arg = args[i].as_str();
+        i += 1;
+        if arg == "--" {
+            break;
+        }
+        if arg.len() < 2 || !arg.starts_with('-') {
+            return usage(name);
+        }
+        let mut flags = arg[1..].chars();
+        while let Some(flag) = flags.next() {
+            match flag {
+                'd' => debug = true,
+                'v' => {
+                    eprintln!("dwr-rattle 0.9.0");
+                    return 0;
+                }
+                's' => {
+                    let rest: String = flags.collect();
+                    if !rest.is_empty() {
+                        command = Some(rest);
+                    } else if i < args.len() {
+                        command = Some(args[i].clone());
+                        i += 1;
+                    } else {
+                        return usage(name);
+                    }
+                    break;
+                }
+                _ => return usage(name),
+            }
+        }
+    }
+    if i != args.len() {
+        return usage(name);
+    }
+    if std::env::var_os("XDG_RUNTIME_DIR").is_none() {
+        eprintln!("XDG_RUNTIME_DIR must be set");
+        return 1;
+    }
+    unsafe {
+        crate::dwl::setup(debug);
+        crate::dwl::run(command.as_deref());
+        crate::dwl::cleanup();
+    }
+    0
+}

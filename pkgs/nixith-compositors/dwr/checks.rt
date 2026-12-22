@@ -1,0 +1,648 @@
+#![dialect(Rust)]
+mod types;
+mod control;
+mod workspace;
+mod selection;
+mod windows;
+mod geometry;
+mod dwindle;
+mod session;
+pub mod libc;
+mod animation;
+mod client;
+mod config;
+mod desktop;
+mod tree;
+mod dwl;
+mod ffi;
+mod ime;
+mod listener;
+mod policy;
+mod state;
+mod util;
+mod xwayland;
+
+pub mod prelude {
+    pub use crate::client::*;
+    pub use crate::config::*;
+    pub use crate::dwl::*;
+    pub use crate::ffi::*;
+    pub use crate::ime::*;
+    pub use crate::listener::*;
+    pub use crate::state::*;
+    pub use crate::util::*;
+    pub use crate::xwayland::*;
+    pub use crate::{container_of, g, wl_list_items};
+    pub use std::ffi::{CStr, CString};
+    pub use crate::libc;
+    pub use std::ptr::{null, null_mut};
+}
+
+mod abi;
+mod animation_tests {
+
+    use crate::geometry::dwr_ease as ease;
+    pub fn easing_is_bounded_and_monotonic() {
+        assert_eq!(ease(0.0), 0.0);
+        assert_eq!(ease(1.0), 1.0);
+        let mut prev = 0.0;
+        for n in 0..=100 {
+            let v = ease(n as f32 / 100.0);
+            assert!(v >= prev && v <= 1.0);
+            prev = v;
+        }
+    }
+
+}
+mod dwindle_tests {
+
+    use crate::tree::Tree; use crate::prelude::*;
+
+    fn layout(tree: &mut Tree, ids: &[usize], x: f64, y: f64) -> Vec<(usize, i32, i32, i32, i32)> {
+        let clients: Vec<_> = ids.iter().map(|&id| id as *mut Client).collect();
+        tree.layout(&clients, wlr_box(100, 20, 1608, 1008), 0.5, 8, (x, y))
+            .into_iter()
+            .map(|(c, r)| (c as usize, r.x, r.y, r.width, r.height))
+            .collect()
+    }
+
+    pub fn first_two_ignore_cursor() {
+        let mut t = Tree::default();
+        assert_eq!(layout(&mut t, &[1], 110., 30.), [(1, 100, 20, 1608, 1008)]);
+        assert_eq!(
+            layout(&mut t, &[1, 2], 110., 30.),
+            [(1, 100, 20, 800, 1008), (2, 908, 20, 800, 1008)]
+        );
+    }
+
+    pub fn pointer_selects_branch_and_side_only_on_insert() {
+        let mut t = Tree::default();
+        let three = layout(&mut t, &[1, 2, 3], 110., 30.);
+        assert_eq!(
+            three,
+            [
+                (3, 100, 20, 800, 500),
+                (1, 100, 528, 800, 500),
+                (2, 908, 20, 800, 1008)
+            ]
+        );
+        assert_eq!(layout(&mut t, &[1, 2, 3], 1600., 900.), three);
+        let four = layout(&mut t, &[1, 2, 3, 4], 1600., 900.);
+        assert_eq!(&four[..2], &three[..2]);
+        assert_eq!(
+            &four[2..],
+            &[(2, 908, 20, 800, 500), (4, 908, 528, 800, 500)]
+        );
+        assert_eq!(layout(&mut t, &[1, 2, 3], 110., 30.), three);
+    }
+
+    pub fn wide_leaf_splits_left_right_and_collapses_on_close() {
+        let mut t = Tree::default();
+        let four = layout(&mut t, &[1, 2, 3, 4], 110., 30.);
+        assert_eq!(
+            &four[..2],
+            &[(4, 100, 20, 396, 500), (3, 504, 20, 396, 500)]
+        );
+        assert_eq!(
+            layout(&mut t, &[2, 3], 110., 30.),
+            [(3, 100, 20, 800, 1008), (2, 908, 20, 800, 1008)]
+        );
+        assert!(layout(&mut t, &[], 110., 30.).is_empty());
+    }
+    pub fn drag_nested_boundaries_and_keep_proportions() {
+        let mut t = Tree::default();
+        let area = wlr_box(100, 20, 1608, 1008);
+        layout(&mut t, &[1, 2, 3], 110., 30.);
+        t.drag(3 as *mut Client, area, 8, [true, true], &mut [100, 50]);
+        let result = layout(&mut t, &[1, 2, 3], 1600., 900.);
+        assert_eq!(
+            result,
+            [
+                (3, 100, 20, 900, 550),
+                (1, 100, 578, 900, 450),
+                (2, 1008, 20, 700, 1008)
+            ]
+        );
+        t.drag(2 as *mut Client, area, 8, [false, false], &mut [-100, 0]);
+        assert_eq!(
+            layout(&mut t, &[1, 2, 3], 110., 30.)[0],
+            (3, 100, 20, 800, 550)
+        );
+    }
+
+    pub fn drop_center_swaps_and_edge_reinserts() {
+        let mut t = Tree::default();
+        let area = wlr_box(100, 20, 1608, 1008);
+        layout(&mut t, &[1, 2, 3], 110., 30.);
+        t.relocate(3 as *mut Client, area, 8, (1300., 500.));
+        assert_eq!(
+            layout(&mut t, &[1, 2, 3], 110., 30.)[2],
+            (3, 908, 20, 800, 1008)
+        );
+        t.relocate(2 as *mut Client, area, 8, (1300., 1000.));
+        let result = layout(&mut t, &[1, 2, 3], 110., 30.);
+        assert_eq!(
+            result,
+            [
+                (1, 100, 20, 800, 1008),
+                (3, 908, 20, 800, 500),
+                (2, 908, 528, 800, 500)
+            ]
+        );
+        t.relocate(2 as *mut Client, area, 8, (1300., 900.));
+        assert_eq!(layout(&mut t, &[1, 2, 3], 110., 30.), result);
+    }
+
+}
+mod policy_tests {
+
+    use crate::policy::*;
+    use crate::util::wlr_box as rect;
+
+    pub fn previous_and_combined_workspaces() {
+        let mut ws = dwr_workspace(0, 3, 1);
+        unsafe {
+            assert!(dwr_view(&mut ws, 4, 511, false));
+            assert!(dwr_view(&mut ws, 1, 511, true));
+            assert_eq!((ws.tags, ws.previous), (5, 1));
+            assert!(!dwr_view(&mut ws, 5, 511, true));
+            assert!(dwr_view(&mut ws, 0, 511, false));
+            assert_eq!((ws.tags, ws.previous), (1, 5));
+        }
+        assert_eq!(dwr_tags(3, 1, 511, true), 2);
+        assert_eq!(dwr_tags(3, 512, 511, false), 0);
+        assert_eq!(dwr_step(1, -1, 9), 256);
+        assert_eq!(dwr_step(256, 1, 9), 1);
+        assert_eq!(dwr_step(6, 1, 9), 4);
+        ws = dwr_select_layout(ws, 2, 3);
+        assert_eq!((ws.layout, ws.previous_layout), (2, 0));
+        ws = dwr_select_layout(ws, 3, 3);
+        assert_eq!((ws.layout, ws.previous_layout), (0, 2));
+        assert_eq!(dwr_masters(ws, -2).masters, 0);
+    }
+
+    pub fn all_workspace_selections() {
+        use crate::config::TAGCOUNT;
+        use crate::dwl::TAGMASK;
+        assert_eq!(dwr_step(1, 1, 0), 0);
+        assert_eq!(dwr_step(1, 1, 32), 0);
+        for count in 1..=31u32 {
+            for index in 0..count {
+                for step in [i32::MIN, -32, -1, 0, 1, 32, i32::MAX] {
+                    let expected = (index as i64 + step as i64).rem_euclid(count as i64);
+                    assert_eq!(dwr_step(1u32 << index, step, count), 1u32 << expected);
+                }
+            }
+        }
+        for mask in 1..=TAGMASK {
+            let mut ws = dwr_workspace(0, 3, 1);
+            ws.tags = mask;
+            assert!(!dwr_view(&mut ws, mask, TAGMASK, true));
+            assert_eq!(ws.tags, mask);
+            // Exercise the same-mask, recall and toggle branches for every request.
+            for request in 0..=TAGMASK {
+                let mut candidate = ws;
+                candidate.previous = TAGMASK ^ mask;
+                if candidate.previous == 0 { candidate.previous = 1; }
+                let old = candidate.previous;
+                let mut toggled = candidate;
+                assert_eq!(dwr_view(&mut candidate, request, TAGMASK, false), request != mask);
+                assert_eq!(candidate.tags, if request == 0 { old } else { request });
+                assert_eq!(candidate.previous, if request == mask { old } else { mask });
+                let xor = mask ^ request;
+                assert_eq!(dwr_view(&mut toggled, request, TAGMASK, true), xor != 0);
+                assert_eq!(toggled.tags, if xor == 0 { mask } else { xor });
+                assert_eq!(toggled.previous, old);
+            }
+            let first = 1u32 << mask.trailing_zeros();
+            let next = dwr_step(mask, 1, TAGCOUNT);
+            let prev = dwr_step(mask, -1, TAGCOUNT);
+            assert_eq!(dwr_step(next, -1, TAGCOUNT), first);
+            assert_eq!(dwr_step(prev, 1, TAGCOUNT), first);
+            assert!(dwr_view(&mut ws, next, TAGMASK, false));
+            assert_eq!((ws.tags, ws.previous), (next, mask));
+            assert!(dwr_view(&mut ws, 0, TAGMASK, false));
+            assert_eq!((ws.tags, ws.previous), (mask, next));
+        }
+    }
+
+    pub fn tiled_columns_and_small_outputs() {
+        let outer = rect(-200, 30, 1608, 1008).into();
+        let mut out = [outer; 3];
+        dwr_tile(outer, 8, 1, 0.5, &mut out);
+        let coords = out.map(|r| (r.x, r.y, r.width, r.height));
+        assert_eq!(
+            coords,
+            [
+                (-192, 38, 792, 992),
+                (608, 38, 792, 492),
+                (608, 538, 792, 492)
+            ]
+        );
+        let tiny = rect(0, 0, 3, 2).into();
+        assert_eq!(dwr_gap(tiny, 8), 0);
+        dwr_tile(tiny, 8, 0, 0.5, &mut out);
+        assert_eq!(out.iter().map(|r| r.height).sum::<i32>(), 2);
+        assert!(out.iter().all(|r| r.width == 3 && r.height >= 0));
+    }
+
+    pub fn resize_preserves_opposite_edge_and_respects_limits() {
+        let w = rect(10, 20, 200, 100).into();
+        let moved = dwr_drag(w, 500, -30, true, true, 64);
+        assert_eq!(
+            (moved.x, moved.y, moved.width, moved.height),
+            (146, -10, 64, 130)
+        );
+        let area = rect(1000, 10, 640, 480).into();
+        let lo = rect(0, 0, 320, 180).into();
+        let hi = rect(0, 0, i32::MAX, 0).into();
+        let fit = dwr_bounds(w, area, 2, lo, hi);
+        assert_eq!((fit.x, fit.y, fit.width, fit.height), (1000, 20, 324, 184));
+        let snap = dwr_move(w, area, (1445., 381.).into(), 0, 0, 32);
+        assert_eq!((snap.x, snap.y), (1440, 390));
+    }
+
+    pub fn focus_wraps_over_hidden_windows() {
+        let visible = [1u8, 0, 0, 1];
+        unsafe {
+            assert_eq!(dwr_focus(&visible, 0, -1), 3);
+            assert_eq!(dwr_focus(&visible, 3, 1), 0);
+            assert_eq!(dwr_focus(&visible, 0, 1), 3);
+        }
+    }
+
+    pub fn window_rules_and_animation() {
+        for (app, float) in [("okno", true), ("tuimus-widget", true), ("foot", false)] {
+            let rule = dwr_rules(app, "", false, 1);
+            assert_eq!(rule.floating, float);
+            assert_eq!(rule.monitor, -1);
+        }
+        let start = Frame {
+            x: 10,
+            y: -10,
+            alpha: 0.0,
+        };
+        let end = Frame {
+            x: 42,
+            y: 30,
+            alpha: 1.0,
+        };
+        let mid = dwr_frame(start, end, 0.5);
+        assert_eq!((mid.x, mid.y, mid.alpha), (38, 25, 0.875));
+    }
+
+}
+mod desktop_tests {
+
+    use crate::desktop::*; use crate::prelude::*;
+    pub fn commands_validate_tag_range_and_arguments() {
+        assert!(matches!(parse_command("view 2"), Some(Action::View(2))));
+        assert!(matches!(parse_command("tag 9"), Some(Action::Tag(256))));
+        for cmd in [
+            "tile 1",
+            "monocle extra",
+            "layout 2",
+            "dwindle 0",
+            "view 0",
+            "view 32",
+            "tag -1",
+            "close extra",
+            "view 1 extra",
+            "quit",
+            "",
+        ] {
+            assert!(parse_command(cmd).is_none(), "{cmd}");
+        }
+    }
+    pub fn parallax_bindings_require_alt_and_exact_finger_count() {
+        assert!(window_gesture_enabled(WLR_MODIFIER_ALT, 2, false));
+        assert!(window_gesture_enabled(WLR_MODIFIER_ALT, 3, true));
+        assert!(!window_gesture_enabled(0, 3, true));
+        assert!(!window_gesture_enabled(WLR_MODIFIER_LOGO, 3, true));
+        assert!(!window_gesture_enabled(
+            WLR_MODIFIER_ALT | WLR_MODIFIER_CTRL,
+            3,
+            true
+        ));
+        assert!(!window_gesture_enabled(WLR_MODIFIER_ALT, 4, true));
+        assert!(!pinch_crossed_threshold(1.03));
+        assert!(pinch_crossed_threshold(0.80));
+        assert!(pinch_crossed_threshold(1.20));
+        assert!(!pinch_crossed_threshold(f64::NAN));
+    }
+
+    pub fn touch_and_gesture_headless() {
+        unsafe extern "C" {
+            fn wlr_touch_init(
+                touch: *mut wlr_touch,
+                implementation: *const c_void,
+                name: *const c_char,
+            );
+            fn wlr_touch_finish(touch: *mut wlr_touch);
+        }
+        unsafe fn pump() {
+            for _ in 0..30 {
+                wl_display_flush_clients(g!().dpy);
+                wl_event_loop_dispatch(g!().event_loop, 10);
+            }
+        }
+        unsafe {
+            libc::setenv(c"WLR_BACKENDS".as_ptr(),c"headless".as_ptr(),1);
+            libc::setenv(c"WLR_RENDERER".as_ptr(),c"pixman".as_ptr(),1);
+            libc::setenv(c"WLR_HEADLESS_OUTPUTS".as_ptr(),c"1".as_ptr(),1);
+            setup(false);
+            let display = wl_display_add_socket_auto(g!().dpy);
+            assert!(!display.is_null());
+            libc::setenv(c"WAYLAND_DISPLAY".as_ptr(), display, 1);
+            g!().desktop = Some(Desktop::new());
+            assert!(wlr_backend_start(g!().backend));
+
+            // Use wlroots' real device and cursor signals, without touching
+            // /dev/input or injecting events into the user's active session.
+            let mut touch = wlr_touch::default();
+            let implementation = c"test-touch".as_ptr();
+            wlr_touch_init(
+                &mut touch,
+                (&implementation as *const *const c_char).cast(),
+                c"test-touch".as_ptr(),
+            );
+            create_touch(&mut touch.base);
+            update_caps();
+            assert_ne!((*g!().seat).capabilities & WL_SEAT_CAPABILITY_TOUCH, 0);
+
+            let child = libc::launch(&["foot", "-a", "dwr-input-test", "-e", "sleep", "30"], false);
+            assert!(child > 0);
+            for _ in 0..20 {
+                pump();
+                if !g!().clients.is_empty() {
+                    break;
+                }
+            }
+            assert!(!g!().clients.is_empty(), "foot must map a test surface");
+            let mut down = wlr_touch_down_event {
+                touch: &mut touch,
+                time_msec: 100,
+                touch_id: 7,
+                x: 0.4,
+                y: 0.4,
+            };
+            wl_signal_emit_mutable(
+                &mut (*g!().cursor).events.touch_down,
+                (&mut down as *mut wlr_touch_down_event).cast(),
+            );
+            let native = g!().desktop.as_ref().unwrap().pointer_touch.is_none();
+            if native {
+                assert_eq!(wlr_seat_touch_num_points(g!().seat), 1);
+            } else {
+                assert_eq!((*g!().seat).pointer_state.button_count, 1);
+            }
+
+            let mut motion = wlr_touch_motion_event {
+                touch: &mut touch,
+                time_msec: 110,
+                touch_id: 7,
+                x: 0.6,
+                y: 0.6,
+            };
+            wl_signal_emit_mutable(
+                &mut (*g!().cursor).events.touch_motion,
+                (&mut motion as *mut wlr_touch_motion_event).cast(),
+            );
+            let mut up = wlr_touch_up_event {
+                touch: &mut touch,
+                time_msec: 120,
+                touch_id: 7,
+            };
+            wl_signal_emit_mutable(
+                &mut (*g!().cursor).events.touch_up,
+                (&mut up as *mut wlr_touch_up_event).cast(),
+            );
+            assert_eq!(wlr_seat_touch_num_points(g!().seat), 0);
+            assert_eq!((*g!().seat).pointer_state.button_count, 0);
+
+            touch_down(null_mut(), (&mut down as *mut wlr_touch_down_event).cast());
+            cancel_touches();
+            assert_eq!(wlr_seat_touch_num_points(g!().seat), 0);
+            assert_eq!((*g!().seat).pointer_state.button_count, 0);
+            g!().locked = true;
+            touch_down(null_mut(), (&mut down as *mut wlr_touch_down_event).cast());
+            assert_eq!(wlr_seat_touch_num_points(g!().seat), 0);
+            assert_eq!((*g!().seat).pointer_state.button_count, 0);
+            g!().locked = false;
+            touch_down(null_mut(), (&mut down as *mut wlr_touch_down_event).cast());
+            let mut cancel = wlr_touch_cancel_event {
+                touch: &mut touch,
+                time_msec: 130,
+                touch_id: 7,
+            };
+            touch_cancel(
+                null_mut(),
+                (&mut cancel as *mut wlr_touch_cancel_event).cast(),
+            );
+            touch_frame(null_mut(), null_mut());
+            assert_eq!(wlr_seat_touch_num_points(g!().seat), 0);
+            assert_eq!((*g!().seat).pointer_state.button_count, 0);
+
+            let mut begin = wlr_pointer_swipe_begin_event {
+                pointer: null_mut(),
+                time_msec: 200,
+                fingers: 3,
+            };
+            let mut update = wlr_pointer_swipe_update_event {
+                pointer: null_mut(),
+                time_msec: 210,
+                fingers: 3,
+                dx: -160.0,
+                dy: 0.0,
+            };
+            let mut end = wlr_pointer_swipe_end_event {
+                pointer: null_mut(),
+                time_msec: 220,
+                cancelled: true, ..std::mem::zeroed()
+            };
+            for (locked, cancelled, expected) in
+                [(false, true, 1), (false, false, 1), (true, false, 1)]
+            {
+                g!().locked = locked;
+                end.cancelled = cancelled;
+                swipe_begin(
+                    null_mut(),
+                    (&mut begin as *mut wlr_pointer_swipe_begin_event).cast(),
+                );
+                swipe_update(
+                    null_mut(),
+                    (&mut update as *mut wlr_pointer_swipe_update_event).cast(),
+                );
+                swipe_end(
+                    null_mut(),
+                    (&mut end as *mut wlr_pointer_swipe_end_event).cast(),
+                );
+                let m = g!().selmon;
+                assert_eq!((*m).workspace.tags, expected);
+            }
+            g!().locked = false;
+
+            let c = (&g!().clients)[0];
+            let area = (*(*c).mon).w;
+            run_action(parse_command("tile").unwrap());
+            assert_eq!((*c).geom.width, area.width - 2 * GAPPX);
+            assert_eq!((*c).geom.height, area.height - 2 * GAPPX);
+            run_action(parse_command("monocle").unwrap());
+            assert_eq!((*c).geom.width, area.width);
+            assert_eq!((*c).geom.height, area.height);
+            run_action(parse_command("layout").unwrap());
+            assert_eq!((*(*c).mon).workspace.layout, DWINDLE_INDEX);
+            setfloating(c, true);
+            resize(c, wlr_box(200, 180, 400, 250), true);
+            wlr_cursor_warp(g!().cursor, null_mut(), 280.0, 240.0);
+            let kb = wlr_seat_get_keyboard(g!().seat);
+            let modifiers = (*kb).modifiers;
+            (*kb).modifiers.depressed = 1 << (*kb).mod_indexes[3];
+            assert_eq!(keyboard_mods(), WLR_MODIFIER_ALT);
+            let mut axis = wlr_pointer_axis_event {
+                source: WL_POINTER_AXIS_SOURCE_FINGER,
+                orientation: WL_POINTER_AXIS_HORIZONTAL_SCROLL,
+                delta: 12.0,
+                ..std::mem::zeroed()
+            };
+            assert!(touchpad_axis(&axis));
+            assert_eq!((*c).geom.x, 236);
+            assert_eq!((*c).geom.width, 400);
+            axis.delta = 0.0;
+            assert!(touchpad_axis(&axis));
+            assert!(g!().desktop.as_ref().unwrap().scroll_drag.is_none());
+
+            update.dx = -20.0;
+            update.dy = -10.0;
+            swipe_begin(
+                null_mut(),
+                (&mut begin as *mut wlr_pointer_swipe_begin_event).cast(),
+            );
+            swipe_update(
+                null_mut(),
+                (&mut update as *mut wlr_pointer_swipe_update_event).cast(),
+            );
+            assert_eq!((*c).geom.width, 460);
+            assert_eq!((*c).geom.height, 280);
+            end.cancelled = true;
+            swipe_end(
+                null_mut(),
+                (&mut end as *mut wlr_pointer_swipe_end_event).cast(),
+            );
+            assert_eq!((*c).geom.width, 400);
+            assert_eq!((*c).geom.x, 236);
+            swipe_begin(
+                null_mut(),
+                (&mut begin as *mut wlr_pointer_swipe_begin_event).cast(),
+            );
+            swipe_update(
+                null_mut(),
+                (&mut update as *mut wlr_pointer_swipe_update_event).cast(),
+            );
+            end.cancelled = false;
+            swipe_end(
+                null_mut(),
+                (&mut end as *mut wlr_pointer_swipe_end_event).cast(),
+            );
+            assert_eq!((*c).geom.width, 460);
+
+            let mut pbegin = wlr_pointer_pinch_begin_event {
+                fingers: 3,
+                ..std::mem::zeroed()
+            };
+            let mut pupdate = wlr_pointer_pinch_update_event {
+                fingers: 3,
+                scale: 0.7,
+                ..std::mem::zeroed()
+            };
+            let mut pend = wlr_pointer_pinch_end_event::default();
+            pinch_begin(
+                null_mut(),
+                (&mut pbegin as *mut wlr_pointer_pinch_begin_event).cast(),
+            );
+            pinch_update(
+                null_mut(),
+                (&mut pupdate as *mut wlr_pointer_pinch_update_event).cast(),
+            );
+            assert!(
+                !(*c).isfullscreen,
+                "pinch must not change geometry before completion"
+            );
+            pinch_end(
+                null_mut(),
+                (&mut pend as *mut wlr_pointer_pinch_end_event).cast(),
+            );
+            assert!((*c).isfullscreen);
+            pupdate.scale = 1.3;
+            pinch_begin(
+                null_mut(),
+                (&mut pbegin as *mut wlr_pointer_pinch_begin_event).cast(),
+            );
+            pinch_update(
+                null_mut(),
+                (&mut pupdate as *mut wlr_pointer_pinch_update_event).cast(),
+            );
+            pinch_end(
+                null_mut(),
+                (&mut pend as *mut wlr_pointer_pinch_end_event).cast(),
+            );
+            assert!(!(*c).isfullscreen);
+            pend.cancelled = true;
+            pinch_begin(
+                null_mut(),
+                (&mut pbegin as *mut wlr_pointer_pinch_begin_event).cast(),
+            );
+            pinch_update(
+                null_mut(),
+                (&mut pupdate as *mut wlr_pointer_pinch_update_event).cast(),
+            );
+            pinch_end(
+                null_mut(),
+                (&mut pend as *mut wlr_pointer_pinch_end_event).cast(),
+            );
+            assert!(!(*c).isfullscreen);
+            (*kb).modifiers = modifiers;
+
+            wlr_touch_finish(&mut touch);
+            assert_eq!((*g!().seat).capabilities & WL_SEAT_CAPABILITY_TOUCH, 0);
+            libc::kill(child, libc::SIGTERM);
+            pump();
+            cleanup();
+        }
+    }
+
+}
+fn main() {
+    abi::check_sizes();
+    eprintln!("PASS ABI");
+    animation_tests::easing_is_bounded_and_monotonic();
+    eprintln!("PASS easing_is_bounded_and_monotonic");
+    dwindle_tests::first_two_ignore_cursor();
+    eprintln!("PASS first_two_ignore_cursor");
+    dwindle_tests::pointer_selects_branch_and_side_only_on_insert();
+    eprintln!("PASS pointer_selects_branch_and_side_only_on_insert");
+    dwindle_tests::wide_leaf_splits_left_right_and_collapses_on_close();
+    eprintln!("PASS wide_leaf_splits_left_right_and_collapses_on_close");
+    dwindle_tests::drag_nested_boundaries_and_keep_proportions();
+    eprintln!("PASS drag_nested_boundaries_and_keep_proportions");
+    dwindle_tests::drop_center_swaps_and_edge_reinserts();
+    eprintln!("PASS drop_center_swaps_and_edge_reinserts");
+    policy_tests::previous_and_combined_workspaces();
+    eprintln!("PASS previous_and_combined_workspaces");
+    policy_tests::all_workspace_selections();
+    eprintln!("PASS all_workspace_selections");
+    policy_tests::tiled_columns_and_small_outputs();
+    eprintln!("PASS tiled_columns_and_small_outputs");
+    policy_tests::resize_preserves_opposite_edge_and_respects_limits();
+    eprintln!("PASS resize_preserves_opposite_edge_and_respects_limits");
+    policy_tests::focus_wraps_over_hidden_windows();
+    eprintln!("PASS focus_wraps_over_hidden_windows");
+    policy_tests::window_rules_and_animation();
+    eprintln!("PASS window_rules_and_animation");
+    desktop_tests::commands_validate_tag_range_and_arguments();
+    eprintln!("PASS commands_validate_tag_range_and_arguments");
+    desktop_tests::parallax_bindings_require_alt_and_exact_finger_count();
+    eprintln!("PASS parallax_bindings_require_alt_and_exact_finger_count");
+    desktop_tests::touch_and_gesture_headless();
+    eprintln!("PASS touch_and_gesture_headless");
+}

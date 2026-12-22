@@ -1,0 +1,84 @@
+#![dialect(Rust)]
+use super::types::*;
+use std::fmt::Write;
+
+struct Rule {
+    id: Option<&'static str>,
+    title: Option<&'static str>,
+    tags: u32,
+    floating: bool,
+    monitor: i32,
+}
+
+const RULES: &[Rule] = &[
+    Rule {
+        id: Some("okno"),
+        title: None,
+        tags: 0,
+        floating: true,
+        monitor: -1,
+    },
+    Rule {
+        id: Some("tuimus-widget"),
+        title: None,
+        tags: 0,
+        floating: true,
+        monitor: -1,
+    },
+];
+
+pub fn dwr_rules(
+    id: &str,
+    title: &str,
+    floating: bool,
+    monitors: usize,
+) -> WindowRule {
+    let mut result = WindowRule {
+        floating,
+        tags: 0,
+        monitor: -1,
+    };
+    for r in RULES {
+        if let Some(pattern) = r.id {
+            if !id.contains(pattern) {
+                continue;
+            }
+        }
+        if let Some(pattern) = r.title {
+            if !title.contains(pattern) {
+                continue;
+            }
+        }
+        result.floating = r.floating;
+        result.tags |= r.tags;
+        if r.monitor >= 0 && (r.monitor as usize) < monitors {
+            result.monitor = r.monitor;
+        }
+    }
+    result
+}
+
+// The text protocol is consumed by dwr-desktop and the panel. Keep empty
+// fields on an unfocused output so that a reader can clear its old title.
+pub fn dwr_status(state: Status<'_>, out: &mut String) {
+    let name = state.name;
+    let title = state.title;
+    let appid = state.appid;
+    let layout = state.layout;
+    let _ = writeln!(out, "{name} title {title}");
+    let _ = writeln!(out, "{name} appid {appid}");
+    if state.focused {
+        let _ = writeln!(out, "{name} fullscreen {}", state.fullscreen as u32);
+        let _ = writeln!(out, "{name} floating {}", state.floating as u32);
+    } else {
+        let _ = writeln!(out, "{name} fullscreen ");
+        let _ = writeln!(out, "{name} floating ");
+    }
+    let _ = writeln!(out, "{name} selmon {}", state.selected as u32);
+    let _ = writeln!(
+        out,
+        "{name} tags {} {} {} {}",
+        state.occupied, state.visible, state.tags, state.urgent
+    );
+    let _ = writeln!(out, "{name} layout {layout}");
+}

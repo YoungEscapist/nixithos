@@ -1,6 +1,28 @@
 # Packages specific to this tree, exposed as `pkgs.nixithos.*`, and the few
 # adjustments to nixpkgs packages it needs.
 final: prev: {
+  # Backport nixpkgs #605308 until the channels ship Linux 7.4.
+  linuxPackages_7_4 = prev.linuxPackages_7_4 or (final.linuxPackagesFor (final.buildLinux {
+    version = "7.4";
+    modDirVersion = "7.4.0";
+    extraMeta.branch = "7.4";
+    src = final.fetchurl {
+      url = "mirror://kernel/linux/kernel/v7.x/linux-7.4.tar.xz";
+      hash = "sha256-WeSkSScQEgwru7QwiiMBN9QOXDrd/aZW70QxU/AsXbY=";
+    };
+    structuredExtraConfig = with final.lib.kernel; {
+      FUSE_VDAX = final.lib.mkIf final.stdenv.hostPlatform.is64bit yes;
+      NET_9P_VSOCK = yes;
+      BT_HCIBTUSB_QCOM = yes;
+      LEDS_BRIGHTNESS_HW_CHANGED = yes;
+      LEDS_TRIGGERS_HW_CHANGED = yes;
+    };
+    kernelPatches = with final.kernelPatches; [
+      bridge_stp_helper
+      request_key_helper
+    ];
+  }));
+
   # claude-code is a prebuilt binary fetched straight from downloads.claude.ai
   # by version+checksum (see its package.nix): bumping it does not touch
   # nixpkgs' own derivation hashes, so it does not cascade into a rebuild of

@@ -1,0 +1,285 @@
+#![dialect(Rust)]
+use crate::infinity::Point;
+use crate::prelude::*;
+
+
+struct Slide {
+    client: *mut Client,
+    from: Point,
+    to: Point,
+    started: u32,
+    opening: bool,
+}
+
+struct Zoom {
+    workspace: (*mut Monitor, usize),
+    from: f64,
+    to: f64,
+    anchor: Point,
+    world: Point,
+    started: u32,
+}
+
+struct Camera {
+    workspace: (*mut Monitor, usize),
+    from: Point,
+    to: Point,
+    started: u32,
+}
+
+struct Resize {
+    client: *mut Client,
+    from: Point,
+    to: Point,
+    started: u32,
+}
+
+struct WorkspaceFade {
+    monitor: *mut Monitor,
+    snapshot: crate::canvas_scene::Snapshot,
+    started: u32,
+}
+
+pub struct Animations {
+    timer: *mut wl_event_source,
+    slides: Vec<Slide>,
+    camera: Option<Camera>,
+    zoom: Option<Zoom>,
+    sizes: Vec<Resize>,
+    workspaces: Vec<WorkspaceFade>,
+}
+
+impl Default for Animations {
+    fn default() -> Self {
+        Self { timer: null_mut(), slides: Vec::new(), camera: None, zoom: None, sizes: Vec::new(), workspaces: Vec::new() }
+    }
+}
+
+fn progress(elapsed: f64, duration: u32) -> f64 {
+    let fraction = if duration == 0 { 1.0 } else { (elapsed * 1000.0 / duration as f64).clamp(0.0, 1.0) };
+    1.0 - (1.0 - fraction).powi(3)
+}
+
+fn interpolate(from: Point, to: Point, fraction: f64) -> Point {
+    Point { x: from.x + (to.x - from.x) * fraction, y: from.y + (to.y - from.y) * fraction }
+}
+
+unsafe fn arm() {
+    if g!().animations.timer.is_null() {
+        g!().animations.timer = wl_event_loop_add_timer(g!().event_loop, Some(tick), null_mut());
+    }
+    if !g!().animations.timer.is_null() {
+        let refresh = g!().mons.iter().map(|monitor| (*(**monitor).wlr_output).refresh).max().unwrap_or(60_000);
+        wl_event_source_timer_update(g!().animations.timer, (1_000_000 / refresh.max(1)).clamp(4, 16));
+    } else {
+        settle();
+    }
+}
+
+pub unsafe fn position(client: *mut Client, target: Point, fresh: bool, interact: bool) {
+    let scene = &mut (*(*client).scene).node;
+    if g!().settings.animation_ms == 0 || interact || (*client).isfullscreen || client_is_unmanaged(client) {
+        g!().animations.slides.retain(|slide| slide.client != client);
+        wlr_scene_node_set_position(scene, target.x.round() as i32, target.y.round() as i32);
+        return;
+    }
+    if g!().animations.slides.iter().any(|slide| slide.client == client && slide.to == target) {
+        return;
+    }
+    g!().animations.slides.retain(|slide| slide.client != client);
+    let from = if fresh {
+        Point { x: target.x, y: target.y + 16.0 }
+    } else {
+        Point { x: (*scene).x as f64, y: (*scene).y as f64 }
+    };
+    if from == target { return; }
+    wlr_scene_node_set_position(scene, from.x.round() as i32, from.y.round() as i32);
+    g!().animations.slides.push(Slide { client, from, to: target, started: now_msec(), opening: fresh });
+    arm();
+}
+
+pub unsafe fn camera_to(target: Point) {
+    g!().animations.zoom = None;
+    if g!().settings.animation_ms == 0 {
+        g!().canvas.position = target;
+        return;
+    }
+    g!().animations.camera = Some(Camera {
+        workspace: g!().canvas.workspace,
+        from: g!().canvas.position,
+        to: target,
+        started: now_msec(),
+    });
+    arm();
+}
+
+pub unsafe fn cancel_camera() {
+    g!().animations.camera = None;
+    g!().animations.zoom = None;
+}
+
+pub unsafe fn zoom_target() -> f64 {
+    g!().animations.zoom.as_ref().map_or(g!().canvas.scale, |zoom| zoom.to)
+}
+
+pub unsafe fn zoom_to(target: f64, anchor: Point) {
+    let world = crate::infinity::world(null_mut(), anchor.x, anchor.y);
+    cancel_camera();
+    g!().animations.zoom = Some(Zoom {
+        workspace: g!().canvas.workspace, from: g!().canvas.scale, to: target,
+        anchor, world, started: now_msec(),
+    });
+    arm();
+}
+
+pub unsafe fn opacity(client: *mut Client) -> f32 {
+    let opening = g!().animations.slides.iter().find(|slide| slide.client == client && slide.opening)
+        .map_or(1.0, |slide| progress(now_msec().wrapping_sub(slide.started) as f64 / 1000.0, g!().settings.animation_ms) as f32);
+    let workspace = if client.is_null() || client_is_unmanaged(client) { 1.0 } else {
+        g!().animations.workspaces.iter().find(|fade| fade.monitor == (*client).mon)
+            .map_or(1.0, |fade| progress(now_msec().wrapping_sub(fade.started) as f64 / 1000.0, g!().settings.animation_ms) as f32)
+    };
+    opening * workspace
+}
+
+pub unsafe fn size(client: *mut Client) -> Point {
+    g!().animations.sizes.iter().find(|resize| resize.client == client).map_or_else(
+        || Point { x: (*client).geom.width as f64, y: (*client).geom.height as f64 },
+        |resize| interpolate(resize.from, resize.to, progress(now_msec().wrapping_sub(resize.started) as f64 / 1000.0, g!().settings.animation_ms)))
+}
+
+pub unsafe fn resizing(client: *mut Client) -> bool {
+    g!().animations.sizes.iter().any(|resize| resize.client == client)
+}
+
+pub unsafe fn resize(client: *mut Client, from: Point) {
+    let to = Point { x: (*client).geom.width as f64, y: (*client).geom.height as f64 };
+    if g!().animations.sizes.iter().any(|resize| resize.client == client && resize.to == to) { return; }
+    g!().animations.sizes.retain(|resize| resize.client != client);
+    if g!().settings.animation_ms == 0 || (*client).isfullscreen || client_is_unmanaged(client)
+        || from.x <= 0.0 || from.y <= 0.0 || from == to { return; }
+    g!().animations.sizes.push(Resize { client, from, to, started: now_msec() });
+    arm();
+}
+
+pub unsafe fn input(client: *mut Client, point: Point) -> Point {
+    if client.is_null() || !resizing(client) { return point; }
+    let visual = size(client);
+    let scene = &(*(*client).scene).node;
+    let geometry = client_get_geometry(client);
+    Point {
+        x: scene.x as f64 + (point.x - scene.x as f64) * (geometry.width + 2 * (*client).bw) as f64 / visual.x.max(1.0),
+        y: scene.y as f64 + (point.y - scene.y as f64) * (geometry.height + 2 * (*client).bw) as f64 / visual.y.max(1.0),
+    }
+}
+
+pub unsafe fn workspace(monitor: *mut Monitor) {
+    if g!().settings.animation_ms == 0 || g!().locked { return; }
+    forget_monitor(monitor);
+    let snapshot = crate::canvas_scene::snapshot(monitor);
+    g!().animations.workspaces.push(WorkspaceFade { monitor, snapshot, started: now_msec() });
+    arm();
+}
+
+pub unsafe fn forget_monitor(monitor: *mut Monitor) {
+    g!().animations.workspaces.retain(|fade| fade.monitor != monitor);
+}
+
+
+fn zoom_scale(from: f64, to: f64, fraction: f64) -> f64 {
+    if fraction <= 0.0 { from } else if fraction >= 1.0 { to }
+    else { (from.ln() + (to.ln() - from.ln()) * fraction).exp() }
+}
+
+unsafe fn apply_zoom(zoom: &Zoom, fraction: f64) {
+    g!().canvas.scale = zoom_scale(zoom.from, zoom.to, fraction);
+    g!().canvas.position = Point {
+        x: zoom.world.x - zoom.anchor.x / g!().canvas.scale,
+        y: zoom.world.y - zoom.anchor.y / g!().canvas.scale,
+    }.bounded();
+}
+
+pub unsafe fn remove(client: *mut Client) {
+    g!().animations.slides.retain(|slide| slide.client != client);
+    g!().animations.sizes.retain(|resize| resize.client != client);
+}
+
+pub unsafe fn interrupt(client: *mut Client) {
+    if g!().animations.slides.iter().any(|slide| slide.client == client) {
+        let scene = &(*(*client).scene).node;
+        (*client).geom.x = scene.x;
+        (*client).geom.y = scene.y;
+        remove(client);
+    }
+    cancel_camera();
+}
+
+pub unsafe fn active() -> bool {
+    !g!().animations.slides.is_empty() || !g!().animations.sizes.is_empty()
+        || !g!().animations.workspaces.is_empty() || g!().animations.camera.is_some() || g!().animations.zoom.is_some()
+}
+
+pub unsafe fn settle() {
+    g!().animations.sizes.clear();
+    g!().animations.workspaces.clear();
+    for slide in std::mem::take(&mut g!().animations.slides) {
+        wlr_scene_node_set_position(&mut (*(*slide.client).scene).node, slide.to.x.round() as i32, slide.to.y.round() as i32);
+    }
+    if let Some(camera) = g!().animations.camera.take() {
+        if camera.workspace == g!().canvas.workspace { g!().canvas.position = camera.to; }
+    }
+    if let Some(zoom) = g!().animations.zoom.take() {
+        if zoom.workspace == g!().canvas.workspace { apply_zoom(&zoom, 1.0); }
+    }
+    if !g!().animations.timer.is_null() { wl_event_source_timer_update(g!().animations.timer, 0); }
+}
+
+pub unsafe fn finish() {
+    g!().animations.sizes.clear();
+    g!().animations.workspaces.clear();
+    g!().animations.slides.clear();
+    cancel_camera();
+    if !g!().animations.timer.is_null() {
+        wl_event_source_remove(g!().animations.timer);
+        g!().animations.timer = null_mut();
+    }
+}
+
+unsafe extern "C" fn tick(_: *mut c_void) -> i32 {
+    let duration = g!().settings.animation_ms;
+    g!().animations.sizes.retain(|resize| progress(now_msec().wrapping_sub(resize.started) as f64 / 1000.0, duration) < 1.0);
+    g!().animations.workspaces.retain_mut(|fade| {
+        let fraction = progress(now_msec().wrapping_sub(fade.started) as f64 / 1000.0, duration);
+        fade.snapshot.opacity(if g!().locked { 0.0 } else { 1.0 - fraction as f32 });
+        fraction < 1.0 && !g!().locked
+    });
+    for slide in std::mem::take(&mut g!().animations.slides) {
+        let fraction = progress(now_msec().wrapping_sub(slide.started) as f64 / 1000.0, duration);
+        let point = interpolate(slide.from, slide.to, fraction);
+        wlr_scene_node_set_position(&mut (*(*slide.client).scene).node, point.x.round() as i32, point.y.round() as i32);
+        if fraction < 1.0 { g!().animations.slides.push(slide); }
+    }
+    if let Some(camera) = g!().animations.camera.take() {
+        if camera.workspace == g!().canvas.workspace && !g!().locked {
+            let fraction = progress(now_msec().wrapping_sub(camera.started) as f64 / 1000.0, duration);
+            g!().canvas.position = interpolate(camera.from, camera.to, fraction);
+            if fraction < 1.0 { g!().animations.camera = Some(camera); }
+        }
+    }
+    if let Some(zoom) = g!().animations.zoom.take() {
+        if zoom.workspace == g!().canvas.workspace && !g!().locked {
+            let fraction = progress(now_msec().wrapping_sub(zoom.started) as f64 / 1000.0, duration);
+            apply_zoom(&zoom, fraction);
+            if fraction < 1.0 { g!().animations.zoom = Some(zoom); }
+        }
+    }
+    crate::canvas_scene::sync();
+    printstatus();
+    for monitor in g!().mons.clone() {
+        if (*(*monitor).wlr_output).enabled && !(*monitor).asleep {
+            wlr_output_schedule_frame((*monitor).wlr_output);
+        }
+    }
+    if active() { arm(); }
+    0
+}

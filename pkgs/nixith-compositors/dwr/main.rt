@@ -1,0 +1,41 @@
+#![dialect(Rust)]
+mod types;
+mod control;
+mod workspace;
+mod selection;
+mod windows;
+mod geometry;
+mod dwindle;
+mod session;
+pub mod libc;
+mod animation;
+mod client;
+mod config;
+mod desktop;
+mod tree;
+mod dwl;
+mod ffi;
+mod ime;
+mod listener;
+mod policy;
+mod state;
+mod util;
+mod xwayland;
+
+pub mod prelude {
+    pub use crate::client::*;
+    pub use crate::config::*;
+    pub use crate::dwl::*;
+    pub use crate::ffi::*;
+    pub use crate::ime::*;
+    pub use crate::listener::*;
+    pub use crate::state::*;
+    pub use crate::util::*;
+    pub use crate::xwayland::*;
+    pub use crate::{container_of, g, wl_list_items};
+    pub use std::ffi::{CStr, CString};
+    pub use crate::libc;
+    pub use std::ptr::{null, null_mut};
+}
+
+fn main() -> u8 { session::start() }

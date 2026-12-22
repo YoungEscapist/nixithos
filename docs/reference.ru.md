@@ -5,7 +5,7 @@
 <p align="center"><img src="../branding/nixithos.png" alt="NixithOS" width="420"></p>
 
 NixOS без systemd: init-система и менеджер служб на выбор — s6, dinit,
-runit, OpenRC или Finit. Устройствами управляет `eudev`, журналами — `s6-log`.
+runit, OpenRC, Finit или ninit. Устройствами управляет `eudev`, журналами — `s6-log`.
 По умолчанию используются `s6-linux-init` и `s6-rc`.
 
 NixithOS использует пакеты ветки `nixos-26.11` и систему модулей NixOS.
@@ -156,7 +156,14 @@ $ openrcctl list | head -3
 [{+}     ] dbus
 ```
 
-### Finit, пятый
+### ninit
+
+Экспериментальный [ninit](https://github.com/YoungEscapist/ninit) запускает
+системные службы по графу, построенному при сборке. Пользовательские службы
+остаются под управлением s6. [Переход и откат](ru/manual.md#службы-и-init)
+требуют перезагрузки. См. [проверки и ограничения](ninit.md).
+
+### Finit
 
 `nixithos.init = "finit";` делает Finit 4.17 PID 1 и менеджером служб.
 `unitc --init finit` записывает юниты строфами Finit: `service` для каждого
@@ -358,9 +365,9 @@ $ sudo nixith services            # список юнитов в консоли
 
 ```console
 $ nixith channel
-the nixpkgs of the running system: 26.11 (dd3cfcafd316)
-  stable:   nixos-26.11 26.11 (dd3cfcafd316)
-  unstable: nixos-unstable 27.05 (c555305170f8)
+the nixpkgs of the running system: 26.11 (1fbe61b5b277)
+  stable:   nixos-26.11 26.11 (1fbe61b5b277)
+  unstable: nixos-unstable 27.05 (23bf3288d87f)
 $ sudo nixith channel unstable     # пишет /etc/nixith/nixpkgs.json
 $ sudo nixith boot && reboot       # в новый выпуск лучше загрузиться
 ```
@@ -511,16 +518,16 @@ systemd-boot, загрузка установленной системы.
 
 | шаг | выбор | в конфигурации |
 |---|---|---|
-| Desktop | IWC, IWC + Caelestia, DWR, GNOME, KDE Plasma, Hyprland, niri или без стола | `nixithos.desktop.<имя>.enable` |
+| Desktop | IWC, IWC + Caelestia, DWR Rattle, GNOME, KDE Plasma, Hyprland, niri или без стола | `nixithos.desktop.<имя>.enable` |
 | Login | ly, greetd (tuigreet) или консоль | `nixithos.desktop.displayManager` |
 | Shell | Bash, Zsh, fish, Nushell | `users.users.<имя>.shell` |
 | Bootloader | systemd-boot, Limine, GRUB, rEFInd | `boot.loader.*` |
 
 дальше несвободное ПО и разметка. На BIOS загрузчик всегда GRUB: остальные
 три здесь только для UEFI. Без менеджера входа автовход идёт через консоль.
-DWR стартует при входе на tty1, IWC можно запустить командой
+DWR Rattle стартует при входе на tty1, IWC можно запустить командой
 `nixithos-iwc-session`. Конфигурацию установщик пишет в `/etc/nixith` и
-ставит через `nixith install`. Пакеты IWC и DWR входят в образ.
+ставит через `nixith install`. Пакеты IWC и DWR Rattle входят в образ.
 Для остальных столов при установке нужна сеть.
 
 Для некоторых вариантов на этих шагах есть снимки настоящей NixithOS

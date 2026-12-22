@@ -30,16 +30,14 @@ let
   compositors = pkgs.callPackage ../../pkgs/nixith-compositors { };
 
   caelestia = import ../../pkgs/iwc-caelestia { inherit pkgs lib; compositor = compositors.iwc; };
-  rustSession =
+  rattleSession =
     name: label:
     let
       package = compositors.${name};
       startup = pkgs.writeShellScript "nixithos-${name}-startup" ''
         ${pkgs.dbus}/bin/dbus-update-activation-environment --systemd \
           WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
-        ${lib.optionalString (name == "iwc") ''
-          ${pkgs.wl-clipboard}/bin/wl-paste --type text --watch ${lib.getExe pkgs.cliphist} store &
-        ''}
+        ${pkgs.wl-clipboard}/bin/wl-paste --type text --watch ${lib.getExe pkgs.cliphist} store &
         exec ${lib.getExe pkgs.swaybg} -m fill -i ${config.nixithos.branding.artwork}/share/nixithos/splash-efi.png
       '';
       session = pkgs.writeShellScriptBin "nixithos-${name}-session" ''
@@ -48,7 +46,7 @@ let
       '';
       entry = pkgs.writeTextDir "share/wayland-sessions/${name}.desktop" ''
         [Desktop Entry]
-        Name=${label}
+        Name=${if name == "dwr" then "DWR Rattle" else label}
         Exec=${lib.getExe session}
         Type=Application
         DesktopNames=${label}
@@ -62,17 +60,20 @@ let
         passthru.providedSessions = [ name ];
       };
     };
-  rustSessions = {
-    iwc = rustSession "iwc" "IWC";
-    dwr = rustSession "dwr" "DWR";
+  rattleSessions = {
+    iwc = rattleSession "iwc" "IWC";
+    dwr = rattleSession "dwr" "DWR";
   };
-  rustDesktopTools = with pkgs; [
+  rattleDesktopTools = with pkgs; [
     foot
     fuzzel
     wl-clipboard
     grim
     slurp
     brightnessctl
+    wireplumber
+    cliphist
+    swaylock
   ];
 
   # The display manager reads these once, when it starts, and a switch does
@@ -174,16 +175,16 @@ in
 {
   options.nixithos.desktop = {
     iwc-caelestia.enable = enableOption "IWC with Caelestia Shell";
-    iwc.enable = enableOption "IWC (an infinite-canvas Wayland compositor)";
-    dwr.enable = lib.mkEnableOption "DWR (a lightweight tiling Wayland compositor)";
+    iwc.enable = enableOption "IWC (DWR Rattle with an infinite canvas)";
+    dwr.enable = lib.mkEnableOption "DWR Rattle (a tiling Wayland compositor)";
     imagePackages = lib.mkOption {
       type = lib.types.listOf lib.types.package;
       readOnly = true;
       internal = true;
       default = [
-        rustSessions.iwc.desktop
-        rustSessions.dwr.desktop
-      ] ++ rustDesktopTools;
+        rattleSessions.iwc.desktop
+        rattleSessions.dwr.desktop
+      ] ++ rattleDesktopTools;
       description = "Desktop closures included on the installation image.";
     };
     parallax.enable = enableOption "Parallax (a Wayland compositor with an infinite canvas)";
@@ -291,16 +292,16 @@ in
           "org.freedesktop.impl.portal.Screenshot" = [ "wlr" ];
         });
       };
-      environment.systemPackages = rustDesktopTools;
+      environment.systemPackages = rattleDesktopTools;
+      programs.xwayland.enable = true;
+      services.udev.packages = [ pkgs.brightnessctl ];
     })
 
     (lib.mkIf cfg.iwc-caelestia.enable {
       environment.systemPackages = caelestia.packages;
       services.displayManager.sessionPackages = [ caelestia.desktop ];
-      programs.xwayland.enable = true;
       services.upower.enable = true;
       services.power-profiles-daemon.enable = lib.mkDefault true;
-      services.udev.packages = [ pkgs.brightnessctl ];
       environment.sessionVariables.XCURSOR_THEME = lib.mkDefault "Bibata-Modern-Ice";
       assertions = [ {
         assertion = !cfg.iwc.enable;
@@ -309,16 +310,17 @@ in
     })
 
     (lib.mkIf cfg.iwc.enable {
-      environment.systemPackages = [ rustSessions.iwc.package rustSessions.iwc.desktop pkgs.cliphist ];
-      services.displayManager.sessionPackages = [ rustSessions.iwc.desktop ];
+      environment.systemPackages = [ rattleSessions.iwc.package rattleSessions.iwc.desktop ];
+      services.displayManager.sessionPackages = [ rattleSessions.iwc.desktop ];
     })
 
     (lib.mkIf cfg.dwr.enable {
-      environment.systemPackages = [ rustSessions.dwr.package rustSessions.dwr.desktop ];
-      services.displayManager.sessionPackages = [ rustSessions.dwr.desktop ];
+      security.pam.services.swaylock = { };
+      environment.systemPackages = [ rattleSessions.dwr.package rattleSessions.dwr.desktop ];
+      services.displayManager.sessionPackages = [ rattleSessions.dwr.desktop ];
       environment.loginShellInit = lib.mkIf (cfg.displayManager == "none" && !cfg.dwl.enable) ''
         if [ "$(tty)" = /dev/tty1 ] && [ -z "''${WAYLAND_DISPLAY-}" ]; then
-          exec ${lib.getExe rustSessions.dwr.session}
+          exec ${lib.getExe rattleSessions.dwr.session}
         fi
       '';
     })

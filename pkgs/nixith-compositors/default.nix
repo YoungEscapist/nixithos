@@ -1,105 +1,75 @@
-{
-  lib,
-  rustPlatform,
-  fetchFromGitHub,
-  pkg-config,
-  wayland-scanner,
-  wlroots_0_20,
-  wayland,
-  wayland-protocols,
-  libxkbcommon,
-  libinput,
-  pixman,
-  libdrm,
-  libxcb,
-  libxcb-wm,
-  lua5_4,
-}:
+{ pkgs, lib, stdenv, pkg-config, wlroots_0_20, wayland, libxkbcommon, libinput, lua5_4 }:
 
 let
-  buildCompositor =
-    {
-      pname,
-      version,
-      rev,
-      hash,
-      lockFile,
-      description,
-      extraBuildInputs ? [ ],
-      postPatch,
-      postInstall ? "",
-    }:
+  inherit (import ../nixith-verified/toolchain.nix { inherit pkgs; }) compiler source;
+  std = pkgs.runCommand "rattle-compositor-std" { } ''
+    mkdir -p "$out"
+    cd ${source}/rattle
+    source bootstrap/steps.sh
+    compile ${compiler} "$out" library/std
+  '';
+  dwrVersion = "0.9.0";
+  buildCompositor = pname: version: description:
     let
-      src = fetchFromGitHub {
-        owner = "YoungEscapist";
-        repo = pname;
-        inherit rev hash;
-      };
+      iwc = pname == "iwc";
     in
-    rustPlatform.buildRustPackage {
-      inherit pname version src postPatch postInstall;
-      # Evaluate installed configurations using the same dependency pins
-      # before the compositor source is fetched or compiled.
-      cargoLock.lockFile = lockFile;
-      nativeBuildInputs = [ pkg-config wayland-scanner rustPlatform.bindgenHook ];
-      buildInputs = [
-        wlroots_0_20
-        wayland
-        wayland-protocols
-        libxkbcommon
-        libinput
-        pixman
-        libdrm
-        libxcb
-        libxcb-wm
-      ] ++ extraBuildInputs;
+    stdenv.mkDerivation {
+      inherit pname version;
+      src = ./dwr;
+      patches = lib.optional iwc ./iwc.patch;
+      postPatch = lib.optionalString iwc ''
+        cp ${./iwc}/* .
+      '';
+      nativeBuildInputs = [ pkg-config ];
+      buildInputs = [ wlroots_0_20 wayland libxkbcommon libinput ] ++ lib.optionals iwc [ lua5_4 pkgs.pixman pkgs.libdrm ];
+      # Rattle stores additional data after the ELF image.
+      dontStrip = true;
+      dontPatchELF = true;
+      buildPhase = ''
+        runHook preBuild
+        export RATTLE=${compiler} RATTLE_STD=${std}
+        bash ${./build.sh} ${pname}
+        runHook postBuild
+      '';
+      doInstallCheck = iwc;
+      nativeInstallCheckInputs = lib.optionals iwc [ pkgs.foot pkgs.python3 ];
+      installCheckPhase = lib.optionalString iwc ''
+        export FONTCONFIG_FILE=${pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; }}
+        timeout 60 python3 ${./check-iwc.py} "$out/bin/iwc" "$out/bin/iwcctl" \
+          ${../iwc-caelestia/bridge.py} ${../iwc-caelestia/config.lua}
+      '';
+      doCheck = !iwc;
+      nativeCheckInputs = lib.optionals (!iwc) [ pkgs.foot ];
+      checkPhase = ''
+        export XDG_RUNTIME_DIR=$(mktemp -d)
+        export HOME="$XDG_RUNTIME_DIR"
+        export FONTCONFIG_FILE=${pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; }}
+        timeout 40 ./checks
+      '';
+      installPhase = ''
+        runHook preInstall
+        install -Dm755 main "$out/bin/${pname}"
+        cat > "$out/bin/${pname}ctl" <<EOF_CTL
+        #!${stdenv.shell}
+        exec "$out/bin/${pname}" --control "\$@"
+        EOF_CTL
+        chmod +x "$out/bin/${pname}ctl"
+        ${if iwc then ''
+          install -Dm644 config.lua "$out/share/iwc/config.lua"
+        '' else ''
+          ln -s dwr "$out/bin/dwr-rattle"
+        ''}
+        runHook postInstall
+      '';
       meta = {
         inherit description;
         mainProgram = pname;
-        platforms = lib.platforms.linux;
+        platforms = [ "x86_64-linux" ];
         license = lib.licenses.gpl3Only;
       };
     };
 in
 {
-  iwc = buildCompositor {
-    pname = "iwc";
-    version = "0.3.4";
-    rev = "2faed4b77a85f48ba87bd8979b21247235aac9e6";
-    hash = "sha256-2QjIgo2fTM7bJ6dHjqfS83i8MRmzAMaI0oF/yonvdeY=";
-    lockFile = ./iwc.Cargo.lock;
-    description = "Rust Wayland compositor with Lua-configured tiling and an infinite floating canvas";
-    extraBuildInputs = [ lua5_4 ];
-    postPatch = ''
-      substituteInPlace src/config.rs \
-        --replace-fail '"ghostty"' '"foot"' \
-        --replace-fail '"iwc-desktop", "launcher"' '"fuzzel"'
-      sed -i \
-        -e '/iwc-desktop wallpaper-/d' \
-        -e 's/pkill -x okno || cliphist list | okno -dmenu [^|]*/cliphist list | fuzzel --dmenu /' \
-        src/config.rs
-    '';
-    postInstall = ''
-      install -Dm755 iwcctl "$out/bin/iwcctl"
-      patchShebangs "$out/bin/iwcctl"
-      install -Dm644 config.lua "$out/share/iwc/config.lua"
-    '';
-  };
-
-  dwr = buildCompositor {
-    pname = "dwr";
-    version = "0.9.0";
-    rev = "5f44e4d96ee274bf9fb89d03dcf96659ca7932e2";
-    hash = "sha256-LDYAvVXAiL6f6i/LgVGm+VNSYRyG5AenVOUMj2Vwv2g=";
-    lockFile = ./dwr.Cargo.lock;
-    description = "Lightweight tiling Wayland compositor written in Rust";
-    postPatch = ''
-      mkdir -p protocols
-      cp ${wlroots_0_20.src}/protocol/{wlr-layer-shell-unstable-v1,wlr-output-power-management-unstable-v1}.xml protocols/
-      substituteInPlace src/config.rs \
-        --replace-fail '"wmenu-run"' '"fuzzel"' \
-        --replace-fail 'pub const MODKEY: u32 = WLR_MODIFIER_ALT;' 'pub const MODKEY: u32 = WLR_MODIFIER_LOGO;' \
-        --replace-fail 'color(0x222222ff)' 'color(0x000000ff)'
-    '';
-  };
+  dwr = buildCompositor "dwr" dwrVersion "DWR Rattle tiling Wayland compositor";
+  iwc = buildCompositor "iwc" "0.4.0" "DWR Rattle with Lua configuration and an infinite floating canvas";
 }

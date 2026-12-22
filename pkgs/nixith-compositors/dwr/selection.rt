@@ -1,0 +1,41 @@
+// next is the mask after filtering and, for toggles, XOR with current.
+// An empty toggle is rejected. An empty view request recalls history.
+#[total]
+pub fn active_tags(current: u32, previous: u32, next: u32, toggle: bool) -> u32
+    ensures active { result ≡ cond (eqb next 0) (cond toggle current previous) next }
+    ensures nonempty { current ≢ 0 → previous ≢ 0 → result ≢ 0 }
+{
+    if next == 0 {
+        if toggle { current } else { previous }
+    } else {
+        next
+    }
+}
+
+#[total]
+pub fn previous_tags(current: u32, previous: u32, next: u32, toggle: bool) -> u32
+    ensures history { result ≡ cond toggle previous (cond (eqb next current) previous current) }
+    ensures nonempty { current ≢ 0 → previous ≢ 0 → result ≢ 0 }
+{
+    if toggle { previous } else if next == current { previous } else { current }
+}
+
+#[total]
+pub fn apply_view(current: u32, next: u32, toggle: bool) -> bool
+    ensures { result ≡ cond toggle (not (eqb next 0)) (not (eqb next current)) }
+{
+    if toggle { next != 0 } else { next != current }
+}
+
+// Both indices are zero-based. The caller reduces signed steps modulo count.
+#[total]
+pub fn step_index(index: u32, offset: u32, count: u32) -> u32
+    requires { index < count }
+    requires { offset < count }
+    requires { count ≤ 31 }
+    ensures bounded { result < count }
+    ensures wrapped { result ≡ cond (ltb (index + offset) count) (index + offset) (index + offset - count) }
+{
+    let sum = index + offset;
+    if sum < count { sum } else { sum - count }
+}

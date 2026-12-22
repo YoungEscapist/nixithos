@@ -1,6 +1,8 @@
 return {
-    layout = "master",
-    gaps = 14,
+    layout = "dwindle",
+    gaps = 8,
+    animations = true,
+    animation_duration = 420,
     binds = {
         ["Super+a"] = "shell dashboard",
         ["Super+x"] = "shell session",

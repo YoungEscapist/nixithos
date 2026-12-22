@@ -1,0 +1,74 @@
+#![dialect(Rust)]
+use super::types::*;
+
+fn parse(text: &str, count: u32) -> Option<Command> {
+    let mut args = text.split_whitespace();
+    let name = args.next()?;
+    let arg = args.next();
+    if args.next().is_some() {
+        return None;
+    }
+    let mut mask = 0;
+    let code = match (name, arg) {
+        ("view", Some(s)) | ("tag", Some(s)) => {
+            let tag = s.parse::<u32>().ok()?;
+            if tag == 0 || tag > count || tag > 31 {
+                return None;
+            }
+            mask = 1u32 << (tag - 1);
+            if name == "view" {
+                VIEW
+            } else {
+                TAG
+            }
+        }
+        ("next", None) => NEXT,
+        ("prev", None) => PREV,
+        ("focus-next", None) => FOCUS_NEXT,
+        ("focus-prev", None) => FOCUS_PREV,
+        ("layout", None) => LAYOUT,
+        ("dwindle", None) => DWINDLE,
+        ("tile", None) => TILE,
+        ("monocle", None) => MONOCLE,
+        ("float", None) => FLOAT,
+        ("fullscreen", None) => FULLSCREEN,
+        ("close", None) => CLOSE,
+        ("launcher", None) => LAUNCHER,
+        ("terminal", None) => TERMINAL,
+        _ => return None,
+    };
+    Some(Command { code, mask })
+}
+
+pub fn dwr_command(text: &str, count: u32) -> Command {
+    parse(text, count).unwrap_or(Command { code: 0, mask: 0 })
+}
+
+pub fn dwr_gesture_enabled(mods: u32, alt: u32, fingers: u32, resize: bool) -> bool {
+    mods == alt && fingers == if resize { 3 } else { 2 }
+}
+
+pub fn dwr_pinch(scale: f64, low: f64, high: f64) -> bool {
+    scale.is_finite() && scale > 0.0 && (scale <= low || scale >= high)
+}
+
+pub fn dwr_focus(visible: &[u8], start: usize, dir: i32) -> usize {
+    let count = visible.len();
+    if start >= count {
+        return count;
+    }
+    let mut i = start;
+    for _ in 0..count {
+        i = if dir > 0 {
+            (i + 1) % count
+        } else if i == 0 {
+            count - 1
+        } else {
+            i - 1
+        };
+        if visible[i] != 0 {
+            return i;
+        }
+    }
+    start
+}

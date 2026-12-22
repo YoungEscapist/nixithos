@@ -1,0 +1,350 @@
+#![dialect(Rust)]
+use crate::prelude::*;
+use std::collections::HashMap;
+
+const LAYERS: [usize; 3] = [LYR_TILE, LYR_FLOAT, LYR_UNMANAGED];
+
+#[derive(Default)]
+pub struct Projection {
+    world: *mut wlr_scene,
+    layers: [*mut wlr_scene_tree; 3],
+    copies: HashMap<usize, Box<CopyNode>>,
+    focus: [*mut wlr_scene_rect; 4],
+}
+
+struct CopyNode {
+    node: *mut wlr_scene_node,
+    source: *mut wlr_scene_node,
+    visited: bool,
+    monitor: *mut Monitor,
+    source_destroy: Listener,
+    copy_destroy: Listener,
+}
+
+pub struct Snapshot {
+    tree: *mut wlr_scene_tree,
+    buffers: Vec<(*mut wlr_scene_buffer, f32)>,
+    rectangles: Vec<(*mut wlr_scene_rect, [f32; 4])>,
+}
+
+impl Snapshot {
+
+    pub unsafe fn opacity(&self, opacity: f32) {
+        for &(buffer, original) in &self.buffers { wlr_scene_buffer_set_opacity(buffer, original * opacity); }
+        for &(rectangle, mut color) in &self.rectangles {
+            color[3] *= opacity;
+            wlr_scene_rect_set_color(rectangle, color.as_ptr());
+        }
+    }
+}
+
+impl Drop for Snapshot {
+    fn drop(&mut self) {
+        unsafe { wlr_scene_node_destroy(&mut (*self.tree).node); }
+    }
+}
+
+pub unsafe fn snapshot(monitor: *mut Monitor) -> Snapshot {
+    let tree = wlr_scene_tree_create(&mut (*g!().scene).tree);
+    wlr_scene_node_place_above(&mut (*tree).node, &mut (*g!().canvas.projection.layers[2]).node);
+    let mut snapshot = Snapshot { tree, buffers: Vec::new(), rectangles: Vec::new() };
+    for layer in g!().canvas.projection.layers {
+        for node in wl_list_items!(&mut (*layer).children, wlr_scene_node, link) {
+            if !(*node).enabled || !g!().canvas.projection.copies.values().any(|copy| copy.node == node && copy.monitor == monitor) { continue; }
+            let cloned = if (*node).type_ == WLR_SCENE_NODE_BUFFER {
+                let source = wlr_scene_buffer_from_node(node);
+                if (*source).buffer.is_null() { continue; }
+                let buffer = wlr_scene_buffer_create(tree, (*source).buffer);
+                wlr_scene_buffer_set_dest_size(buffer, (*source).dst_width, (*source).dst_height);
+                wlr_scene_buffer_set_source_box(buffer, &(*source).src_box);
+                wlr_scene_buffer_set_transform(buffer, (*source).transform);
+                wlr_scene_buffer_set_filter_mode(buffer, WLR_SCALE_FILTER_BILINEAR);
+                wlr_scene_buffer_set_opacity(buffer, (*source).opacity);
+                iwc_copy_color(buffer, source);
+                snapshot.buffers.push((buffer, (*source).opacity));
+                &mut (*buffer).node
+            } else if (*node).type_ == WLR_SCENE_NODE_RECT {
+                let source = wlr_scene_rect_from_node(node);
+                let rectangle = wlr_scene_rect_create(tree, (*source).width, (*source).height, (*source).color.as_ptr());
+                snapshot.rectangles.push((rectangle, (*source).color));
+                &mut (*rectangle).node
+            } else { continue; };
+            wlr_scene_node_set_position(cloned, (*node).x, (*node).y);
+        }
+    }
+    snapshot
+}
+
+unsafe fn destroy_source(copy: *mut CopyNode, _: *mut c_void) {
+    let copy = g!()
+        .canvas
+        .projection
+        .copies
+        .remove(&((*copy).source as usize));
+    if let Some(copy) = copy {
+        if !copy.node.is_null() {
+            wlr_scene_node_destroy(copy.node);
+        }
+    }
+}
+
+unsafe fn destroy_copy(copy: *mut CopyNode, _: *mut c_void) {
+    (*copy).node = null_mut();
+    (*copy).copy_destroy.remove();
+}
+
+
+pub unsafe fn init() {
+    g!().canvas.projection.world = wlr_scene_create();
+    for (index, layer) in LAYERS.into_iter().enumerate() {
+        let original = g!().layers[layer];
+        let projected = wlr_scene_tree_create(&mut (*g!().scene).tree);
+        wlr_scene_node_place_above(&mut (*projected).node, &mut (*original).node);
+        wlr_scene_node_reparent(
+            &mut (*original).node,
+            &mut (*g!().canvas.projection.world).tree,
+        );
+        g!().canvas.projection.layers[index] = projected;
+    }
+    for index in 0..4 {
+        g!().canvas.projection.focus[index] = wlr_scene_rect_create(g!().canvas.projection.layers[1], 0, 0, FOCUSCOLOR.as_ptr());
+    }
+}
+
+unsafe fn copy_node(
+    source: *mut wlr_scene_node,
+    parent: *mut wlr_scene_tree,
+) -> *mut wlr_scene_node {
+    if let Some(copy) = g!().canvas.projection.copies.get_mut(&(source as usize)) {
+        if !copy.node.is_null() {
+            copy.visited = true;
+            if (*copy.node).parent != parent {
+                wlr_scene_node_reparent(copy.node, parent);
+            }
+            return copy.node;
+        }
+    }
+    let projected = if (*source).type_ == WLR_SCENE_NODE_RECT {
+        let rect = wlr_scene_rect_from_node(source);
+        &mut (*wlr_scene_rect_create(parent, 0, 0, (*rect).color.as_ptr())).node
+    } else {
+        let buffer = wlr_scene_buffer_from_node(source);
+        let surface = wlr_scene_surface_try_from_buffer(buffer);
+        if surface.is_null() {
+            &mut (*wlr_scene_buffer_create(parent, (*buffer).buffer)).node
+        } else {
+            &mut (*(*wlr_scene_surface_create(parent, (*surface).surface)).buffer).node
+        }
+    };
+    let mut copy = Box::new(CopyNode {
+        node: projected,
+        source,
+        visited: true,
+        monitor: null_mut(),
+        source_destroy: Listener::none(),
+        copy_destroy: Listener::none(),
+    });
+    let owner = &mut *copy as *mut CopyNode;
+    copy.source_destroy = Listener::new(&mut (*source).events.destroy, owner, destroy_source);
+    copy.copy_destroy = Listener::new(&mut (*projected).events.destroy, owner, destroy_copy);
+    g!().canvas.projection.copies.insert(source as usize, copy);
+    projected
+}
+
+unsafe fn project(
+    source: *mut wlr_scene_node,
+    parent: *mut wlr_scene_tree,
+    x: f64,
+    y: f64,
+    enabled: bool,
+    monitor: *mut Monitor,
+    client: *mut Client,
+    previous: &mut *mut wlr_scene_node,
+) {
+    let client = if !(*source).data.is_null() && LAYERS.iter().any(|layer| (*source).parent == g!().layers[*layer]) {
+        (*source).data as *mut Client
+    } else { client };
+    let monitor = if client.is_null() { monitor } else { (*client).mon };
+    let x = x + (*source).x as f64;
+    let y = y + (*source).y as f64;
+    let enabled = enabled && (*source).enabled;
+    if (*source).type_ == WLR_SCENE_NODE_TREE {
+        let tree = wlr_scene_tree_from_node(source);
+        for child in wl_list_items!(&mut (*tree).children, wlr_scene_node, link) {
+            project(child, parent, x, y, enabled, monitor, client, previous);
+        }
+        return;
+    }
+    let projected = copy_node(source, parent);
+    g!().canvas.projection.copies.get_mut(&(source as usize)).unwrap().monitor = monitor;
+    let (camera, scale) = crate::canvas_workspace::camera(monitor);
+    if previous.is_null() {
+        if (*parent).children.next != &mut (*projected).link {
+            wlr_scene_node_lower_to_bottom(projected);
+        }
+    } else if (*projected).link.prev != &mut (**previous).link {
+        wlr_scene_node_place_above(projected, *previous);
+    }
+    *previous = projected;
+    let rectangle = (*source).type_ == WLR_SCENE_NODE_RECT;
+    let (mut width, mut height) = if rectangle {
+        let rect = wlr_scene_rect_from_node(source);
+        ((*rect).width, (*rect).height)
+    } else {
+        let buffer = wlr_scene_buffer_from_node(source);
+        let (mut width, mut height) = ((*buffer).dst_width, (*buffer).dst_height);
+        if width == 0 && height == 0 {
+            width = iwc_buffer_width(buffer);
+            height = iwc_buffer_height(buffer);
+            if (*buffer).transform & 1 != 0 {
+                std::mem::swap(&mut width, &mut height);
+            }
+        }
+        (width, height)
+    };
+    if width <= 0 || height <= 0 {
+        wlr_scene_node_set_enabled(projected, false);
+        return;
+    }
+    let (x, y, width, height) = if client.is_null() || !crate::animation::resizing(client) { (x, y, width as f64, height as f64) } else {
+        let visual = crate::animation::size(client);
+        let geometry = if rectangle { (*client).geom } else {
+            let geometry = client_get_geometry(client);
+            wlr_box(0, 0, geometry.width + 2 * (*client).bw, geometry.height + 2 * (*client).bw)
+        };
+        let horizontal = visual.x / geometry.width.max(1) as f64;
+        let vertical = visual.y / geometry.height.max(1) as f64;
+        let root = &(*(*client).scene).node;
+        (root.x as f64 + (x - root.x as f64) * horizontal,
+            root.y as f64 + (y - root.y as f64) * vertical, width as f64 * horizontal, height as f64 * vertical)
+    };
+    let frame = projected_frame(x, y, width, height, camera, scale);
+    let mut clipped = frame;
+    let intersects = monitor.is_null() || wlr_box_intersection(&mut clipped, &frame, &(*monitor).m);
+    wlr_scene_node_set_enabled(projected, enabled && intersects);
+    if !intersects { return; }
+    wlr_scene_node_set_position(projected, clipped.x, clipped.y);
+    if rectangle {
+        let copy = wlr_scene_rect_from_node(projected);
+        wlr_scene_rect_set_size(copy, clipped.width, clipped.height);
+        let mut color = (*wlr_scene_rect_from_node(source)).color;
+        color[3] *= crate::animation::opacity(client);
+        wlr_scene_rect_set_color(copy, color.as_ptr());
+    } else {
+        let buffer = wlr_scene_buffer_from_node(source);
+        let copy = wlr_scene_buffer_from_node(projected);
+        wlr_scene_buffer_set_dest_size(copy, clipped.width, clipped.height);
+        wlr_scene_buffer_set_source_box(copy, &crop(buffer, frame, clipped));
+        wlr_scene_buffer_set_transform(copy, (*buffer).transform);
+        wlr_scene_buffer_set_opacity(copy, (*buffer).opacity * crate::animation::opacity(client));
+        wlr_scene_buffer_set_filter_mode(copy, WLR_SCALE_FILTER_BILINEAR);
+        iwc_copy_color(copy, buffer);
+        if wlr_scene_surface_try_from_buffer(buffer).is_null() {
+            if (*copy).buffer != (*buffer).buffer {
+                wlr_scene_buffer_set_buffer_with_damage(copy, (*buffer).buffer, null());
+            }
+        }
+    }
+}
+
+unsafe fn crop(buffer: *mut wlr_scene_buffer, frame: wlr_box, clipped: wlr_box) -> wlr_fbox {
+    let mut source = (*buffer).src_box;
+    if clipped.width == frame.width && clipped.height == frame.height { return source; }
+    if source.width == 0.0 || source.height == 0.0 {
+        source = wlr_fbox { width: iwc_buffer_width(buffer) as f64,
+            height: iwc_buffer_height(buffer) as f64, ..Default::default() };
+    }
+    let relative = wlr_fbox { x: (clipped.x - frame.x) as f64 / frame.width as f64,
+        y: (clipped.y - frame.y) as f64 / frame.height as f64,
+        width: clipped.width as f64 / frame.width as f64, height: clipped.height as f64 / frame.height as f64 };
+    let mut normalized = wlr_fbox::default();
+    let inverse = match (*buffer).transform { 1 => 3, 3 => 1, other => other };
+    wlr_fbox_transform(&mut normalized, &relative, inverse, 1.0, 1.0);
+    source.x += normalized.x * source.width;
+    source.y += normalized.y * source.height;
+    source.width *= normalized.width;
+    source.height *= normalized.height;
+    source
+}
+
+fn projected_frame(x: f64, y: f64, width: f64, height: f64, camera: crate::infinity::Point, scale: f64) -> wlr_box {
+    let coordinate = |value: f64| value.round().clamp(-(1 << 29) as f64, (1 << 29) as f64) as i32;
+    let left = coordinate((x - camera.x) * scale);
+    let top = coordinate((y - camera.y) * scale);
+    let right = coordinate((x + width - camera.x) * scale);
+    let bottom = coordinate((y + height - camera.y) * scale);
+    wlr_box(left, top, (right - left).max(1), (bottom - top).max(1))
+}
+
+unsafe fn focus() {
+    let client = g!().focused_client;
+    for rectangle in g!().canvas.projection.focus { wlr_scene_node_set_enabled(&mut (*rectangle).node, false); }
+    if client.is_null() || g!().locked || (*client).isfullscreen || client_is_unmanaged(client)
+        || !crate::canvas_workspace::floating((*client).mon) || !visibleon(client, (*client).mon) { return; }
+    let scene = &(*(*client).scene).node;
+    let visual = if crate::animation::resizing(client) { crate::animation::size(client) } else {
+        let geometry = client_get_geometry(client);
+        crate::infinity::Point {
+            x: geometry.width.min((*client).geom.width).max(1) as f64,
+            y: geometry.height.min((*client).geom.height).max(1) as f64,
+        }
+    };
+    let (camera, scale) = crate::canvas_workspace::camera((*client).mon);
+    let frame = projected_frame(scene.x as f64, scene.y as f64, visual.x, visual.y, camera, scale);
+    let thickness = BORDERPX.min(frame.width / 2).min(frame.height / 2);
+    if thickness <= 0 { return; }
+    let frames = [wlr_box(frame.x, frame.y, frame.width, thickness),
+        wlr_box(frame.x, frame.y + frame.height - thickness, frame.width, thickness),
+        wlr_box(frame.x, frame.y + thickness, thickness, frame.height - 2 * thickness),
+        wlr_box(frame.x + frame.width - thickness, frame.y + thickness, thickness, frame.height - 2 * thickness)];
+    let mut color = FOCUSCOLOR;
+    color[3] *= crate::animation::opacity(client);
+    for (index, area) in frames.into_iter().enumerate() {
+        let rectangle = g!().canvas.projection.focus[index];
+        let mut clipped = wlr_box::default();
+        if !wlr_box_intersection(&mut clipped, &area, &(*(*client).mon).m) { continue; }
+        wlr_scene_rect_set_size(rectangle, clipped.width, clipped.height);
+        wlr_scene_rect_set_color(rectangle, color.as_ptr());
+        wlr_scene_node_set_position(&mut (*rectangle).node, clipped.x, clipped.y);
+        wlr_scene_node_set_enabled(&mut (*rectangle).node, true);
+        wlr_scene_node_raise_to_top(&mut (*rectangle).node);
+    }
+}
+
+pub unsafe fn sync() {
+    for copy in g!().canvas.projection.copies.values_mut() {
+        copy.visited = false;
+    }
+    for (index, layer) in LAYERS.into_iter().enumerate() {
+        let mut previous = null_mut();
+        project(
+            &mut (*g!().layers[layer]).node,
+            g!().canvas.projection.layers[index],
+            0.0,
+            0.0,
+            true,
+            null_mut(),
+            null_mut(),
+            &mut previous,
+        );
+    }
+    let detached: Vec<_> = g!()
+        .canvas
+        .projection
+        .copies
+        .iter()
+        .filter_map(|(source, copy)| (!copy.visited).then_some(*source))
+        .collect();
+    for source in detached {
+        let copy = g!().canvas.projection.copies.remove(&source).unwrap();
+        if !copy.node.is_null() {
+            wlr_scene_node_destroy(copy.node);
+        }
+    }
+    focus();
+}
+
+pub unsafe fn finish() {
+    wlr_scene_node_destroy(&mut (*g!().canvas.projection.world).tree.node);
+    g!().canvas.projection.world = null_mut();
+}

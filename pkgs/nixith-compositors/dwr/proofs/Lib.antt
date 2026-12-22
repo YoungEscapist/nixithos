@@ -1,0 +1,27 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+use Rattle.selection.crate.needs as needs
+
+pub active_tags {𝓁} : needs.active_tags-needs {𝓁}
+active_tags = record {
+  returns-clause-active = λ known. grind_qf;
+  returns-clause-nonempty = λ known a b. grind_qf;
+}
+
+pub previous_tags {𝓁} : needs.previous_tags-needs {𝓁}
+previous_tags = record {
+  returns-clause-history = λ known. grind_qf;
+  returns-clause-nonempty = λ known a b. grind_qf;
+}
+
+pub apply_view {𝓁} : needs.apply_view-needs {𝓁}
+apply_view = record { returns = λ known. grind_qf }
+
+pub step_index {𝓁} : needs.step_index-needs {𝓁}
+step_index = record {
+  overflow_add-sum = λ known. grind_qf;
+  overflow_sub-result = λ known. grind_qf;
+  returns-clause-bounded = λ known. grind_qf;
+  returns-clause-wrapped = λ known. grind_qf;
+}

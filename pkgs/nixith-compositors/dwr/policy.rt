@@ -1,0 +1,33 @@
+#![dialect(Rust)]
+use crate::ffi::wlr_box;
+pub use crate::types::*;
+pub use crate::control::*;
+pub use crate::windows::*;
+pub use crate::geometry::*;
+pub use crate::workspace::*;
+
+impl From<wlr_box> for Rect {
+    fn from(r: wlr_box) -> Self {
+        Self {
+            x: r.x,
+            y: r.y,
+            width: r.width,
+            height: r.height,
+        }
+    }
+}
+impl From<Rect> for wlr_box {
+    fn from(r: Rect) -> Self {
+        Self {
+            x: r.x,
+            y: r.y,
+            width: r.width,
+            height: r.height,
+        }
+    }
+}
+impl From<(f64, f64)> for Cursor {
+    fn from((x, y): (f64, f64)) -> Self {
+        Self { x, y }
+    }
+}

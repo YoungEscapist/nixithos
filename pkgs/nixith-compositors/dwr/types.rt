@@ -1,0 +1,92 @@
+#![dialect(Rust)]
+// Client IDs are opaque and are never dereferenced by the layout engine.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Rect {
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Cursor {
+    pub x: f64,
+    pub y: f64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Placement {
+    pub id: usize,
+    pub rect: Rect,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Frame {
+    pub x: i32,
+    pub y: i32,
+    pub alpha: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Command {
+    pub code: u32,
+    pub mask: u32,
+}
+
+pub const VIEW: u32 = 1;
+pub const TAG: u32 = 2;
+pub const NEXT: u32 = 3;
+pub const PREV: u32 = 4;
+pub const FOCUS_NEXT: u32 = 5;
+pub const FOCUS_PREV: u32 = 6;
+pub const LAYOUT: u32 = 7;
+pub const DWINDLE: u32 = 8;
+pub const FLOAT: u32 = 9;
+pub const FULLSCREEN: u32 = 10;
+pub const CLOSE: u32 = 11;
+pub const LAUNCHER: u32 = 12;
+pub const TERMINAL: u32 = 13;
+pub const TILE: u32 = 14;
+pub const MONOCLE: u32 = 15;
+
+// Current and previous selections belong to an output. A combined view
+// has its own mask, including when a single tag is toggled off.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Workspace {
+    pub tags: u32,
+    pub previous: u32,
+    pub layout: usize,
+    pub previous_layout: usize,
+    pub masters: i32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct WindowRule {
+    pub floating: bool,
+    pub tags: u32,
+    pub monitor: i32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Status<'a> {
+    pub name: &'a str,
+    pub title: &'a str,
+    pub appid: &'a str,
+    pub layout: &'a str,
+    pub focused: bool,
+    pub fullscreen: bool,
+    pub floating: bool,
+    pub selected: bool,
+    pub occupied: u32,
+    pub visible: u32,
+    pub tags: u32,
+    pub urgent: u32,
+}

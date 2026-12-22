@@ -1,0 +1,508 @@
+#![dialect(Rust)]
+use crate::prelude::*;
+
+const LIMIT: f64 = 8_000_000.0;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Point {
+    pub x: f64,
+    pub y: f64,
+}
+
+impl Point {
+    pub(crate) fn bounded(self) -> Self {
+        Self {
+            x: self.x.clamp(-LIMIT, LIMIT),
+            y: self.y.clamp(-LIMIT, LIMIT),
+        }
+    }
+}
+
+pub struct Canvas {
+    pub workspace: (*mut Monitor, usize),
+    pub position: Point,
+    pub scale: f64,
+    pub projection: crate::canvas_scene::Projection,
+    pan_button: Option<u32>,
+    pan_axis: bool,
+    swipe: Option<(Point, Point, bool, bool)>,
+    pinch: Option<(Point, f64, Point)>,
+    hold: bool,
+}
+
+impl Default for Canvas {
+    fn default() -> Self {
+        Self {
+            workspace: (null_mut(), 0),
+            position: Point::default(),
+            scale: 1.0,
+            projection: Default::default(),
+            pan_button: None,
+            pan_axis: false,
+            swipe: None,
+            pinch: None,
+            hold: false,
+        }
+    }
+}
+
+fn centered(window: wlr_box, viewport: wlr_box, scale: f64) -> Point {
+    Point {
+        x: window.x as f64 + window.width as f64 / 2.0
+            - (viewport.x as f64 + viewport.width as f64 / 2.0) / scale,
+        y: window.y as f64 + window.height as f64 / 2.0
+            - (viewport.y as f64 + viewport.height as f64 / 2.0) / scale,
+    }
+    .bounded()
+}
+
+fn neighbor(origin: Point, windows: &[Point], direction: (i32, i32)) -> Option<usize> {
+    windows
+        .iter()
+        .enumerate()
+        .filter_map(|(index, target)| {
+            let horizontal = target.x - origin.x;
+            let vertical = target.y - origin.y;
+            let projection = horizontal * direction.0 as f64 + vertical * direction.1 as f64;
+            let distance = horizontal.hypot(vertical);
+            (projection > 0.0 && distance > 1.0).then_some((index, projection / distance, distance))
+        })
+        .max_by(|left, right| {
+            left.1
+                .total_cmp(&right.1)
+                .then_with(|| right.2.total_cmp(&left.2))
+        })
+        .map(|candidate| candidate.0)
+}
+
+pub unsafe fn offset(c: *mut Client) -> Point {
+    if !c.is_null()
+        && ((*c).isfullscreen
+            || (!(*c).scene.is_null() && (*(*c).scene).node.parent == g!().layers[LYR_FS]))
+    {
+        Point::default()
+    } else {
+        crate::canvas_workspace::camera(if c.is_null() { g!().selmon } else { (*c).mon }).0
+    }
+}
+
+pub unsafe fn scale(c: *mut Client) -> f64 {
+    if !c.is_null() && ((*c).isfullscreen || (*(*c).scene).node.parent == g!().layers[LYR_FS]) {
+        1.0
+    } else {
+        crate::canvas_workspace::camera(if c.is_null() { g!().selmon } else { (*c).mon }).1
+    }
+}
+
+pub unsafe fn world(c: *mut Client, x: f64, y: f64) -> Point {
+    let camera = offset(c);
+    let scale = scale(c);
+    Point {
+        x: x / scale + camera.x,
+        y: y / scale + camera.y,
+    }
+}
+
+pub unsafe fn screen(c: *mut Client, x: f64, y: f64) -> Point {
+    let camera = offset(c);
+    let scale = scale(c);
+    Point {
+        x: (x - camera.x) * scale,
+        y: (y - camera.y) * scale,
+    }
+}
+
+pub unsafe fn origin(c: *mut Client) -> (i32, i32) {
+    let mut horizontal = 0;
+    let mut vertical = 0;
+    wlr_scene_node_coords(&mut (*(*c).scene).node, &mut horizontal, &mut vertical);
+    let position = screen(c, horizontal as f64, vertical as f64);
+    (position.x.round() as i32, position.y.round() as i32)
+}
+
+unsafe fn schedule() {
+    for monitor in g!().mons.clone() {
+        if (*(*monitor).wlr_output).enabled && !(*monitor).asleep {
+            wlr_output_schedule_frame((*monitor).wlr_output);
+        }
+    }
+}
+
+unsafe fn apply() {
+    crate::canvas_scene::sync();
+    schedule();
+    motionnotify0();
+    printstatus();
+}
+
+pub unsafe fn allowed() -> bool {
+    let focused = g!().focused_client;
+    !g!().locked
+        && !g!().selmon.is_null()
+        && (focused.is_null() || !(*focused).isfullscreen)
+        && g!().active_constraint.is_null()
+        && (*g!().seat).drag.is_null()
+        && !matches!(g!().cursor_mode, CursorMode::Move | CursorMode::Resize)
+}
+
+pub unsafe fn zoom_to(target: f64, anchor: Point) {
+    if !crate::canvas_workspace::floating(g!().selmon) || !allowed()
+        || !target.is_finite()
+        || target <= 0.0
+        || !anchor.x.is_finite()
+        || !anchor.y.is_finite()
+    {
+        return;
+    }
+    crate::animation::cancel_camera();
+    let before = world(null_mut(), anchor.x, anchor.y);
+    g!().canvas.scale = target;
+    g!().canvas.position = Point {
+        x: before.x - anchor.x / target,
+        y: before.y - anchor.y / target,
+    }
+    .bounded();
+    apply();
+}
+
+pub unsafe fn zoom_by(step: i32) {
+    let cursor = g!().cursor;
+    let target = if step == 0 {
+        1.0
+    } else {
+        crate::animation::zoom_target() * 1.2_f64.powi(step)
+    };
+    zoom_animated(
+        target,
+        Point {
+            x: (*cursor).x,
+            y: (*cursor).y,
+        },
+    );
+}
+
+unsafe fn zoom_animated(target: f64, anchor: Point) {
+    if g!().settings.animation_ms == 0 {
+        zoom_to(target, anchor);
+    } else if crate::canvas_workspace::floating(g!().selmon) && allowed()
+        && target.is_finite() && target > 0.0 && anchor.x.is_finite() && anchor.y.is_finite()
+    {
+        crate::animation::zoom_to(target, anchor);
+    }
+}
+
+pub unsafe fn pinch_begin(event: &wlr_pointer_pinch_begin_event) {
+    let modifiers = cleanmask(keyboard_mods());
+    let empty = xytonode((*g!().cursor).x, (*g!().cursor).y).c.is_null();
+    let zoom = match (modifiers, event.fingers) {
+        (0, 2) => empty,
+        (0, 3) | (MODKEY, 2) => true,
+        (WLR_MODIFIER_ALT, 2 | 3) => empty || event.fingers == 2,
+        _ => false,
+    };
+    g!().canvas.pinch = if zoom && crate::canvas_workspace::floating(g!().selmon) && allowed() {
+        Some((
+            g!().canvas.position,
+            g!().canvas.scale,
+            Point {
+                x: (*g!().cursor).x,
+                y: (*g!().cursor).y,
+            },
+        ))
+    } else {
+        None
+    };
+}
+
+pub unsafe fn pinch_update(event: &wlr_pointer_pinch_update_event) {
+    if let Some((_, scale, anchor)) = g!().canvas.pinch {
+        zoom_to(scale * event.scale, anchor);
+    }
+}
+
+pub unsafe fn pinch_end(cancelled: bool) {
+    if let Some((position, scale, _)) = g!().canvas.pinch.take() {
+        if cancelled && !g!().locked {
+            g!().canvas.position = position;
+            g!().canvas.scale = scale;
+            apply();
+        }
+    }
+}
+
+pub unsafe fn panning() -> bool {
+    g!().canvas.pan_button.is_some() || g!().canvas.pan_axis
+        || g!().canvas.swipe.is_some_and(|(_, _, nearest, _)| !nearest)
+}
+
+pub unsafe fn end_axis() {
+    if std::mem::take(&mut g!().canvas.pan_axis) {
+        wlr_cursor_set_xcursor(g!().cursor, g!().cursor_mgr, c"default".as_ptr());
+        motionnotify0();
+    }
+}
+
+pub unsafe fn cancel_gestures() {
+    if panning() { wlr_cursor_set_xcursor(g!().cursor, g!().cursor_mgr, c"default".as_ptr()); }
+    g!().canvas.pan_button = None;
+    g!().canvas.pan_axis = false;
+    g!().canvas.swipe = None;
+    g!().canvas.pinch = None;
+    g!().canvas.hold = false;
+}
+
+pub unsafe fn pan(horizontal: f64, vertical: f64) {
+    crate::animation::cancel_camera();
+    if !crate::canvas_workspace::floating(g!().selmon) { return; }
+    if !allowed() || !horizontal.is_finite() || !vertical.is_finite() {
+        return;
+    }
+    let position = g!().canvas.position;
+    g!().canvas.position = Point {
+        x: position.x + horizontal,
+        y: position.y + vertical,
+    }
+    .bounded();
+    apply();
+}
+
+pub unsafe fn step(horizontal: i32, vertical: i32) {
+    let monitor = g!().selmon;
+    if !monitor.is_null() {
+        pan(
+            horizontal as f64 * (*monitor).w.width as f64 * 0.75 / g!().canvas.scale,
+            vertical as f64 * (*monitor).w.height as f64 * 0.75 / g!().canvas.scale,
+        );
+    }
+}
+
+pub unsafe fn center(c: *mut Client) {
+    if !c.is_null() && !crate::canvas_workspace::floating((*c).mon) { crate::canvas_workspace::reveal(c); return; }
+    if c.is_null() || (*c).mon.is_null() || (*c).isfullscreen || !allowed() {
+        return;
+    }
+    crate::animation::camera_to(centered((*c).geom, (*(*c).mon).w, g!().canvas.scale));
+    apply();
+}
+
+unsafe fn candidates() -> Vec<*mut Client> {
+    let monitor = g!().selmon;
+    g!().clients
+        .iter()
+        .copied()
+        .filter(|client| visibleon(*client, monitor))
+        .collect()
+}
+
+unsafe fn jump(c: *mut Client) {
+    focusclient(c, true);
+    center(c);
+}
+
+pub unsafe fn focus_direction(horizontal: i32, vertical: i32) {
+    if !allowed() {
+        return;
+    }
+    let focused = g!().focused_client;
+    let windows = candidates();
+    if focused.is_null() || !windows.contains(&focused) {
+        cycle(1);
+        return;
+    }
+    let middle = |client: *mut Client| {
+        let geometry = (*client).geom;
+        Point {
+            x: geometry.x as f64 + geometry.width as f64 / 2.0,
+            y: geometry.y as f64 + geometry.height as f64 / 2.0,
+        }
+    };
+    let positions: Vec<_> = windows.iter().map(|client| middle(*client)).collect();
+    if let Some(index) = neighbor(middle(focused), &positions, (horizontal, vertical)) {
+        jump(windows[index]);
+    }
+}
+
+pub unsafe fn cycle(direction: i32) {
+    if !allowed() {
+        return;
+    }
+    let windows = candidates();
+    if windows.is_empty() {
+        return;
+    }
+    let current = windows
+        .iter()
+        .position(|client| *client == g!().focused_client);
+    let index = current.map_or(0, |index| {
+        (index as i64 + direction as i64).rem_euclid(windows.len() as i64) as usize
+    });
+    jump(windows[index]);
+}
+
+pub unsafe fn place(client: *mut Client, monitor: *mut Monitor) {
+    let viewport = (*monitor).w;
+    let camera = offset(client);
+    let parent = client_get_parent(client);
+    let geometry = &mut (*client).geom;
+    if !parent.is_null() {
+        let parent_geometry = (*parent).geom;
+        geometry.x = parent_geometry.x + (parent_geometry.width - geometry.width) / 2;
+        geometry.y = parent_geometry.y + (parent_geometry.height - geometry.height) / 2;
+    } else {
+        geometry.x = (camera.x
+            + (viewport.x as f64 + viewport.width as f64 / 2.0) / scale(client)
+            - geometry.width as f64 / 2.0)
+            .round() as i32;
+        geometry.y = (camera.y
+            + (viewport.y as f64 + viewport.height as f64 / 2.0) / scale(client)
+            - geometry.height as f64 / 2.0)
+            .round() as i32;
+    }
+    geometry.x = geometry.x.clamp(-LIMIT as i32, LIMIT as i32);
+    geometry.y = geometry.y.clamp(-LIMIT as i32, LIMIT as i32);
+}
+
+pub unsafe fn button(event: &wlr_pointer_button_event) -> bool {
+    if event.state == WL_POINTER_BUTTON_STATE_RELEASED
+        && g!().canvas.pan_button == Some(event.button)
+    {
+        g!().canvas.pan_button = None;
+        wlr_cursor_set_xcursor(g!().cursor, g!().cursor_mgr, c"default".as_ptr());
+        motionnotify0();
+        return true;
+    }
+    if event.state == WL_POINTER_BUTTON_STATE_PRESSED
+        && event.button == BTN_LEFT
+        && cleanmask(keyboard_mods()) == WLR_MODIFIER_ALT
+        && crate::canvas_workspace::floating(g!().selmon)
+        && allowed()
+    {
+        g!().canvas.pan_button = Some(event.button);
+        wlr_seat_pointer_clear_focus(g!().seat);
+        wlr_cursor_set_xcursor(g!().cursor, g!().cursor_mgr, c"grabbing".as_ptr());
+        return true;
+    }
+    false
+}
+
+pub unsafe fn motion(horizontal: f64, vertical: f64) -> bool {
+    if g!().locked {
+        g!().canvas.pan_button = None;
+        return false;
+    }
+    if g!().canvas.pan_button.is_none() {
+        return false;
+    }
+    pan(
+        -horizontal / g!().canvas.scale,
+        -vertical / g!().canvas.scale,
+    );
+    true
+}
+
+pub unsafe fn axis(event: &wlr_pointer_axis_event) -> bool {
+    if !crate::canvas_workspace::floating(g!().selmon) { return false; }
+    let modifiers = cleanmask(keyboard_mods());
+    if event.source != WL_POINTER_AXIS_SOURCE_FINGER
+        && [MODKEY, WLR_MODIFIER_ALT].contains(&modifiers)
+        && event.orientation == WL_POINTER_AXIS_VERTICAL_SCROLL
+        && allowed()
+    {
+        if event.orientation == WL_POINTER_AXIS_VERTICAL_SCROLL {
+            zoom_animated(
+                crate::animation::zoom_target() * (-event.delta * 0.015).exp(),
+                Point {
+                    x: (*g!().cursor).x,
+                    y: (*g!().cursor).y,
+                },
+            );
+        }
+        return true;
+    }
+    if ![WLR_MODIFIER_ALT, WLR_MODIFIER_ALT | WLR_MODIFIER_SHIFT].contains(&modifiers) || !allowed()
+    {
+        return false;
+    }
+    let horizontal = event.orientation == WL_POINTER_AXIS_HORIZONTAL_SCROLL
+        || modifiers & WLR_MODIFIER_SHIFT != 0;
+    let gain = if event.source == WL_POINTER_AXIS_SOURCE_FINGER { -TOUCHPAD_MOVE_GAIN } else { 3.0 };
+    let distance = event.delta * gain / g!().canvas.scale;
+    if event.source == WL_POINTER_AXIS_SOURCE_FINGER {
+        if event.delta == 0.0 { end_axis(); return true; }
+        g!().canvas.pan_axis = true;
+    }
+    pan(
+        if horizontal { distance } else { 0.0 },
+        if horizontal { 0.0 } else { distance },
+    );
+    true
+}
+
+pub unsafe fn swipe_begin(event: &wlr_pointer_swipe_begin_event) {
+    let modifiers = cleanmask(keyboard_mods());
+    let on_window = !xytonode((*g!().cursor).x, (*g!().cursor).y).c.is_null();
+    let nearest = (event.fingers == 4 && modifiers == 0)
+        || (event.fingers == 3 && modifiers == MODKEY && !on_window);
+    let pan = event.fingers == 3 && [0, WLR_MODIFIER_ALT].contains(&modifiers)
+        && crate::canvas_workspace::floating(g!().selmon);
+    g!().canvas.swipe = if (nearest || pan) && allowed() {
+        Some((g!().canvas.position, Point::default(), nearest, false))
+    } else {
+        None
+    };
+    if panning() { motionnotify0(); }
+}
+
+pub unsafe fn swipe_update(event: &wlr_pointer_swipe_update_event) -> bool {
+    let Some((start, mut delta, nearest, fired)) = g!().canvas.swipe else { return false; };
+    if !event.dx.is_finite() || !event.dy.is_finite() || !allowed() { return true; }
+    delta.x += event.dx;
+    delta.y += event.dy;
+    let ready = delta.x.hypot(delta.y) >= 12.0
+        && (delta.x.abs().max(delta.y.abs()) >= delta.x.abs().min(delta.y.abs()) * 2.0
+            || delta.x.abs() + delta.y.abs() >= 36.0);
+    g!().canvas.swipe = Some((start, delta, nearest, fired || ready));
+    if nearest {
+        if ready && !fired {
+            if delta.x.abs() >= delta.y.abs() {
+                focus_direction(if delta.x < 0.0 { 1 } else { -1 }, 0);
+            } else {
+                focus_direction(0, if delta.y < 0.0 { 1 } else { -1 });
+            }
+        }
+        return true;
+    }
+    pan(
+        -event.dx / g!().canvas.scale,
+        -event.dy / g!().canvas.scale,
+    );
+    true
+}
+
+pub unsafe fn swipe_end(cancelled: bool) {
+    let start = g!().canvas.swipe.take();
+    if start.is_some_and(|(_, _, nearest, _)| !nearest) {
+        wlr_cursor_set_xcursor(g!().cursor, g!().cursor_mgr, c"default".as_ptr());
+        motionnotify0();
+    }
+    if cancelled && !g!().locked {
+        if let Some((position, _, false, _)) = start {
+            g!().canvas.position = position;
+            apply();
+        }
+    }
+}
+
+pub unsafe fn hold_begin(_: *mut c_void, data: *mut c_void) {
+    let event = &*(data as *mut wlr_pointer_hold_begin_event);
+    crate::desktop::cancel_gestures();
+    cancel_gestures();
+    g!().canvas.hold = allowed() && matches!((cleanmask(keyboard_mods()), event.fingers), (0, 4) | (MODKEY, 3));
+}
+
+pub unsafe fn hold_end(_: *mut c_void, data: *mut c_void) {
+    let event = &*(data as *mut wlr_pointer_hold_end_event);
+    if std::mem::take(&mut g!().canvas.hold) && !event.cancelled && allowed() {
+        center(g!().focused_client);
+    }
+}

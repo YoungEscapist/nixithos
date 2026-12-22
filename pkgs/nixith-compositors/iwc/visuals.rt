@@ -1,0 +1,39 @@
+#![dialect(Rust)]
+use crate::prelude::*;
+
+pub unsafe fn renderer(backend: *mut wlr_backend) -> *mut wlr_renderer {
+    { wlr_renderer_autocreate(backend) }
+}
+
+pub unsafe fn mode(output: *mut wlr_output) -> *mut wlr_output_mode {
+    let preferred = wlr_output_preferred_mode(output);
+    let name = CStr::from_ptr((*output).name).to_string_lossy();
+    let Some(rule) = g!().settings.outputs.iter().find(|rule| rule.name == name) else {
+        return preferred;
+    };
+    for candidate in wl_list_items!(&mut (*output).modes, wlr_output_mode, link) {
+        if !preferred.is_null()
+            && (*candidate).width == (*preferred).width
+            && (*candidate).height == (*preferred).height
+            && ((*candidate).refresh as f64 / 1000.0 - rule.refresh_hz).abs() <= 0.5
+        {
+            return candidate;
+        }
+    }
+    eprintln!("iwc: no advertised native-resolution {} Hz mode for {name}; keeping preferred mode", rule.refresh_hz);
+    preferred
+}
+
+pub unsafe fn refresh(output: *mut wlr_output) {
+    let name = CStr::from_ptr((*output).name).to_string_lossy();
+    if !g!().settings.outputs.iter().any(|rule| rule.name == name) { return; }
+    let selected = mode(output);
+    if selected.is_null() || selected == (*output).current_mode { return; }
+    let mut state: wlr_output_state = std::mem::zeroed();
+    wlr_output_state_init(&mut state);
+    wlr_output_state_set_mode(&mut state, selected);
+    if !wlr_output_test_state(output, &state) || !wlr_output_commit_state(output, &state) {
+        eprintln!("iwc: requested output mode rejected; existing mode preserved");
+    }
+    wlr_output_state_finish(&mut state);
+}

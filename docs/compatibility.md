@@ -1,8 +1,8 @@
 # Compatibility and test coverage
 
-The [December 18 boot run](https://github.com/YoungEscapist/nixithos/actions/runs/50372383643) tested commit [ae5122a](https://github.com/YoungEscapist/nixithos/commit/ae5122abae8bb57d7a043de70167499eb5d81732) on x86_64 Linux with QEMU and KVM. [Current jobs](https://github.com/YoungEscapist/nixithos/actions/workflows/boot.yml) may cover newer code.
+The [December 22 boot run](https://github.com/YoungEscapist/nixithos/actions/runs/51077203737) tested commit [6cab2fa](https://github.com/YoungEscapist/nixithos/commit/6cab2fa8faf0c820831f548c5e9800aa78e1e6ac) on x86_64 Linux with QEMU and KVM. [Current jobs](https://github.com/YoungEscapist/nixithos/actions/workflows/boot.yml) may cover newer code.
 
-| Check | [26.11 stable](https://github.com/YoungEscapist/nixithos/actions/runs/50372383643/job/155402396354) | [27.05 unstable](https://github.com/YoungEscapist/nixithos/actions/runs/50372383643/job/155402395547) | Local attribute on stable |
+| Check | [26.11 stable](https://github.com/YoungEscapist/nixithos/actions/runs/51077203737/job/157712650590) | [27.05 unstable](https://github.com/YoungEscapist/nixithos/actions/runs/51077203737/job/157712650978) | Local attribute on stable |
 | --- | --- | --- | --- |
 | Installer, encrypted dry run | Pass | Pass | `tests.installer-ui` |
 | s6 | Pass | Pass | `tests.boot` |
@@ -10,6 +10,7 @@ The [December 18 boot run](https://github.com/YoungEscapist/nixithos/actions/run
 | runit | Pass | Pass | `runit.boot` |
 | OpenRC | Pass | Pass | `openrc.boot` |
 | Finit (experimental) | Pass | Pass | `finit.boot` |
+| [ninit](ninit.md) (experimental) | Pass | Pass | `ninit.boot` |
 
 Run `nix-build -A tests.boot` or prepend `unstable.` to the attribute for the other channel. The [shared scenario](../tests/boot.nix) checks the selected init, target readiness, failed units, D-Bus, the Nix daemon and shutdown. The installer check drives a terminal with simulated disks. See [measurements](benchmarks.md) for a separate, smaller VM workload.
 
