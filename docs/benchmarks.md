@@ -1,5 +1,9 @@
 # NixOS and NixithOS in QEMU
 
+[Boot and service queries, 22 December 2026](runtime-benchmarks.md) · [Результаты на русском](runtime-benchmarks.md#результаты)
+
+The [local ninit comparison](ninit.md#combined-results-on-nixpkgs-2611) covers rebuilds, boot and memory on Nixpkgs 26.11 at `1fbe61b5b277`. A [separate rebuild series](ninit.md#rebuilding-after-an-ssh-port-change) uses 27.05pre-git. Both ran on a different host from the CI measurements below. Compare within each series.
+
 Medians from three runs per init on one GitHub-hosted Linux runner (AMD EPYC 9V45, Nix 2.36.1). [CI log](https://github.com/YoungEscapist/nixithos/actions/runs/50373030989) · [Raw samples](../benchmarks/26.11.json) · [Runner](../benchmarks/measure.py) · [Guest](../benchmarks/default.nix)
 
 | System | Uptime at ready (s) | Used (MiB) | Processes | Closure (MiB) | Full (s) | Partial (s) |
@@ -48,5 +52,7 @@ To repeat only the Finit workload from a clean checkout of current main, run `py
 Each `SAMPLE` line holds one system. The boot triples contain seconds, KiB and process count. The other fields are bytes and seconds. Use a fresh store for the same cache conditions. Re-running identical builds in an existing store may reuse finished derivations.
 
 ## Как читать результаты
+
+На другом компьютере для ninit провели [парное сравнение сборок и загрузки на 26.11](ninit.md#совместный-замер-на-nixpkgs-2611) и [отдельные замеры на 27.05pre-git](ninit.md#повторный-замер-после-оптимизаций). Сопоставляйте результаты внутри каждой серии.
 
 В первой строке обычный NixOS, ниже четыре конфигурации NixithOS на том же наборе пакетов. В этом прогоне тест Finit не дождался запуска оболочки, хотя обе обычные проверки загрузки прошли. На отдельной машине с другим процессором Finit прошёл три раза. Его результаты вынесены во вторую таблицу. В таблицах приведены медианы трёх запусков. Время загрузки измерено по часам гостевой системы при обнаружении `multi-user.target`. Память и число процессов измерены ещё через десять секунд. Размер полного набора зависимостей приведён в МиБ для отдельной минимальной системы с SSH. Последние две колонки показывают время полной и частичной пересборки при смене порта SSH без активации. Цифры зависят от загрузки хоста и состояния кеша. Для сравнения конкретных компьютеров и графических окружений нужны отдельные замеры.

@@ -78,6 +78,9 @@ in
         };
         elogind = if config.services.elogind.enable then config.services.elogind.package else null;
         inherit (config.nixithos) init;
+        # The shim appears in each service's PATH. A change to the template
+        # compiler alone must not change the environment of every service.
+        instanceCompiler = "/run/current-system/s6-db/bin/unitc";
         # The boot loader is not the init system: systemd-boot's installer and
         # EFI programs come out of systemd's package as they are, with only
         # the path they refer to themselves by changed (see boot-tool.nix).
@@ -117,12 +120,14 @@ in
     # The complete unit directory: units defined through the module system,
     # units shipped by `systemd.packages`, drop-ins, aliases and the
     # .wants/.requires links.  Nothing is copied from a systemd package.
-    system.build.systemUnits = generateUnits {
+    system.build.systemUnits = (generateUnits {
       type = "system";
       units = enabledUnits;
       upstreamUnits = [ ];
       upstreamWants = [ ];
-    };
+    }).overrideAttrs (old: {
+      buildCommand = builtins.readFile ./unit-links.sh + old.buildCommand;
+    });
 
     # Where NixOS has them.  Nothing here reads them (the compiled database
     # has what is needed); they are for people, `systemctl cat`, and tests

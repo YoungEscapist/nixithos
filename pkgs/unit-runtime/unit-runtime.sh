@@ -29,6 +29,17 @@
 
 set -f -u
 
+# In the early system paths the runtime has not loaded its builtins
+# yet. Create only the leaf here, leaving missing parents and races to
+# coreutils. Explicit directory modes elsewhere still use coreutils.
+early_dir() {
+  [[ -d $1 ]] && return 0
+  if enable -f '@bashLoadables@/mkdir' mkdir 2>/dev/null; then
+    builtin mkdir -- "$1" 2>/dev/null && return 0
+  fi
+  '@mkdir@' -p -- "$1"
+}
+
 # The logger of a service is by far the most frequent call (every service has
 # one, and they all start together at boot) and needs nothing of the rest.
 # Bash executes a script as it reads it, so answering here leaves the
@@ -37,7 +48,7 @@ if [[ ${1-} == log && ${UNIT_SCOPE-} != user ]]; then
   PATH='@path@'
   notify=()
   [[ ${3-} == standalone ]] || notify=(-d3)
-  mkdir -p -- '@logDir@'/"$2"
+  early_dir '@logDir@'/"$2"
   # (/etc/units/console-log names a terminal that gets the lines as well)
   if [[ -r /etc/units/console-log ]] && read -r tty < /etc/units/console-log && [[ -w $tty ]]; then
     # shellcheck disable=SC2086
@@ -49,14 +60,18 @@ fi
 
 # A target that is reached says so, in the journal (see cmd_target_up); on the
 # boot's way from sysinit.target to the end, so it is as cheap.
-if [[ ${1-} == target-up && ${UNIT_SCOPE-} != user ]]; then
+if [[ ( ${1-} == target-up || ${1-} == target-down ) && ${UNIT_SCOPE-} != user ]]; then
   PATH='@path@'
   set +u
   # shellcheck disable=SC1090
   source "$2" || exit 100
-  mkdir -p -- "/run/units/$U_UNIT"
+  if [[ $1 == target-down ]]; then
+    exec rm -f -- "/run/units/$U_UNIT/s6-active"
+  fi
+  early_dir "/run/units/$U_UNIT"
   t=$EPOCHREALTIME
   printf '%(%F %T)T.%s000  Reached target %s.\n' "${t%.*}" "${t#*.}" "${U_DESCRIPTION:-$U_UNIT}" >> "/run/units/$U_UNIT/journal"
+  if [[ ${3-} == s6 ]]; then printf 1 > "/run/units/$U_UNIT/s6-active" || exit 1; fi
   exit 0
 fi
 
@@ -75,17 +90,21 @@ else
   # part of the time a service takes to restart (getty after a logout, which
   # tests type at right away).  Functions that came with the environment go
   # too; none of ours is defined yet.
-  if [[ $(type -t compgen) == builtin ]]; then
-    unset -f $(compgen -A function)
-    for __v in $(compgen -e); do
+  # Bash 5.3 can fill arrays directly. This saves three command
+  # substitutions and their forks on each invocation.
+  if builtin compgen -V __unit_env -e 2>/dev/null; then
+    if builtin compgen -V __unit_functions -A function; then
+      builtin unset -f -- "${__unit_functions[@]}"
+    fi
+    for __v in "${__unit_env[@]}"; do
       case $__v in
         UNIT_ACCEPT_INSTANCE|REMOTE_ADDR|REMOTE_PORT|UNIT_SV_WANT) ;;
         *) unset -v "$__v" 2>/dev/null || export -n "$__v" ;;
       esac
     done
-    unset __v
+    unset __unit_env __unit_functions __v
   elif [[ ${__UNIT_RT_CLEAN-} != 1 ]]; then
-    # (a bash without programmable completion: start again, empty-handed)
+    # Older Bash or a build without programmable completion.
     keep=()
     for v in UNIT_ACCEPT_INSTANCE REMOTE_ADDR REMOTE_PORT UNIT_SV_WANT; do
       [[ -n ${!v-} ]] && keep+=("$v=${!v}")
@@ -101,26 +120,21 @@ fi
 # every service gets, costs milliseconds to load each time.
 [[ -n ${LC_ALL-} ]] || LC_ALL=C
 
-# rm, rmdir and sleep as bash builtins (loadable, from bash itself): the
-# runtime runs them a dozen times per start and stop, each a fork and an exec
-# otherwise.  (Not mkdir: the loadable one applies the umask to `-m MODE`,
-# so a RuntimeDirectoryMode=0755 under UMask=0077 came out 0700.)
-for __b in rm rmdir sleep; do
+# Use Bash's loadable commands for frequent operations during start and stop.
+for __b in rm rmdir sleep mkdir; do
   enable -f '@bashLoadables@'/"$__b" "$__b" 2>/dev/null
 done
 unset __b
 
-# `mkdir -p` of directories that are all there already (the unit's state
-# directory, at every start and stop) does not need a process either.
+# Most state and cgroup directories are leaves under existing parents.
+# Use coreutils for missing parents, races, unavailable builtins and explicit
+# modes. Bash's mkdir applies the umask even to -m, unlike coreutils.
 mkdir() {
-  if [[ ${1-} == -p && $# -ge 2 ]]; then
-    local d
-    for d in "${@:2}"; do
-      [[ $d == -- || -d $d ]] || { command mkdir "$@"; return; }
-    done
-    return 0
+  if [[ $# == 2 && $1 == -p && $2 == /* ]]; then
+    [[ -d $2 ]] && return 0
+    builtin mkdir -- "$2" 2>/dev/null && return 0
   fi
-  command mkdir "$@"
+  '@mkdir@' "$@"
 }
 
 export PATH='@path@'
@@ -167,6 +181,11 @@ else
   RT_CREDS=/run/credentials
   RT_TIMERS=/var/lib/units/timers
 fi
+# Subscribe to udev directly. The long-lived watcher needs no shell.
+if [[ ${1-} == device-watch ]]; then
+  PATH=$PATH:$RT_DEFAULT_PATH exec unit-device-watch "$2/devices.tsv" "$RT_STATE"
+fi
+
 RT_FDHOLDER=$RT_STATE/.fdholder
 # The service manager: s6, or dinit.  dinit's init points /run/units/.db at
 # the unit database; a user's dinit --user has the link in its own directory
@@ -179,6 +198,7 @@ if [[ $scope == system ]]; then
   RT_CTL=(dinitctl -p /run/dinitctl)
   if [[ -L /run/units/.db ]]; then
     RT_INIT=dinit
+    [[ -d /run/units/.db/ninit ]] && RT_CTL=(/run/current-system/sw/bin/ninitctl)
     [[ -d /run/units/.db/runit ]] && RT_CTL=(unit-rc -p /run/rcctl)
     [[ -d /run/units/.db/finit ]] && RT_CTL=(finitctl -p /run/finit)
     [[ -d /run/units/.db/openrc ]] && RT_CTL=(openrcctl -p /run/rcctl)
@@ -304,9 +324,14 @@ load() {
     __u_spec_E=$RT_DIR_CONF
     __u_spec_h=$HOME
     __u_spec_u=${USER:-$(id -un)}
-    __u_spec_U=$(id -u)
-    __u_spec_g=$(id -gn)
-    __u_spec_G=$(id -g)
+    __u_spec_U=$EUID
+    # The compiler emits explicit references for %g and %G. Most user
+    # units use neither, including services started once per session.
+    local __u_fields
+    __u_fields=$(< "$data")
+    __u_spec_g= __u_spec_G=
+    [[ $__u_fields == *'__u_spec_g'* ]] && __u_spec_g=$(id -gn)
+    [[ $__u_fields == *'__u_spec_G'* ]] && __u_spec_G=$(id -g)
   fi
   # shellcheck disable=SC1090
   source "$data"
@@ -914,22 +939,23 @@ prepare_dirs() {
 # PrivateTmp=: the unit's /tmp and /var/tmp, where systemd puts them
 # (/tmp/systemd-private-BOOTID-UNIT-XXXXXX/tmp: tests look for them there,
 # and tmpfiles leaves them alone), made at the first command of a start and
-# shared by the rest of it.  Prints a directory with links `tmp` and
-# `var-tmp` to them, for unit-sandbox.
+# shared by the rest of it. The caller already knows the path of the
+# links. Do this in the current shell so a stop cannot leave a subshell
+# writing back to a closed pipe during setup.
 private_tmp() {
-  local links=$sd/private-tmp base t
-  if [[ -d $links/tmp/ && -d $links/var-tmp/ ]]; then
-    printf '%s\n' "$links"
-    return 0
-  fi
+  local links=$1 base t name
+  [[ -d $links/tmp/ && -d $links/var-tmp/ ]] && return 0
   rm -rf "$links"
   mkdir -p "$links" || return 1
   for base in /tmp /var/tmp; do
     t=$(mktemp -d "$base/systemd-private-$__u_spec_b-$U_UNIT-XXXXXX") || return 1
-    chmod 0700 "$t" && mkdir -m 1777 "$t/tmp" || return 1
-    if [[ $base == /tmp ]]; then ln -s "$t/tmp" "$links/tmp"; else ln -s "$t/tmp" "$links/var-tmp"; fi
+    if [[ $base == /tmp ]]; then name=tmp; else name=var-tmp; fi
+    if ! { chmod 0700 "$t" && mkdir -m 1777 "$t/tmp" && ln -s "$t/tmp" "$links/$name"; }; then
+      rm -rf -- "$t"
+      return 1
+    fi
   done
-  printf '%s\n' "$links"
+  return 0
 }
 
 remove_runtime_dirs() {
@@ -999,9 +1025,16 @@ console_mark() {
   read -r -a act < /sys/class/tty/console/active
   (( ${#act[@]} )) || return 0
   con=${act[${#act[@]}-1]}
-  [[ $con == tty0 && -r /sys/class/tty/tty0/active ]] && read -r con < /sys/class/tty/tty0/active
+  # For an idle virtual console the waiter will create the marker only
+  # once this tty becomes active. Do not suppress earlier boot messages.
+  if [[ $con == tty0 ]]; then
+    if [[ ${1-} == deferred ]]; then con=$tty
+    elif [[ -r /sys/class/tty/tty0/active ]]; then read -r con < /sys/class/tty/tty0/active; fi
+  fi
   [[ $tty == console || $tty == "$con" ]] || return 0
-  mkdir -p "$RT_STATE/.on-console" && : > "$RT_STATE/.on-console/$U_UNIT"
+  mkdir -p "$RT_STATE/.on-console" || return 0
+  if [[ ${1-} == deferred ]]; then vt_marker=$RT_STATE/.on-console/$U_UNIT
+  else : > "$RT_STATE/.on-console/$U_UNIT"; fi
 }
 
 open_stdio() {
@@ -1076,7 +1109,7 @@ child_setup() {
       local tty_args=()
       (( ${U_TTY_HANGUP-0} )) && tty_args+=(-h)
       (( ${U_TTY_RESET-0} )) && tty_args+=(-r)
-      pfx+=("$(type -P unit-tty)" ${tty_args[@]+"${tty_args[@]}"} "${U_TTY:-/dev/console}")
+      pfx+=('@unitToolsBin@/unit-tty' ${tty_args[@]+"${tty_args[@]}"} "${U_TTY:-/dev/console}")
       # and $TERM, which systemd gives a service on a terminal (termbox in
       # ly panics without it): linux on the virtual consoles, vt220 elsewhere
       # (unless the unit gave one; bash has a TERM=dumb of its own, unexported)
@@ -1087,9 +1120,9 @@ child_setup() {
         esac
       fi ;;
   esac
-  [[ -n ${U_NICE-} ]] && pfx+=("$(type -P nice)" -n "$U_NICE")
+  [[ -n ${U_NICE-} ]] && pfx+=('@coreutilsBin@/nice' -n "$U_NICE")
   if [[ -n ${U_IOSCHED_CLASS-} ]]; then
-    pfx+=("$(type -P ionice)" -c "$U_IOSCHED_CLASS")
+    pfx+=('@utilLinuxBin@/ionice' -c "$U_IOSCHED_CLASS")
     [[ -n ${U_IOSCHED_PRIO-} ]] && pfx+=(-n "$U_IOSCHED_PRIO")
   fi
   if [[ -n ${U_CPUSCHED_POLICY-} ]]; then
@@ -1100,10 +1133,10 @@ child_setup() {
       fifo | rr) (( prio < 1 )) && prio=1; (( prio > 99 )) && prio=99 ;;
       *) prio=0 ;;
     esac
-    pfx+=("$(type -P chrt)" "--$U_CPUSCHED_POLICY" "$prio")
+    pfx+=('@utilLinuxBin@/chrt' "--$U_CPUSCHED_POLICY" "$prio")
   fi
-  [[ -n ${U_CPU_AFFINITY-} ]] && pfx+=("$(type -P taskset)" -c "${U_CPU_AFFINITY// /,}")
-  (( ${#U_LIMITS[@]} )) && pfx+=("$(type -P prlimit)" "${U_LIMITS[@]}" --)
+  [[ -n ${U_CPU_AFFINITY-} ]] && pfx+=('@utilLinuxBin@/taskset' -c "${U_CPU_AFFINITY// /,}")
+  (( ${#U_LIMITS[@]} )) && pfx+=('@utilLinuxBin@/prlimit' "${U_LIMITS[@]}" --)
   # PAMName=: the main process runs in a PAM session (elogind's, with its
   # XDG_RUNTIME_DIR), opened as root before the sandbox and the change of
   # user, and closed when the process is gone (unit-pam stays for that)
@@ -1112,7 +1145,7 @@ child_setup() {
     case ${U_STDIN:-null}/${U_STDOUT:-journal} in
       tty*/* | */tty) pam_args+=(-t "${U_TTY:-/dev/console}") ;;
     esac
-    pfx+=("$(type -P unit-pam)" "${pam_args[@]}" --)
+    pfx+=('@unitToolsBin@/unit-pam' "${pam_args[@]}" --)
   fi
   sandbox_prefix "$full"
   local sp=()
@@ -1125,7 +1158,7 @@ child_setup() {
       private_gid=${u_gid:-${u_uid:-$private_gid}}
       if [[ -n $u_uid || -n $u_groups ]]; then private_groups=$u_groups; fi
     fi
-    pfx+=("$(type -P unit-userns)" "$ns" "$private_uid" "$private_gid" "$private_groups" --)
+    pfx+=('@unitToolsBin@/unit-userns' "$ns" "$private_uid" "$private_gid" "$private_groups" --)
   fi
   if (( ! privileged )); then
     if [[ -n $u_uid ]]; then
@@ -1167,7 +1200,7 @@ child_setup() {
     fi
     (( ${U_NNP-0} )) && sp+=(--no-new-privs)
   fi
-  (( ${#sp[@]} )) && pfx+=("$(type -P setpriv)" "${sp[@]}" --)
+  (( ${#sp[@]} )) && pfx+=('@utilLinuxBin@/setpriv' "${sp[@]}" --)
   if (( rooted )); then
     local keep=()
     # a unit that has CAP_SYS_CHROOT of its own, or runs as root, keeps it
@@ -1179,11 +1212,11 @@ child_setup() {
     if (( ! privileged )); then
       for a in ${U_SECCOMP[@]+"${U_SECCOMP[@]}"}; do keep+=(-S "$a"); done
     fi
-    pfx+=("$(type -P unit-chroot)" ${keep[@]+"${keep[@]}"} ${chroot_drop[@]+"${chroot_drop[@]}"} "$U_ROOTDIR" --)
+    pfx+=('@unitToolsBin@/unit-chroot' ${keep[@]+"${keep[@]}"} ${chroot_drop[@]+"${chroot_drop[@]}"} "$U_ROOTDIR" --)
   elif (( ! privileged && ${#U_SECCOMP[@]} )); then
     # the last thing before the command: the filter must let the steps above
     # (changing user, dropping capabilities) through, and the exec
-    pfx+=("$(type -P unit-seccomp)" "${U_SECCOMP[@]}" --)
+    pfx+=('@unitToolsBin@/unit-seccomp' "${U_SECCOMP[@]}" --)
   fi
   return 0
 }
@@ -1211,8 +1244,8 @@ sandbox_prefix() {
     if (( drop )); then drop=0; continue; fi
     if (( full )); then
       case $a in
-        --private-tmp|--protect-system|--protect-home|--protect-proc|--read-only|--inaccessible) drop=1; continue ;;
-        --private-devices|--proc-subset|--kernel-tunables|--cgroups|--strict-run-writable|--private-network|--private-uts|--private-ipc|--loopback) continue ;;
+        --protect-system|--protect-home|--protect-proc|--read-only|--inaccessible) drop=1; continue ;;
+        --private-tmp|--private-devices|--proc-subset|--kernel-tunables|--cgroups|--strict-run-writable|--private-network|--private-uts|--private-ipc|--loopback) continue ;;
         --root|--bind|--read-write|--tmpfs) kept=1 ;;
       esac
     fi
@@ -1226,8 +1259,8 @@ sandbox_prefix() {
       --private-uts) ns+=(--uts) ;;
       --private-ipc) ns+=(--ipc) ;;
       --private-tmp)
-        local dir
-        dir=$(private_tmp) || { msg "cannot make the private /tmp"; exit 226; }
+        local dir=$sd/private-tmp
+        private_tmp "$dir" || { msg "cannot make the private /tmp"; exit 226; }
         args+=("$a" "$dir") ;;
       *) args+=("$a") ;;
     esac
@@ -1236,7 +1269,7 @@ sandbox_prefix() {
   if (( full && ! kept )); then return 0; fi
   [[ " ${ns[*]-} " == *" --net "* ]] && args+=(--loopback)
   args+=(--stage "$sd")
-  pfx+=("$(type -P unshare)" --mount --propagation private ${ns[@]+"${ns[@]}"} -- "$RT_SANDBOX" "${args[@]}" --)
+  pfx+=('@utilLinuxBin@/unshare' --mount --propagation private ${ns[@]+"${ns[@]}"} -- "$RT_SANDBOX" "${args[@]}" --)
 }
 
 # expand FUNCTION: evaluate one compiled command line with the unit's
@@ -1332,12 +1365,12 @@ socket_chain() {
     id=${entry#*"$RT_SEP"}
     [[ -n ${seen[$id]-} ]] && continue
     seen[$id]=1
-    fdchain+=("$(type -P s6-fdholder-retrieve)" "$RT_FDHOLDER" "unit:$id" "$(type -P fdmove)" "$(( 3 + n ))" 0)
+    fdchain+=('@s6Bin@/s6-fdholder-retrieve' "$RT_FDHOLDER" "unit:$id" '@execlineBin@/fdmove' "$(( 3 + n ))" 0)
     names=${names:+$names:}${entry%%"$RT_SEP"*}
     n=$(( n + 1 ))
   done
   if (( n )); then
-    fdchain+=("$(type -P redirfd)" -r 0 /dev/null)
+    fdchain+=('@execlineBin@/redirfd' -r 0 /dev/null)
     export LISTEN_FDS=$n LISTEN_PID=$$ LISTEN_FDNAMES=$names
   fi
   return 0
@@ -1539,35 +1572,46 @@ cmd_run() {
   # done (five seconds at most), so that a getty's prompt does not come out
   # in the middle of what the boot writes to the console.  (s6-rc has been
   # told the service is up: the boot does not wait for this.)
-  if [[ $U_TYPE == idle && $scope == system ]]; then
-    local i
-    for (( i = 0; i < 50; i++ )); do
-      [[ -e $RT_STATE/.booting ]] || break
-      sleep 0.1
-    done
+  local idle=()
+  if [[ $U_TYPE == idle && $scope == system && -e $RT_STATE/.booting ]]; then
+    idle=(--idle "$RT_STATE/.booting")
   fi
 
   # X-WaitForVT=: the program is for whoever switches to that console (a
   # getty of tty2 and up, which logind would start only then): until it is on
   # the screen, the service waits here, up as far as s6-rc is concerned.
+  local vt=() vt_marker=
   if (( ${U_VT_WAIT:-0} )); then
-    unit-vt-wait "${U_TTY:-/dev/console}"
+    # The waiter can handle both the boot flag and the tty in one process,
+    # keeping the supervised PID without a shell resident on each idle VT.
+    # Preserve the old order for tty I/O, policy and other custom setups.
+    if [[ $scope == system && $U_TYPE == idle && $U_UNIT == getty@tty*.service &&
+          ${U_TTY-} =~ ^/dev/tty([1-9]|[1-5][0-9]|6[0-3])$ &&
+          ${U_STDIN-}/${U_STDOUT-}/${U_STDERR-} == null/journal/inherit && -z $__u_argv0 &&
+          -z ${U_WORKDIR-}${U_ROOTDIR-}${U_OOM_ADJ-}${U_UMASK-} && ${__u_argv[0]} == /* &&
+          -z ${fdchain[0]-} && -z ${U_CGROUP_POLICY[0]-} ]]; then
+      console_mark deferred
+      vt=('@vtWait@' "${idle[@]}" "$U_TTY" --exec "$vt_marker")
+    else
+      '@vtWait@' "${idle[@]}" "${U_TTY:-/dev/console}"
+    fi
+  elif (( ${#idle[@]} )); then
+    '@vtWait@' "${idle[@]}"
   fi
 
-  console_mark
+  (( ${#vt[@]} )) || console_mark
   child_setup "$privileged"
   export PATH=$u_path
   cgroup_join_policy main || fail_start "cgroup policy"
   if [[ -n $__u_argv0 && ${#pfx[@]} -eq 0 && ${#fdchain[@]} -eq 0 ]]; then
     exec -a "$__u_argv0" "${__u_argv[@]}"
   fi
-  exec ${fdchain[@]+"${fdchain[@]}"} ${pfx[@]+"${pfx[@]}"} "${__u_argv[@]}"
+  exec ${vt[@]+"${vt[@]}"} ${fdchain[@]+"${fdchain[@]}"} ${pfx[@]+"${pfx[@]}"} "${__u_argv[@]}"
   exit 203
 }
 
-# Type=forking: the command daemonises, so nothing is left for s6-supervise to
-# watch.  This shell stays in its place: it finds the daemon, forwards
-# signals to it and exits when it does.
+# Type=forking: once the command daemonises, a small foreground helper
+# forwards signals and waits for the daemon on the supervisor's behalf.
 run_forking() {
   local pid= i
   run_list start || fail_start start
@@ -1597,20 +1641,17 @@ run_forking() {
     exit 0
   fi
   set_state active
-  notify_ready
-  local sig
-  for sig in TERM HUP INT QUIT USR1 USR2; do
-    # shellcheck disable=SC2064
-    trap "kill -s $sig $pid 2>/dev/null" "$sig"
-  done
-  while kill -0 "$pid" 2>/dev/null; do
-    tail --pid="$pid" -f /dev/null &
-    wait $! 2>/dev/null
-  done
-  exit 0
+  exec unit-fork-wait "$pid" "$RT_NFD"
+  exit 203
 }
 
 # --------------------------------------------------------------------------
+# Bash parses top-level commands as it reaches them. A service being
+# started needs neither the finish handler nor the other unit kinds.
+verb=${1-}
+shift || true
+if [[ $verb == run ]]; then cmd_run "$@"; exit $?; fi
+
 # longrun: ./finish
 
 in_list() {
@@ -1790,6 +1831,8 @@ cmd_finish() {
 }
 
 # --------------------------------------------------------------------------
+if [[ $verb == finish ]]; then cmd_finish "$@"; exit $?; fi
+
 # oneshots and jobs
 
 # Send our output to the unit's log directory as well as to whoever started us.
@@ -2006,6 +2049,15 @@ cmd_reload() {
 }
 
 # --------------------------------------------------------------------------
+# Service jobs can also leave before the other unit kinds are parsed.
+case $verb in
+  up) cmd_up "$@"; exit $? ;;
+  down) cmd_down "$@"; exit $? ;;
+  job) cmd_job "$@"; exit $? ;;
+  stop-hook) cmd_stop_hook "$@"; exit $? ;;
+  reload) cmd_reload "$@"; exit $? ;;
+esac
+
 # mounts, swap, devices
 
 cmd_automount() {
@@ -2052,7 +2104,7 @@ cmd_mount_up() {
       findmnt -rn --nocanonicalize --mountpoint "$U_WHERE" -t autofs >/dev/null 2>&1; then
       args+=(--no-canonicalize)
     else
-      mkdir -p -m "${U_DIR_MODE:-0755}" "$U_WHERE"
+      [[ -d $U_WHERE ]] || mkdir -p -m "${U_DIR_MODE:-0755}" "$U_WHERE"
     fi
     # as systemd does, a bind mount creates its source too (prowlarr's dataDir)
     if [[ ,$U_OPTIONS, == *,bind,* || ,$U_OPTIONS, == *,rbind,* || $U_FSTYPE == bind || $U_FSTYPE == rbind ]] &&
@@ -2288,129 +2340,6 @@ cmd_socket_finish() {
 }
 
 # --------------------------------------------------------------------------
-# devices: start units when the hardware they belong to appears, which is
-# what systemd does for units wanted by a .device unit and for the
-# SYSTEMD_WANTS property set by udev rules (bluetooth.target, sound.target…).
-
-cmd_device_watch() {
-  U_UNIT=device-watch
-  local db=$1 path units line key val
-  local -A wants=() handled=()
-  local pending=()
-  if [[ -r $db/devices.tsv ]]; then
-    while IFS=$'\t' read -r path units; do wants[$path]=$units; done < "$db/devices.tsv"
-  fi
-
-  start_units() {
-    # idempotent: units that are already active are left alone
-    PATH=$PATH:$RT_DEFAULT_PATH systemctl start --no-block "$@" 2>&1
-  }
-
-  local devpath= devname= devlinks= iface= subsystem= sdwants= action= usec=
-  finish_event() {
-    local found=() l
-    if [[ -n $devpath ]]; then
-      if [[ $action == remove ]]; then
-        unset "handled[$devpath]"
-      elif [[ -z ${handled[$devpath]-} ]]; then
-        handled[$devpath]=1
-        [[ -n ${wants[/sys$devpath]-} ]] && found+=(${wants[/sys$devpath]})
-        [[ -n $devname && -n ${wants[$devname]-} ]] && found+=(${wants[$devname]})
-        for l in $devlinks; do [[ -n ${wants[$l]-} ]] && found+=(${wants[$l]}); done
-        [[ $subsystem == net && -n $iface && -n ${wants[net:$iface]-} ]] && found+=(${wants[net:$iface]})
-        found+=($sdwants)
-        if [[ -n $usec && ${#found[@]} -gt 0 ]]; then
-          # What a device wants is started when the device appears, as with
-          # systemd.  A unit that someone has started, stopped or seen fail
-          # since then is left as they left it: on a busy machine the event
-          # (or the look at what is there) can come seconds late.
-          local u kept=() up appeared
-          read -r up _ < /proc/uptime
-          appeared=$(( EPOCHSECONDS - ${up%.*} + usec / 1000000 ))
-          for u in "${found[@]}"; do
-            if [[ -r $RT_STATE/$u/state ]] && (( $(stat -c %Y "$RT_STATE/$u/state") > appeared )); then
-              continue
-            fi
-            kept+=("$u")
-          done
-          found=(${kept[@]+"${kept[@]}"})
-        fi
-        if (( ${#found[@]} )); then
-          if [[ -e $RT_STATE/.booting ]]; then
-            pending+=("${found[@]}")
-          else
-            if (( scanning )); then
-              msg "${devname:-$devpath} (there already): starting ${found[*]}"
-            else
-              msg "${devname:-$devpath} (${action:-event}): starting ${found[*]}"
-            fi
-            start_units "${found[@]}"
-          fi
-        fi
-      fi
-    fi
-    devpath= devname= devlinks= iface= subsystem= sdwants= action= usec=
-  }
-
-  property() {
-    key=${1%%=*} val=${1#*=}
-    case $key in
-      DEVPATH) devpath=$val ;;
-      DEVNAME) devname=$val; [[ $val == /* ]] || devname=/dev/$val ;;
-      DEVLINKS) devlinks=$val ;;
-      INTERFACE) iface=$val ;;
-      SUBSYSTEM) subsystem=$val ;;
-      SYSTEMD_WANTS) sdwants=$val ;;
-      ACTION) action=$val ;;
-      USEC_INITIALIZED) usec=$val ;;
-    esac
-  }
-
-  # Listen first, then look at what is already there: nothing is missed, and
-  # seeing a device twice does no harm.
-  exec {mon}< <(exec stdbuf -oL udevadm monitor --udev --property 2>/dev/null)
-  sleep 0.5
-  # (one line per device, with what matters here: read line by line in bash,
-  # the whole database takes long enough on a small machine for the boot to
-  # be over, and for units to be started that were stopped meanwhile)
-  local us=$'\x1f' scanning=1
-  while IFS=$us read -r devpath devname devlinks iface subsystem sdwants usec; do
-    [[ -n $devname && $devname != /* ]] && devname=/dev/$devname
-    action=add
-    finish_event
-  done < <(udevadm info --export-db 2>/dev/null | awk -v us="$us" '
-    function val() { return substr($0, index($0, "=") + 1) }
-    /^P: / { p = substr($0, 4); next }
-    /^E: DEVNAME=/ { n = val(); next }
-    /^E: DEVLINKS=/ { l = val(); next }
-    /^E: INTERFACE=/ { i = val(); next }
-    /^E: SUBSYSTEM=/ { s = val(); next }
-    /^E: SYSTEMD_WANTS=/ { w = val(); next }
-    /^E: USEC_INITIALIZED=/ { t = val(); next }
-    /^$/ { if (p != "") print p us n us l us i us s us w us t; p = n = l = i = s = w = t = "" }
-    END { if (p != "") print p us n us l us i us s us w us t }')
-  scanning=0
-  msg "the devices that were there are looked at; now watching"
-
-  while true; do
-    if IFS= read -r -t 1 -u "$mon" line; then
-      case $line in
-        "") finish_event ;;
-        *=*) property "$line" ;;
-      esac
-    elif (( $? <= 128 )); then
-      msg "udevadm monitor went away"
-      exit 1
-    fi
-    if (( ${#pending[@]} )) && [[ ! -e $RT_STATE/.booting ]]; then
-      msg "boot finished, starting ${pending[*]}"
-      start_units "${pending[@]}"
-      pending=()
-    fi
-  done
-}
-
-# --------------------------------------------------------------------------
 
 # A target is reached: the line systemd would put in the journal.
 cmd_target_up() {
@@ -2467,10 +2396,11 @@ cmd_log() {
 
 cmd_socket_activate() {
   load "$1"
-  local svc=${U_SERVICE_UNIT:?} dir=$RT_SCANDIR/${U_SERVICE_ATOM:?} n=0 entry wait=() scope_arg=()
+  local svc=${U_SERVICE_UNIT:?} dir=$RT_SCANDIR/${U_SERVICE_ATOM:?} n=0 entry wait=() wait_cmd=() scope_arg=()
   [[ $scope == user ]] && scope_arg=(--user)
+  [[ ${2-} == ready ]] && socket_start_service
   for entry in ${U_LISTEN[@]+"${U_LISTEN[@]}"}; do
-    wait+=("$(type -P s6-fdholder-retrieve)" "$RT_FDHOLDER" "unit:$U_UNIT:$n" "$(type -P fdmove)" "$(( 3 + n ))" 0)
+    wait+=('@s6Bin@/s6-fdholder-retrieve' "$RT_FDHOLDER" "unit:$U_UNIT:$n" '@execlineBin@/fdmove' "$(( 3 + n ))" 0)
     n=$(( n + 1 ))
   done
   (( n )) || exit 0
@@ -2483,34 +2413,45 @@ cmd_socket_activate() {
       sleep 5
       continue
     fi
-    # while the service runs, what comes is its own
-    if [[ $RT_INIT == dinit || ${U_DYNAMIC_INSTANCE:-0} == 1 ]]; then
+    # While the service runs, what comes is its own. Wait on the
+    # foreground process when unit-supervise publishes its PID.
+    if [[ ${U_DYNAMIC_INSTANCE:-0} == 1 ]]; then
       while rt_up "$U_SERVICE_ATOM"; do sleep 1; done
+    elif [[ $RT_INIT == dinit ]]; then
+      while rt_up "$U_SERVICE_ATOM"; do
+        if [[ -n ${sv_pid:-} ]]; then
+          exec unit-socket-wait -s "$RT_STATE/.sv/$U_SERVICE_ATOM" -- "$RT_SELF" socket-activate "$1"
+        fi
+        sleep 1
+      done
     else
       s6-svwait -D "$dir" 2>/dev/null || { sleep 1; continue; }
     fi
-    "${wait[@]}" "$(type -P redirfd)" -r 0 /dev/null unit-socket-wait -n "$n" || { sleep 1; continue; }
-    # (it may have been started meanwhile)
-    if ! rt_up "$U_SERVICE_ATOM"; then
-      msg "something came for $svc: starting it"
-      if [[ ${U_DYNAMIC_INSTANCE:-0} == 1 ]]; then
-        # A listener can serve a connection and exit before a liveness poll.
-        # Wait for the actual start job rather than sampling process state.
-        PATH=$PATH:$RT_DEFAULT_PATH systemctl ${scope_arg[@]+"${scope_arg[@]}"} start -- "$svc"
-        sleep 1
-        continue
-      fi
-      PATH=$PATH:$RT_DEFAULT_PATH systemctl ${scope_arg[@]+"${scope_arg[@]}"} start --no-block "$svc"
-      if [[ $RT_INIT == dinit ]]; then
-        local i
-        for (( i = 0; i < 450; i++ )); do rt_up "$U_SERVICE_ATOM" && break; sleep 0.2; done
-      else
-        s6-svwait -u -t 90000 "$dir" 2>/dev/null
-      fi
-      # (one that fails to start does not get started in a loop)
-      sleep 1
+    wait_cmd=("${wait[@]}" '@execlineBin@/redirfd' -r 0 /dev/null unit-socket-wait -n "$n")
+    if [[ ${U_DYNAMIC_INSTANCE:-0} == 1 ]]; then
+      # An instance also owns the socket lifecycle and its finish hook.
+      "${wait_cmd[@]}" || { sleep 1; continue; }
+      socket_start_service
+    else
+      # Leave only the waiter under supervision while the socket is idle.
+      # On readiness it closes its copies and runs us again in the same PID.
+      exec "${wait_cmd[@]}" -- "$RT_SELF" socket-activate "$1" ready
     fi
   done
+}
+
+socket_start_service() {
+  # (it may have been started meanwhile)
+  if ! rt_up "$U_SERVICE_ATOM"; then
+    msg "something came for $svc: starting it"
+    # A listener can serve a connection and exit between two liveness
+    # polls. Wait for the start job itself, then re-arm after it stops.
+    if ! PATH=$PATH:$RT_DEFAULT_PATH systemctl ${scope_arg[@]+"${scope_arg[@]}"} start -- "$svc" ||
+        ! rt_up "$U_SERVICE_ATOM"; then
+      # Avoid a tight loop if the service fails without accepting.
+      sleep 1
+    fi
+  fi
 }
 
 # --------------------------------------------------------------------------
@@ -2524,11 +2465,11 @@ cmd_accept_loop() {
   local n=0 entry
   fdchain=()
   for entry in ${U_LISTEN[@]+"${U_LISTEN[@]}"}; do
-    fdchain+=("$(type -P s6-fdholder-retrieve)" "$RT_FDHOLDER" "unit:$U_UNIT:$n" "$(type -P fdmove)" "$(( 3 + n ))" 0)
+    fdchain+=('@s6Bin@/s6-fdholder-retrieve' "$RT_FDHOLDER" "unit:$U_UNIT:$n" '@execlineBin@/fdmove' "$(( 3 + n ))" 0)
     n=$(( n + 1 ))
   done
   (( n )) || { msg "no sockets"; exit 1; }
-  exec "${fdchain[@]}" "$(type -P redirfd)" -r 0 /dev/null \
+  exec "${fdchain[@]}" '@execlineBin@/redirfd' -r 0 /dev/null \
     unit-accept -n "$n" -m "${U_ACCEPT_MAX:-64}" -- "$RT_SELF" accept-conn "$U_ACCEPT_DATA"
 }
 
@@ -2639,16 +2580,7 @@ cmd_path() {
   done
 }
 
-verb=${1-}
-shift || true
 case $verb in
-  run) cmd_run "$@" ;;
-  finish) cmd_finish "$@" ;;
-  up) cmd_up "$@" ;;
-  down) cmd_down "$@" ;;
-  job) cmd_job "$@" ;;
-  stop-hook) cmd_stop_hook "$@" ;;
-  reload) cmd_reload "$@" ;;
   mount-up) cmd_mount_up "$@" ;;
   mount-down) cmd_mount_down "$@" ;;
   automount) cmd_automount "$@" ;;
@@ -2662,7 +2594,6 @@ case $verb in
   socket-finish) cmd_socket_finish "$@" ;;
   socket-activate) cmd_socket_activate "$@" ;;
   device) cmd_device "$@" ;;
-  device-watch) cmd_device_watch "$@" ;;
   timer) cmd_timer "$@" ;;
   target-up) cmd_target_up "$@" ;;
   path) cmd_path "$@" ;;

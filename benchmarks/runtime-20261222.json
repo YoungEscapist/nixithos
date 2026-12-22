@@ -1,0 +1,5661 @@
+{
+  "host": "Ryzen 7 5800X, Linux x86_64, Nix 2.35.6, KVM. Minimal guest with 2 vCPUs and 1536 MiB.",
+  "local": "f902059 plus the local worktree saved at 08:25 MSK on 2026-12-22",
+  "main": "4211ecb6717dedfc57ea644f21eaa82160d394fd",
+  "boot": {
+    "dinit12": {
+      "init": "dinit",
+      "network": "dhcp",
+      "baseline": "08:25 MSK",
+      "nixpkgs": {
+        "branch": "nixos-26.11",
+        "release": "26.11",
+        "rev": "1fbe61b5b2777efca71359c92e61e1a638760997",
+        "sha256": "sha256-vJFigjmXHH8iHNqF5rExgZeRZktXNgyxaGLo+jFnY28="
+      },
+      "pairs": 8,
+      "metadata": {
+        "before": {
+          "closureSize": 1245220776,
+          "narHash": "sha256-IbL/Fn8JVAV9rbOqGyGXQQeLlxCq3OAHKsZtBpdXGBU=",
+          "narSize": 19784,
+          "system": "/nix/store/vq3v3cf18ix1ibdxzhzkwdq7nl33qynq-nixith-system-machine-test",
+          "closurePaths": 594,
+          "programs": [
+            "/nix/store/1ap3a6g2gdzccspgsx41y3zpf6qy4p1k-dinit-database",
+            "/nix/store/308sw91ks77c3ngcy9yad8h845wh77ln-unit-tools-0.1.0",
+            "/nix/store/chs476cpaz5h442p0fkgxa2bai1hyi99-user-manager",
+            "/nix/store/ms19vda5a7prqp0rjkil04bglxjca1rr-systemctl",
+            "/nix/store/z4cnfn47lf6in0zwhsnn75ckagh2vibx-unit-runtime"
+          ],
+          "kernel": "/nix/store/6bkych1662q58dz1phvpk015v9a0f5dm-linux-6.18.70/bzImage",
+          "initrd": "/nix/store/ri90zdvjji68nkshskzwxszp1y5kbfq2-initrd-linux-6.18.70/initrd"
+        },
+        "after": {
+          "closureSize": 1245325480,
+          "narHash": "sha256-ULTj5TBpfW8EzFv4dIVF9LVJLFAs78KtpdJcsSdyNeY=",
+          "narSize": 19784,
+          "system": "/nix/store/6f7h60bvzavk9s8ahzfw6r4zp5yzwi4f-nixith-system-machine-test",
+          "closurePaths": 594,
+          "programs": [
+            "/nix/store/9xsaqmail80yfrkzs7crlqrhilxvj449-unit-runtime",
+            "/nix/store/jvvhpfih1r6an20h14w1anlzs756i6va-dinit-database",
+            "/nix/store/p742lycmynd1npmhp7pac8yc63hc0v5b-user-manager",
+            "/nix/store/rsmk2nk77399jzhsc2kigddvqrjbiym5-unit-tools-0.1.0",
+            "/nix/store/vgzizvrsg3g238r97kxfgwgmpn3zv08x-systemctl"
+          ],
+          "kernel": "/nix/store/6bkych1662q58dz1phvpk015v9a0f5dm-linux-6.18.70/bzImage",
+          "initrd": "/nix/store/7n7xh8jyv1q81mlvbb05dcaqnnmyvyd1-initrd-linux-6.18.70/initrd"
+        }
+      },
+      "summary": {
+        "basic_s": {
+          "before": 4.6785,
+          "after": 4.4295,
+          "median_paired_change": -0.24,
+          "lower": 7,
+          "equal": 0,
+          "before_min": 4.5,
+          "before_max": 4.856,
+          "after_min": 4.382,
+          "after_max": 4.647
+        },
+        "dhcp_ready_s": {
+          "before": 11.5015,
+          "after": 10.949,
+          "median_paired_change": -0.4705,
+          "lower": 6,
+          "equal": 0,
+          "before_min": 10.812,
+          "before_max": 12.968,
+          "after_min": 10.644,
+          "after_max": 11.959
+        },
+        "dhcp_start_s": {
+          "before": 5.07,
+          "after": 4.6545,
+          "median_paired_change": -0.393,
+          "lower": 7,
+          "equal": 0,
+          "before_min": 4.853,
+          "before_max": 5.242,
+          "after_min": 4.595,
+          "after_max": 4.873
+        },
+        "dhcp_wait_s": {
+          "before": 6.557,
+          "after": 6.244,
+          "median_paired_change": -0.1495,
+          "lower": 4,
+          "equal": 0,
+          "before_min": 5.784,
+          "before_max": 7.761,
+          "after_min": 6.026,
+          "after_max": 7.302
+        },
+        "eth1_starts": {
+          "before": 3.0,
+          "after": 1.0,
+          "median_paired_change": -2.0,
+          "lower": 8,
+          "equal": 0,
+          "before_min": 3,
+          "before_max": 3,
+          "after_min": 1,
+          "after_max": 1
+        },
+        "forks": {
+          "before": 1621.5,
+          "after": 1244.5,
+          "median_paired_change": -383.0,
+          "lower": 8,
+          "equal": 0,
+          "before_min": 1607,
+          "before_max": 1644,
+          "after_min": 1233,
+          "after_max": 1250
+        },
+        "idle_forks": {
+          "before": 9.5,
+          "after": 4.0,
+          "median_paired_change": -5.5,
+          "lower": 8,
+          "equal": 0,
+          "before_min": 9,
+          "before_max": 10,
+          "after_min": 4,
+          "after_max": 4
+        },
+        "idle_s": {
+          "before": 10.01,
+          "after": 10.01,
+          "median_paired_change": 0.0,
+          "lower": 2,
+          "equal": 6,
+          "before_min": 10.01,
+          "before_max": 10.01,
+          "after_min": 10.0,
+          "after_max": 10.01
+        },
+        "idle_switches": {
+          "before": 1625.5,
+          "after": 1081.0,
+          "median_paired_change": -550.5,
+          "lower": 8,
+          "equal": 0,
+          "before_min": 1476,
+          "before_max": 1803,
+          "after_min": 1055,
+          "after_max": 1095
+        },
+        "kernel": {
+          "before": 93.0,
+          "after": 92.0,
+          "median_paired_change": -1.0,
+          "lower": 5,
+          "equal": 0,
+          "before_min": 91,
+          "before_max": 94,
+          "after_min": 91,
+          "after_max": 93
+        },
+        "probe_s": {
+          "before": 12.515,
+          "after": 11.03,
+          "median_paired_change": -1.015,
+          "lower": 7,
+          "equal": 0,
+          "before_min": 11.31,
+          "before_max": 13.84,
+          "after_min": 10.94,
+          "after_max": 12.33
+        },
+        "selected_pss_kib": {
+          "before": 7889.0,
+          "after": 2723.0,
+          "median_paired_change": -5131.0,
+          "lower": 8,
+          "equal": 0,
+          "before_min": 7794,
+          "before_max": 7997,
+          "after_min": 2682,
+          "after_max": 2791
+        },
+        "stage2_s": {
+          "before": 2.339506,
+          "after": 2.314356,
+          "median_paired_change": -0.01849,
+          "lower": 4,
+          "equal": 0,
+          "before_min": 2.236764,
+          "before_max": 2.49766,
+          "after_min": 2.278349,
+          "after_max": 2.358591
+        },
+        "stage2_to_dhcp_s": {
+          "before": 2.7045,
+          "after": 2.342,
+          "median_paired_change": -0.385,
+          "lower": 8,
+          "equal": 0,
+          "before_min": 2.605,
+          "before_max": 2.891,
+          "after_min": 2.277,
+          "after_max": 2.585
+        },
+        "stage2_to_target_s": {
+          "before": 9.2485,
+          "after": 8.636,
+          "median_paired_change": -0.556,
+          "lower": 5,
+          "equal": 0,
+          "before_min": 8.496,
+          "before_max": 10.48,
+          "after_min": 8.373,
+          "after_max": 9.656
+        },
+        "sysinit_s": {
+          "before": 4.5855,
+          "after": 4.363,
+          "median_paired_change": -0.2025,
+          "lower": 7,
+          "equal": 0,
+          "before_min": 4.391,
+          "before_max": 4.731,
+          "after_min": 4.323,
+          "after_max": 4.589
+        },
+        "target_s": {
+          "before": 11.5125,
+          "after": 10.956,
+          "median_paired_change": -0.477,
+          "lower": 6,
+          "equal": 0,
+          "before_min": 10.824,
+          "before_max": 12.978,
+          "after_min": 10.651,
+          "after_max": 11.967
+        },
+        "used_kib": {
+          "before": 249792.0,
+          "after": 246318.0,
+          "median_paired_change": -3460.0,
+          "lower": 6,
+          "equal": 0,
+          "before_min": 242716,
+          "before_max": 256516,
+          "after_min": 243660,
+          "after_max": 250320
+        },
+        "users": {
+          "before": 63.0,
+          "after": 60.0,
+          "median_paired_change": -3.0,
+          "lower": 8,
+          "equal": 0,
+          "before_min": 63,
+          "before_max": 63,
+          "after_min": 59,
+          "after_max": 60
+        }
+      },
+      "observations": [
+        {
+          "basic_s": 4.818,
+          "dhcp_ready_s": 12.968,
+          "dhcp_start_s": 5.207,
+          "dhcp_wait_s": 7.761,
+          "eth1_starts": 3,
+          "forks": 1644,
+          "idle_forks": 9,
+          "idle_s": 10.01,
+          "idle_switches": 1701,
+          "kernel": 94,
+          "probe_s": 13.84,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2087
+              ],
+              [
+                "udevadm",
+                1212
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1718
+              ],
+              [
+                "unit-socket-wai",
+                141
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1160
+              ],
+              [
+                "s6-svscan",
+                500
+              ],
+              [
+                "sleep",
+                1008
+              ]
+            ]
+          },
+          "selected_pss_kib": 7826,
+          "stage2_s": 2.49766,
+          "stage2_to_dhcp_s": 2.709,
+          "stage2_to_target_s": 10.48,
+          "sysinit_s": 4.699,
+          "target_s": 12.978,
+          "used_kib": 250028,
+          "users": 63,
+          "trial": 1,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.424,
+          "dhcp_ready_s": 11.959,
+          "dhcp_start_s": 4.657,
+          "dhcp_wait_s": 7.302,
+          "eth1_starts": 1,
+          "forks": 1250,
+          "idle_forks": 4,
+          "idle_s": 10.01,
+          "idle_switches": 1095,
+          "kernel": 92,
+          "probe_s": 12.06,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                531
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                138
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1523
+              ],
+              [
+                "s6-svscan",
+                504
+              ]
+            ]
+          },
+          "selected_pss_kib": 2696,
+          "stage2_s": 2.310954,
+          "stage2_to_dhcp_s": 2.346,
+          "stage2_to_target_s": 9.656,
+          "sysinit_s": 4.352,
+          "target_s": 11.967,
+          "used_kib": 245616,
+          "users": 59,
+          "trial": 1,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.391,
+          "dhcp_ready_s": 10.644,
+          "dhcp_start_s": 4.618,
+          "dhcp_wait_s": 6.026,
+          "eth1_starts": 1,
+          "forks": 1235,
+          "idle_forks": 4,
+          "idle_s": 10.0,
+          "idle_switches": 1063,
+          "kernel": 93,
+          "probe_s": 10.98,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                532
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                139
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1511
+              ],
+              [
+                "s6-svscan",
+                500
+              ]
+            ]
+          },
+          "selected_pss_kib": 2682,
+          "stage2_s": 2.278349,
+          "stage2_to_dhcp_s": 2.34,
+          "stage2_to_target_s": 8.373,
+          "sysinit_s": 4.328,
+          "target_s": 10.651,
+          "used_kib": 247048,
+          "users": 60,
+          "trial": 2,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.856,
+          "dhcp_ready_s": 12.463,
+          "dhcp_start_s": 5.242,
+          "dhcp_wait_s": 7.221,
+          "eth1_starts": 3,
+          "forks": 1618,
+          "idle_forks": 10,
+          "idle_s": 10.01,
+          "idle_switches": 1550,
+          "kernel": 92,
+          "probe_s": 12.79,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2081
+              ],
+              [
+                "udevadm",
+                1146
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1719
+              ],
+              [
+                "unit-socket-wai",
+                140
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1130
+              ],
+              [
+                "s6-svscan",
+                496
+              ],
+              [
+                "sleep",
+                1102
+              ]
+            ]
+          },
+          "selected_pss_kib": 7814,
+          "stage2_s": 2.351056,
+          "stage2_to_dhcp_s": 2.891,
+          "stage2_to_target_s": 10.124,
+          "sysinit_s": 4.731,
+          "target_s": 12.475,
+          "used_kib": 249556,
+          "users": 63,
+          "trial": 2,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.667,
+          "dhcp_ready_s": 11.603,
+          "dhcp_start_s": 5.036,
+          "dhcp_wait_s": 6.567,
+          "eth1_starts": 3,
+          "forks": 1617,
+          "idle_forks": 10,
+          "idle_s": 10.01,
+          "idle_switches": 1550,
+          "kernel": 91,
+          "probe_s": 12.64,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2096
+              ],
+              [
+                "udevadm",
+                1216
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1746
+              ],
+              [
+                "unit-socket-wai",
+                135
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1150
+              ],
+              [
+                "s6-svscan",
+                502
+              ],
+              [
+                "sleep",
+                1152
+              ]
+            ]
+          },
+          "selected_pss_kib": 7997,
+          "stage2_s": 2.28027,
+          "stage2_to_dhcp_s": 2.756,
+          "stage2_to_target_s": 9.335,
+          "sysinit_s": 4.571,
+          "target_s": 11.615,
+          "used_kib": 256516,
+          "users": 63,
+          "trial": 3,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.412,
+          "dhcp_ready_s": 10.872,
+          "dhcp_start_s": 4.636,
+          "dhcp_wait_s": 6.236,
+          "eth1_starts": 1,
+          "forks": 1233,
+          "idle_forks": 4,
+          "idle_s": 10.01,
+          "idle_switches": 1055,
+          "kernel": 92,
+          "probe_s": 11.01,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                536
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                136
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1535
+              ],
+              [
+                "s6-svscan",
+                497
+              ]
+            ]
+          },
+          "selected_pss_kib": 2704,
+          "stage2_s": 2.327295,
+          "stage2_to_dhcp_s": 2.309,
+          "stage2_to_target_s": 8.551,
+          "sysinit_s": 4.353,
+          "target_s": 10.878,
+          "used_kib": 246544,
+          "users": 60,
+          "trial": 3,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.382,
+          "dhcp_ready_s": 10.757,
+          "dhcp_start_s": 4.595,
+          "dhcp_wait_s": 6.162,
+          "eth1_starts": 1,
+          "forks": 1240,
+          "idle_forks": 4,
+          "idle_s": 10.01,
+          "idle_switches": 1068,
+          "kernel": 92,
+          "probe_s": 10.94,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                543
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                140
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1590
+              ],
+              [
+                "s6-svscan",
+                504
+              ]
+            ]
+          },
+          "selected_pss_kib": 2777,
+          "stage2_s": 2.317758,
+          "stage2_to_dhcp_s": 2.277,
+          "stage2_to_target_s": 8.445,
+          "sysinit_s": 4.323,
+          "target_s": 10.763,
+          "used_kib": 250320,
+          "users": 60,
+          "trial": 4,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.769,
+          "dhcp_ready_s": 12.282,
+          "dhcp_start_s": 5.148,
+          "dhcp_wait_s": 7.134,
+          "eth1_starts": 3,
+          "forks": 1634,
+          "idle_forks": 10,
+          "idle_s": 10.01,
+          "idle_switches": 1545,
+          "kernel": 93,
+          "probe_s": 12.74,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2068
+              ],
+              [
+                "udevadm",
+                1139
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1732
+              ],
+              [
+                "unit-socket-wai",
+                141
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1142
+              ],
+              [
+                "s6-svscan",
+                500
+              ],
+              [
+                "sleep",
+                1072
+              ]
+            ]
+          },
+          "selected_pss_kib": 7794,
+          "stage2_s": 2.385374,
+          "stage2_to_dhcp_s": 2.763,
+          "stage2_to_target_s": 9.907,
+          "sysinit_s": 4.664,
+          "target_s": 12.292,
+          "used_kib": 242716,
+          "users": 63,
+          "trial": 4,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.69,
+          "dhcp_ready_s": 11.054,
+          "dhcp_start_s": 5.104,
+          "dhcp_wait_s": 5.95,
+          "eth1_starts": 3,
+          "forks": 1622,
+          "idle_forks": 9,
+          "idle_s": 10.01,
+          "idle_switches": 1476,
+          "kernel": 93,
+          "probe_s": 11.44,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2093
+              ],
+              [
+                "udevadm",
+                1192
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1725
+              ],
+              [
+                "unit-socket-wai",
+                136
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1132
+              ],
+              [
+                "s6-svscan",
+                501
+              ],
+              [
+                "sleep",
+                1130
+              ]
+            ]
+          },
+          "selected_pss_kib": 7909,
+          "stage2_s": 2.4472,
+          "stage2_to_dhcp_s": 2.657,
+          "stage2_to_target_s": 8.616,
+          "sysinit_s": 4.6,
+          "target_s": 11.063,
+          "used_kib": 252704,
+          "users": 63,
+          "trial": 5,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.5,
+          "dhcp_ready_s": 10.955,
+          "dhcp_start_s": 4.718,
+          "dhcp_wait_s": 6.237,
+          "eth1_starts": 1,
+          "forks": 1245,
+          "idle_forks": 4,
+          "idle_s": 10.0,
+          "idle_switches": 1081,
+          "kernel": 92,
+          "probe_s": 11.04,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                547
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                140
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1607
+              ],
+              [
+                "s6-svscan",
+                497
+              ]
+            ]
+          },
+          "selected_pss_kib": 2791,
+          "stage2_s": 2.291712,
+          "stage2_to_dhcp_s": 2.426,
+          "stage2_to_target_s": 8.671,
+          "sysinit_s": 4.445,
+          "target_s": 10.963,
+          "used_kib": 243660,
+          "users": 60,
+          "trial": 5,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.647,
+          "dhcp_ready_s": 11.714,
+          "dhcp_start_s": 4.873,
+          "dhcp_wait_s": 6.841,
+          "eth1_starts": 1,
+          "forks": 1246,
+          "idle_forks": 4,
+          "idle_s": 10.01,
+          "idle_switches": 1090,
+          "kernel": 91,
+          "probe_s": 12.33,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                536
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                136
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1522
+              ],
+              [
+                "s6-svscan",
+                501
+              ]
+            ]
+          },
+          "selected_pss_kib": 2695,
+          "stage2_s": 2.288367,
+          "stage2_to_dhcp_s": 2.585,
+          "stage2_to_target_s": 9.432,
+          "sysinit_s": 4.589,
+          "target_s": 11.72,
+          "used_kib": 246968,
+          "users": 59,
+          "trial": 6,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.5,
+          "dhcp_ready_s": 11.4,
+          "dhcp_start_s": 4.853,
+          "dhcp_wait_s": 6.547,
+          "eth1_starts": 3,
+          "forks": 1621,
+          "idle_forks": 10,
+          "idle_s": 10.01,
+          "idle_switches": 1803,
+          "kernel": 93,
+          "probe_s": 12.39,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2095
+              ],
+              [
+                "udevadm",
+                1231
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1749
+              ],
+              [
+                "unit-socket-wai",
+                137
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1134
+              ],
+              [
+                "s6-svscan",
+                501
+              ],
+              [
+                "sleep",
+                1106
+              ]
+            ]
+          },
+          "selected_pss_kib": 7953,
+          "stage2_s": 2.247661,
+          "stage2_to_dhcp_s": 2.605,
+          "stage2_to_target_s": 9.162,
+          "sysinit_s": 4.391,
+          "target_s": 11.41,
+          "used_kib": 255436,
+          "users": 63,
+          "trial": 6,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.524,
+          "dhcp_ready_s": 11.153,
+          "dhcp_start_s": 4.934,
+          "dhcp_wait_s": 6.219,
+          "eth1_starts": 3,
+          "forks": 1607,
+          "idle_forks": 9,
+          "idle_s": 10.01,
+          "idle_switches": 1717,
+          "kernel": 93,
+          "probe_s": 11.31,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2107
+              ],
+              [
+                "udevadm",
+                1150
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1720
+              ],
+              [
+                "unit-socket-wai",
+                136
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1117
+              ],
+              [
+                "s6-svscan",
+                500
+              ],
+              [
+                "sleep",
+                1180
+              ]
+            ]
+          },
+          "selected_pss_kib": 7910,
+          "stage2_s": 2.236764,
+          "stage2_to_dhcp_s": 2.697,
+          "stage2_to_target_s": 8.929,
+          "sysinit_s": 4.427,
+          "target_s": 11.166,
+          "used_kib": 243912,
+          "users": 63,
+          "trial": 7,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.466,
+          "dhcp_ready_s": 10.943,
+          "dhcp_start_s": 4.692,
+          "dhcp_wait_s": 6.251,
+          "eth1_starts": 1,
+          "forks": 1244,
+          "idle_forks": 4,
+          "idle_s": 10.01,
+          "idle_switches": 1081,
+          "kernel": 91,
+          "probe_s": 11.02,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                547
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                139
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1553
+              ],
+              [
+                "s6-svscan",
+                503
+              ]
+            ]
+          },
+          "selected_pss_kib": 2742,
+          "stage2_s": 2.348272,
+          "stage2_to_dhcp_s": 2.344,
+          "stage2_to_target_s": 8.601,
+          "sysinit_s": 4.41,
+          "target_s": 10.949,
+          "used_kib": 246092,
+          "users": 60,
+          "trial": 7,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.435,
+          "dhcp_ready_s": 11.208,
+          "dhcp_start_s": 4.652,
+          "dhcp_wait_s": 6.556,
+          "eth1_starts": 1,
+          "forks": 1250,
+          "idle_forks": 4,
+          "idle_s": 10.01,
+          "idle_switches": 1086,
+          "kernel": 93,
+          "probe_s": 12.04,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                536
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                136
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1597
+              ],
+              [
+                "s6-svscan",
+                500
+              ]
+            ]
+          },
+          "selected_pss_kib": 2769,
+          "stage2_s": 2.358591,
+          "stage2_to_dhcp_s": 2.293,
+          "stage2_to_target_s": 8.858,
+          "sysinit_s": 4.373,
+          "target_s": 11.217,
+          "used_kib": 246008,
+          "users": 59,
+          "trial": 8,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.66,
+          "dhcp_ready_s": 10.812,
+          "dhcp_start_s": 5.028,
+          "dhcp_wait_s": 5.784,
+          "eth1_starts": 3,
+          "forks": 1633,
+          "idle_forks": 9,
+          "idle_s": 10.01,
+          "idle_switches": 1715,
+          "kernel": 92,
+          "probe_s": 11.48,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2075
+              ],
+              [
+                "udevadm",
+                1193
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1703
+              ],
+              [
+                "unit-socket-wai",
+                136
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1176
+              ],
+              [
+                "s6-svscan",
+                501
+              ],
+              [
+                "sleep",
+                1085
+              ]
+            ]
+          },
+          "selected_pss_kib": 7869,
+          "stage2_s": 2.327956,
+          "stage2_to_dhcp_s": 2.7,
+          "stage2_to_target_s": 8.496,
+          "sysinit_s": 4.56,
+          "target_s": 10.824,
+          "used_kib": 248184,
+          "users": 63,
+          "trial": 8,
+          "version": "before"
+        }
+      ]
+    },
+    "boot12": {
+      "init": "ninit",
+      "network": "dhcp",
+      "baseline": "08:25 MSK",
+      "nixpkgs": {
+        "branch": "nixos-26.11",
+        "release": "26.11",
+        "rev": "1fbe61b5b2777efca71359c92e61e1a638760997",
+        "sha256": "sha256-vJFigjmXHH8iHNqF5rExgZeRZktXNgyxaGLo+jFnY28="
+      },
+      "pairs": 12,
+      "metadata": {
+        "before": {
+          "closureSize": 1246412040,
+          "narHash": "sha256-3CaOHHxqDwVeI73h/EsDpy0WI3glFcMWyUF8Bug6q1A=",
+          "narSize": 19784,
+          "system": "/nix/store/hxhfhb04rnxcm6840w2hj88nw3mcd7sq-nixith-system-machine-test",
+          "closurePaths": 596,
+          "programs": [
+            "/nix/store/3530l6ayjaw0vk55613cgw6hg1jrrirm-unit-tools-0.1.0",
+            "/nix/store/6k13lb9rkdm6xjypkf6vjrq0h1vzqwic-ninit",
+            "/nix/store/9gxg74qwmc7804q0c9psdnpp7sw5r3qs-user-manager",
+            "/nix/store/9k5rspavd5hj03bban8yynq6zr8pzf77-ninit",
+            "/nix/store/n1yajf0jx74i9384h0yg70sp1ngdhyaa-systemctl",
+            "/nix/store/p5px3h4vdyp2n2h7qf636glf34fwnxa7-ninit-database",
+            "/nix/store/xwskvr6llwnpvcf7nxk5vhcx31ngmxay-unit-runtime"
+          ],
+          "kernel": "/nix/store/6bkych1662q58dz1phvpk015v9a0f5dm-linux-6.18.70/bzImage",
+          "initrd": "/nix/store/ri90zdvjji68nkshskzwxszp1y5kbfq2-initrd-linux-6.18.70/initrd"
+        },
+        "after": {
+          "closureSize": 1246974224,
+          "narHash": "sha256-xGeHeMB7UdUJlKKindqDJpBUF1KRNUuL5PuwceorJfM=",
+          "narSize": 19784,
+          "system": "/nix/store/8ybh899h4k3p9r8zrrcmhpxayfjh545p-nixith-system-machine-test",
+          "closurePaths": 597,
+          "programs": [
+            "/nix/store/1bbx5vms3nxv6i8rvncxznnldk04ga9m-ninit-database",
+            "/nix/store/2f5p7ikl5xsd4wk1k0wpyqm17hzfmld6-unit-runtime",
+            "/nix/store/2q1w07p9d32lvzc73zdxy7q4k1y94s5n-unit-tools-0.1.0",
+            "/nix/store/hnpc0yw0dagx6v9gfmqk3kb2dq0c7qd2-ninit",
+            "/nix/store/i8c74zq2z6pn84gpyaxncckqsfmgspqf-user-manager",
+            "/nix/store/w4dc1jm4r8skspn85hkqk4b9zz64v7lw-ninit-systemctl",
+            "/nix/store/ychlkjnp4104vpq6ncbbb554zbf8ia0p-ninit",
+            "/nix/store/zvxhfmclj0qj25g1ckdj3cshn7sd4nk5-systemctl"
+          ],
+          "kernel": "/nix/store/6bkych1662q58dz1phvpk015v9a0f5dm-linux-6.18.70/bzImage",
+          "initrd": "/nix/store/7n7xh8jyv1q81mlvbb05dcaqnnmyvyd1-initrd-linux-6.18.70/initrd"
+        }
+      },
+      "summary": {
+        "basic_s": {
+          "before": 4.5985,
+          "after": 4.3355,
+          "median_paired_change": -0.2675,
+          "lower": 12,
+          "equal": 0,
+          "before_min": 4.427,
+          "before_max": 4.939,
+          "after_min": 4.15,
+          "after_max": 4.537
+        },
+        "dhcp_ready_s": {
+          "before": 11.761,
+          "after": 10.9475,
+          "median_paired_change": -0.615,
+          "lower": 10,
+          "equal": 0,
+          "before_min": 10.421,
+          "before_max": 12.511,
+          "after_min": 10.464,
+          "after_max": 11.898
+        },
+        "dhcp_start_s": {
+          "before": 5.0055,
+          "after": 4.5775,
+          "median_paired_change": -0.4275,
+          "lower": 12,
+          "equal": 0,
+          "before_min": 4.801,
+          "before_max": 5.337,
+          "after_min": 4.399,
+          "after_max": 4.787
+        },
+        "dhcp_wait_s": {
+          "before": 6.786,
+          "after": 6.231,
+          "median_paired_change": -0.282,
+          "lower": 8,
+          "equal": 0,
+          "before_min": 5.474,
+          "before_max": 7.639,
+          "after_min": 5.931,
+          "after_max": 7.495
+        },
+        "eth1_starts": {
+          "before": 3.0,
+          "after": 1.0,
+          "median_paired_change": -2.0,
+          "lower": 12,
+          "equal": 0,
+          "before_min": 3,
+          "before_max": 3,
+          "after_min": 1,
+          "after_max": 1
+        },
+        "forks": {
+          "before": 1594.0,
+          "after": 1230.5,
+          "median_paired_change": -363.0,
+          "lower": 12,
+          "equal": 0,
+          "before_min": 1569,
+          "before_max": 1619,
+          "after_min": 1221,
+          "after_max": 1248
+        },
+        "idle_forks": {
+          "before": 9.0,
+          "after": 4.0,
+          "median_paired_change": -5.0,
+          "lower": 12,
+          "equal": 0,
+          "before_min": 9,
+          "before_max": 10,
+          "after_min": 4,
+          "after_max": 4
+        },
+        "idle_s": {
+          "before": 10.01,
+          "after": 10.01,
+          "median_paired_change": 0.0,
+          "lower": 2,
+          "equal": 9,
+          "before_min": 10.0,
+          "before_max": 10.01,
+          "after_min": 10.0,
+          "after_max": 10.01
+        },
+        "idle_switches": {
+          "before": 1560.5,
+          "after": 1091.5,
+          "median_paired_change": -472.5,
+          "lower": 12,
+          "equal": 0,
+          "before_min": 1488,
+          "before_max": 1732,
+          "after_min": 1070,
+          "after_max": 1115
+        },
+        "kernel": {
+          "before": 92.0,
+          "after": 92.5,
+          "median_paired_change": 1.0,
+          "lower": 1,
+          "equal": 4,
+          "before_min": 90,
+          "before_max": 93,
+          "after_min": 91,
+          "after_max": 94
+        },
+        "probe_s": {
+          "before": 12.375,
+          "after": 11.13,
+          "median_paired_change": -0.56,
+          "lower": 9,
+          "equal": 0,
+          "before_min": 11.41,
+          "before_max": 13.34,
+          "after_min": 10.75,
+          "after_max": 12.83
+        },
+        "selected_pss_kib": {
+          "before": 7915.0,
+          "after": 2734.0,
+          "median_paired_change": -5192.0,
+          "lower": 12,
+          "equal": 0,
+          "before_min": 7775,
+          "before_max": 7940,
+          "after_min": 2678,
+          "after_max": 2762
+        },
+        "stage2_s": {
+          "before": 2.343805,
+          "after": 2.284784,
+          "median_paired_change": -0.092615,
+          "lower": 7,
+          "equal": 0,
+          "before_min": 2.242459,
+          "before_max": 2.456306,
+          "after_min": 2.14822,
+          "after_max": 2.446748
+        },
+        "stage2_to_dhcp_s": {
+          "before": 2.641,
+          "after": 2.297,
+          "median_paired_change": -0.357,
+          "lower": 12,
+          "equal": 0,
+          "before_min": 2.477,
+          "before_max": 2.985,
+          "after_min": 2.192,
+          "after_max": 2.455
+        },
+        "stage2_to_target_s": {
+          "before": 9.5005,
+          "after": 8.6095,
+          "median_paired_change": -0.577,
+          "lower": 10,
+          "equal": 0,
+          "before_min": 8.062,
+          "before_max": 10.146,
+          "after_min": 8.237,
+          "after_max": 9.73
+        },
+        "sysinit_s": {
+          "before": 4.504,
+          "after": 4.28,
+          "median_paired_change": -0.2325,
+          "lower": 12,
+          "equal": 0,
+          "before_min": 4.333,
+          "before_max": 4.836,
+          "after_min": 4.093,
+          "after_max": 4.484
+        },
+        "target_s": {
+          "before": 11.7745,
+          "after": 10.951,
+          "median_paired_change": -0.6175,
+          "lower": 10,
+          "equal": 0,
+          "before_min": 10.425,
+          "before_max": 12.515,
+          "after_min": 10.467,
+          "after_max": 11.901
+        },
+        "used_kib": {
+          "before": 250902.0,
+          "after": 247514.0,
+          "median_paired_change": -3622.0,
+          "lower": 9,
+          "equal": 0,
+          "before_min": 248212,
+          "before_max": 255488,
+          "after_min": 240372,
+          "after_max": 251400
+        },
+        "users": {
+          "before": 66.0,
+          "after": 63.0,
+          "median_paired_change": -3.0,
+          "lower": 12,
+          "equal": 0,
+          "before_min": 65,
+          "before_max": 66,
+          "after_min": 62,
+          "after_max": 63
+        }
+      },
+      "observations": [
+        {
+          "basic_s": 4.593,
+          "dhcp_ready_s": 11.897,
+          "dhcp_start_s": 5.013,
+          "dhcp_wait_s": 6.884,
+          "eth1_starts": 3,
+          "forks": 1598,
+          "idle_forks": 10,
+          "idle_s": 10.01,
+          "idle_switches": 1534,
+          "kernel": 93,
+          "probe_s": 12.52,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2080
+              ],
+              [
+                "udevadm",
+                1193
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1738
+              ],
+              [
+                "unit-socket-wai",
+                136
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1129
+              ],
+              [
+                "s6-svscan",
+                498
+              ],
+              [
+                "sleep",
+                1115
+              ]
+            ]
+          },
+          "selected_pss_kib": 7889,
+          "stage2_s": 2.242459,
+          "stage2_to_dhcp_s": 2.771,
+          "stage2_to_target_s": 9.676,
+          "sysinit_s": 4.499,
+          "target_s": 11.918,
+          "used_kib": 249080,
+          "users": 66,
+          "trial": 1,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.402,
+          "dhcp_ready_s": 10.918,
+          "dhcp_start_s": 4.655,
+          "dhcp_wait_s": 6.263,
+          "eth1_starts": 1,
+          "forks": 1229,
+          "idle_forks": 4,
+          "idle_s": 10.0,
+          "idle_switches": 1079,
+          "kernel": 93,
+          "probe_s": 10.98,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                538
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                135
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1585
+              ],
+              [
+                "s6-svscan",
+                500
+              ]
+            ]
+          },
+          "selected_pss_kib": 2758,
+          "stage2_s": 2.299283,
+          "stage2_to_dhcp_s": 2.356,
+          "stage2_to_target_s": 8.622,
+          "sysinit_s": 4.349,
+          "target_s": 10.921,
+          "used_kib": 244568,
+          "users": 63,
+          "trial": 1,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.157,
+          "dhcp_ready_s": 11.898,
+          "dhcp_start_s": 4.403,
+          "dhcp_wait_s": 7.495,
+          "eth1_starts": 1,
+          "forks": 1248,
+          "idle_forks": 4,
+          "idle_s": 10.0,
+          "idle_switches": 1076,
+          "kernel": 92,
+          "probe_s": 12.83,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                527
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                134
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1514
+              ],
+              [
+                "s6-svscan",
+                503
+              ]
+            ]
+          },
+          "selected_pss_kib": 2678,
+          "stage2_s": 2.171219,
+          "stage2_to_dhcp_s": 2.232,
+          "stage2_to_target_s": 9.73,
+          "sysinit_s": 4.097,
+          "target_s": 11.901,
+          "used_kib": 247160,
+          "users": 63,
+          "trial": 2,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.572,
+          "dhcp_ready_s": 10.421,
+          "dhcp_start_s": 4.947,
+          "dhcp_wait_s": 5.474,
+          "eth1_starts": 3,
+          "forks": 1569,
+          "idle_forks": 9,
+          "idle_s": 10.01,
+          "idle_switches": 1507,
+          "kernel": 91,
+          "probe_s": 11.41,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2065
+              ],
+              [
+                "udevadm",
+                1210
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1720
+              ],
+              [
+                "unit-socket-wai",
+                135
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1168
+              ],
+              [
+                "s6-svscan",
+                502
+              ],
+              [
+                "sleep",
+                1133
+              ]
+            ]
+          },
+          "selected_pss_kib": 7933,
+          "stage2_s": 2.363148,
+          "stage2_to_dhcp_s": 2.584,
+          "stage2_to_target_s": 8.062,
+          "sysinit_s": 4.491,
+          "target_s": 10.425,
+          "used_kib": 255488,
+          "users": 66,
+          "trial": 2,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.454,
+          "dhcp_ready_s": 11.625,
+          "dhcp_start_s": 4.817,
+          "dhcp_wait_s": 6.808,
+          "eth1_starts": 3,
+          "forks": 1608,
+          "idle_forks": 9,
+          "idle_s": 10.0,
+          "idle_switches": 1719,
+          "kernel": 91,
+          "probe_s": 12.39,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2096
+              ],
+              [
+                "udevadm",
+                1204
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1720
+              ],
+              [
+                "unit-socket-wai",
+                134
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1119
+              ],
+              [
+                "s6-svscan",
+                501
+              ],
+              [
+                "sleep",
+                1140
+              ]
+            ]
+          },
+          "selected_pss_kib": 7914,
+          "stage2_s": 2.305592,
+          "stage2_to_dhcp_s": 2.511,
+          "stage2_to_target_s": 9.325,
+          "sysinit_s": 4.363,
+          "target_s": 11.631,
+          "used_kib": 250964,
+          "users": 65,
+          "trial": 3,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.167,
+          "dhcp_ready_s": 11.221,
+          "dhcp_start_s": 4.412,
+          "dhcp_wait_s": 6.809,
+          "eth1_starts": 1,
+          "forks": 1235,
+          "idle_forks": 4,
+          "idle_s": 10.01,
+          "idle_switches": 1070,
+          "kernel": 92,
+          "probe_s": 11.81,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                534
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                135
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1534
+              ],
+              [
+                "s6-svscan",
+                502
+              ]
+            ]
+          },
+          "selected_pss_kib": 2705,
+          "stage2_s": 2.14822,
+          "stage2_to_dhcp_s": 2.264,
+          "stage2_to_target_s": 9.076,
+          "sysinit_s": 4.117,
+          "target_s": 11.224,
+          "used_kib": 250836,
+          "users": 62,
+          "trial": 3,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.15,
+          "dhcp_ready_s": 11.126,
+          "dhcp_start_s": 4.399,
+          "dhcp_wait_s": 6.727,
+          "eth1_starts": 1,
+          "forks": 1242,
+          "idle_forks": 4,
+          "idle_s": 10.01,
+          "idle_switches": 1093,
+          "kernel": 93,
+          "probe_s": 11.79,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                540
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                139
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1578
+              ],
+              [
+                "s6-svscan",
+                495
+              ]
+            ]
+          },
+          "selected_pss_kib": 2752,
+          "stage2_s": 2.188762,
+          "stage2_to_dhcp_s": 2.21,
+          "stage2_to_target_s": 8.939,
+          "sysinit_s": 4.093,
+          "target_s": 11.128,
+          "used_kib": 245384,
+          "users": 62,
+          "trial": 4,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.561,
+          "dhcp_ready_s": 11.359,
+          "dhcp_start_s": 4.951,
+          "dhcp_wait_s": 6.408,
+          "eth1_starts": 3,
+          "forks": 1587,
+          "idle_forks": 9,
+          "idle_s": 10.01,
+          "idle_switches": 1500,
+          "kernel": 93,
+          "probe_s": 11.41,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2086
+              ],
+              [
+                "udevadm",
+                1202
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1724
+              ],
+              [
+                "unit-socket-wai",
+                134
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1147
+              ],
+              [
+                "s6-svscan",
+                495
+              ],
+              [
+                "sleep",
+                1152
+              ]
+            ]
+          },
+          "selected_pss_kib": 7940,
+          "stage2_s": 2.33964,
+          "stage2_to_dhcp_s": 2.611,
+          "stage2_to_target_s": 9.024,
+          "sysinit_s": 4.465,
+          "target_s": 11.364,
+          "used_kib": 251140,
+          "users": 66,
+          "trial": 4,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.461,
+          "dhcp_ready_s": 12.511,
+          "dhcp_start_s": 4.872,
+          "dhcp_wait_s": 7.639,
+          "eth1_starts": 3,
+          "forks": 1619,
+          "idle_forks": 9,
+          "idle_s": 10.01,
+          "idle_switches": 1698,
+          "kernel": 92,
+          "probe_s": 13.34,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2122
+              ],
+              [
+                "udevadm",
+                1148
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1729
+              ],
+              [
+                "unit-socket-wai",
+                137
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1141
+              ],
+              [
+                "s6-svscan",
+                493
+              ],
+              [
+                "sleep",
+                1162
+              ]
+            ]
+          },
+          "selected_pss_kib": 7932,
+          "stage2_s": 2.368751,
+          "stage2_to_dhcp_s": 2.503,
+          "stage2_to_target_s": 10.146,
+          "sysinit_s": 4.378,
+          "target_s": 12.515,
+          "used_kib": 254084,
+          "users": 66,
+          "trial": 5,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.176,
+          "dhcp_ready_s": 10.464,
+          "dhcp_start_s": 4.422,
+          "dhcp_wait_s": 6.042,
+          "eth1_starts": 1,
+          "forks": 1232,
+          "idle_forks": 4,
+          "idle_s": 10.01,
+          "idle_switches": 1095,
+          "kernel": 94,
+          "probe_s": 10.75,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                524
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                131
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1584
+              ],
+              [
+                "s6-svscan",
+                496
+              ]
+            ]
+          },
+          "selected_pss_kib": 2735,
+          "stage2_s": 2.229672,
+          "stage2_to_dhcp_s": 2.192,
+          "stage2_to_target_s": 8.237,
+          "sysinit_s": 4.123,
+          "target_s": 10.467,
+          "used_kib": 240372,
+          "users": 63,
+          "trial": 5,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.269,
+          "dhcp_ready_s": 11.852,
+          "dhcp_start_s": 4.504,
+          "dhcp_wait_s": 7.348,
+          "eth1_starts": 1,
+          "forks": 1234,
+          "idle_forks": 4,
+          "idle_s": 10.01,
+          "idle_switches": 1090,
+          "kernel": 93,
+          "probe_s": 11.9,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                528
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                134
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1538
+              ],
+              [
+                "s6-svscan",
+                505
+              ]
+            ]
+          },
+          "selected_pss_kib": 2705,
+          "stage2_s": 2.306247,
+          "stage2_to_dhcp_s": 2.198,
+          "stage2_to_target_s": 9.549,
+          "sysinit_s": 4.211,
+          "target_s": 11.855,
+          "used_kib": 244164,
+          "users": 62,
+          "trial": 6,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.732,
+          "dhcp_ready_s": 11.536,
+          "dhcp_start_s": 5.088,
+          "dhcp_wait_s": 6.448,
+          "eth1_starts": 3,
+          "forks": 1579,
+          "idle_forks": 9,
+          "idle_s": 10.01,
+          "idle_switches": 1719,
+          "kernel": 92,
+          "probe_s": 11.58,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2096
+              ],
+              [
+                "udevadm",
+                1146
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1722
+              ],
+              [
+                "unit-socket-wai",
+                129
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1125
+              ],
+              [
+                "s6-svscan",
+                497
+              ],
+              [
+                "sleep",
+                1060
+              ]
+            ]
+          },
+          "selected_pss_kib": 7775,
+          "stage2_s": 2.456306,
+          "stage2_to_dhcp_s": 2.632,
+          "stage2_to_target_s": 9.092,
+          "sysinit_s": 4.651,
+          "target_s": 11.548,
+          "used_kib": 251956,
+          "users": 66,
+          "trial": 6,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.427,
+          "dhcp_ready_s": 12.248,
+          "dhcp_start_s": 4.801,
+          "dhcp_wait_s": 7.447,
+          "eth1_starts": 3,
+          "forks": 1594,
+          "idle_forks": 10,
+          "idle_s": 10.01,
+          "idle_switches": 1560,
+          "kernel": 91,
+          "probe_s": 12.36,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2098
+              ],
+              [
+                "udevadm",
+                1173
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1734
+              ],
+              [
+                "unit-socket-wai",
+                133
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1158
+              ],
+              [
+                "s6-svscan",
+                498
+              ],
+              [
+                "sleep",
+                1117
+              ]
+            ]
+          },
+          "selected_pss_kib": 7911,
+          "stage2_s": 2.324212,
+          "stage2_to_dhcp_s": 2.477,
+          "stage2_to_target_s": 9.929,
+          "sysinit_s": 4.333,
+          "target_s": 12.253,
+          "used_kib": 248940,
+          "users": 66,
+          "trial": 7,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.177,
+          "dhcp_ready_s": 11.644,
+          "dhcp_start_s": 4.425,
+          "dhcp_wait_s": 7.219,
+          "eth1_starts": 1,
+          "forks": 1233,
+          "idle_forks": 4,
+          "idle_s": 10.01,
+          "idle_switches": 1075,
+          "kernel": 91,
+          "probe_s": 11.82,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                529
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                140
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1535
+              ],
+              [
+                "s6-svscan",
+                501
+              ]
+            ]
+          },
+          "selected_pss_kib": 2705,
+          "stage2_s": 2.220376,
+          "stage2_to_dhcp_s": 2.205,
+          "stage2_to_target_s": 9.426,
+          "sysinit_s": 4.127,
+          "target_s": 11.646,
+          "used_kib": 250880,
+          "users": 62,
+          "trial": 7,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.408,
+          "dhcp_ready_s": 10.582,
+          "dhcp_start_s": 4.651,
+          "dhcp_wait_s": 5.931,
+          "eth1_starts": 1,
+          "forks": 1225,
+          "idle_forks": 4,
+          "idle_s": 10.01,
+          "idle_switches": 1108,
+          "kernel": 92,
+          "probe_s": 11.0,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                534
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                135
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1513
+              ],
+              [
+                "s6-svscan",
+                499
+              ]
+            ]
+          },
+          "selected_pss_kib": 2681,
+          "stage2_s": 2.319719,
+          "stage2_to_dhcp_s": 2.331,
+          "stage2_to_target_s": 8.266,
+          "sysinit_s": 4.352,
+          "target_s": 10.586,
+          "used_kib": 248112,
+          "users": 63,
+          "trial": 8,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.657,
+          "dhcp_ready_s": 12.15,
+          "dhcp_start_s": 5.123,
+          "dhcp_wait_s": 7.027,
+          "eth1_starts": 3,
+          "forks": 1605,
+          "idle_forks": 9,
+          "idle_s": 10.01,
+          "idle_switches": 1717,
+          "kernel": 90,
+          "probe_s": 12.75,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2087
+              ],
+              [
+                "udevadm",
+                1197
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1712
+              ],
+              [
+                "unit-socket-wai",
+                140
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1165
+              ],
+              [
+                "s6-svscan",
+                500
+              ],
+              [
+                "sleep",
+                1128
+              ]
+            ]
+          },
+          "selected_pss_kib": 7929,
+          "stage2_s": 2.317189,
+          "stage2_to_dhcp_s": 2.806,
+          "stage2_to_target_s": 9.837,
+          "sysinit_s": 4.571,
+          "target_s": 12.154,
+          "used_kib": 250844,
+          "users": 65,
+          "trial": 8,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.674,
+          "dhcp_ready_s": 11.395,
+          "dhcp_start_s": 5.077,
+          "dhcp_wait_s": 6.318,
+          "eth1_starts": 3,
+          "forks": 1577,
+          "idle_forks": 9,
+          "idle_s": 10.01,
+          "idle_switches": 1732,
+          "kernel": 91,
+          "probe_s": 11.6,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2092
+              ],
+              [
+                "udevadm",
+                1177
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1744
+              ],
+              [
+                "unit-socket-wai",
+                132
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1146
+              ],
+              [
+                "s6-svscan",
+                497
+              ],
+              [
+                "sleep",
+                1128
+              ]
+            ]
+          },
+          "selected_pss_kib": 7916,
+          "stage2_s": 2.308704,
+          "stage2_to_dhcp_s": 2.768,
+          "stage2_to_target_s": 9.091,
+          "sysinit_s": 4.591,
+          "target_s": 11.4,
+          "used_kib": 250960,
+          "users": 66,
+          "trial": 9,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.536,
+          "dhcp_ready_s": 10.769,
+          "dhcp_start_s": 4.787,
+          "dhcp_wait_s": 5.982,
+          "eth1_starts": 1,
+          "forks": 1221,
+          "idle_forks": 4,
+          "idle_s": 10.01,
+          "idle_switches": 1104,
+          "kernel": 91,
+          "probe_s": 11.13,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                530
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                141
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1562
+              ],
+              [
+                "s6-svscan",
+                500
+              ]
+            ]
+          },
+          "selected_pss_kib": 2733,
+          "stage2_s": 2.331971,
+          "stage2_to_dhcp_s": 2.455,
+          "stage2_to_target_s": 8.44,
+          "sysinit_s": 4.484,
+          "target_s": 10.772,
+          "used_kib": 251400,
+          "users": 63,
+          "trial": 9,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.537,
+          "dhcp_ready_s": 10.944,
+          "dhcp_start_s": 4.777,
+          "dhcp_wait_s": 6.167,
+          "eth1_starts": 1,
+          "forks": 1226,
+          "idle_forks": 4,
+          "idle_s": 10.01,
+          "idle_switches": 1077,
+          "kernel": 93,
+          "probe_s": 11.11,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                532
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                137
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1570
+              ],
+              [
+                "s6-svscan",
+                503
+              ]
+            ]
+          },
+          "selected_pss_kib": 2742,
+          "stage2_s": 2.446748,
+          "stage2_to_dhcp_s": 2.33,
+          "stage2_to_target_s": 8.501,
+          "sysinit_s": 4.484,
+          "target_s": 10.948,
+          "used_kib": 247868,
+          "users": 63,
+          "trial": 10,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.604,
+          "dhcp_ready_s": 11.267,
+          "dhcp_start_s": 4.998,
+          "dhcp_wait_s": 6.269,
+          "eth1_starts": 3,
+          "forks": 1586,
+          "idle_forks": 9,
+          "idle_s": 10.01,
+          "idle_switches": 1488,
+          "kernel": 92,
+          "probe_s": 11.42,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2065
+              ],
+              [
+                "udevadm",
+                1191
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1737
+              ],
+              [
+                "unit-socket-wai",
+                133
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1165
+              ],
+              [
+                "s6-svscan",
+                503
+              ],
+              [
+                "sleep",
+                1144
+              ]
+            ]
+          },
+          "selected_pss_kib": 7938,
+          "stage2_s": 2.34797,
+          "stage2_to_dhcp_s": 2.65,
+          "stage2_to_target_s": 8.924,
+          "sysinit_s": 4.509,
+          "target_s": 11.272,
+          "used_kib": 250432,
+          "users": 66,
+          "trial": 10,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.679,
+          "dhcp_ready_s": 12.459,
+          "dhcp_start_s": 5.106,
+          "dhcp_wait_s": 7.353,
+          "eth1_starts": 3,
+          "forks": 1598,
+          "idle_forks": 10,
+          "idle_s": 10.0,
+          "idle_switches": 1561,
+          "kernel": 92,
+          "probe_s": 12.67,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2081
+              ],
+              [
+                "udevadm",
+                1156
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1735
+              ],
+              [
+                "unit-socket-wai",
+                133
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1146
+              ],
+              [
+                "s6-svscan",
+                495
+              ],
+              [
+                "sleep",
+                1147
+              ]
+            ]
+          },
+          "selected_pss_kib": 7893,
+          "stage2_s": 2.349053,
+          "stage2_to_dhcp_s": 2.757,
+          "stage2_to_target_s": 10.114,
+          "sysinit_s": 4.597,
+          "target_s": 12.463,
+          "used_kib": 248212,
+          "users": 66,
+          "trial": 11,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.499,
+          "dhcp_ready_s": 10.951,
+          "dhcp_start_s": 4.752,
+          "dhcp_wait_s": 6.199,
+          "eth1_starts": 1,
+          "forks": 1222,
+          "idle_forks": 4,
+          "idle_s": 10.0,
+          "idle_switches": 1101,
+          "kernel": 93,
+          "probe_s": 11.13,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                527
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                139
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1574
+              ],
+              [
+                "s6-svscan",
+                507
+              ]
+            ]
+          },
+          "selected_pss_kib": 2747,
+          "stage2_s": 2.35715,
+          "stage2_to_dhcp_s": 2.395,
+          "stage2_to_target_s": 8.597,
+          "sysinit_s": 4.441,
+          "target_s": 10.954,
+          "used_kib": 249516,
+          "users": 63,
+          "trial": 11,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.428,
+          "dhcp_ready_s": 10.862,
+          "dhcp_start_s": 4.691,
+          "dhcp_wait_s": 6.171,
+          "eth1_starts": 1,
+          "forks": 1229,
+          "idle_forks": 4,
+          "idle_s": 10.01,
+          "idle_switches": 1115,
+          "kernel": 91,
+          "probe_s": 11.04,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                535
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                136
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1591
+              ],
+              [
+                "s6-svscan",
+                500
+              ]
+            ]
+          },
+          "selected_pss_kib": 2762,
+          "stage2_s": 2.270284,
+          "stage2_to_dhcp_s": 2.421,
+          "stage2_to_target_s": 8.596,
+          "sysinit_s": 4.373,
+          "target_s": 10.866,
+          "used_kib": 244028,
+          "users": 63,
+          "trial": 12,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.939,
+          "dhcp_ready_s": 12.101,
+          "dhcp_start_s": 5.337,
+          "dhcp_wait_s": 6.764,
+          "eth1_starts": 3,
+          "forks": 1594,
+          "idle_forks": 10,
+          "idle_s": 10.01,
+          "idle_switches": 1545,
+          "kernel": 93,
+          "probe_s": 12.92,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2078
+              ],
+              [
+                "udevadm",
+                1203
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1706
+              ],
+              [
+                "unit-socket-wai",
+                136
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1133
+              ],
+              [
+                "s6-svscan",
+                498
+              ],
+              [
+                "sleep",
+                1108
+              ]
+            ]
+          },
+          "selected_pss_kib": 7862,
+          "stage2_s": 2.351678,
+          "stage2_to_dhcp_s": 2.985,
+          "stage2_to_target_s": 9.757,
+          "sysinit_s": 4.836,
+          "target_s": 12.109,
+          "used_kib": 250012,
+          "users": 66,
+          "trial": 12,
+          "version": "before"
+        }
+      ]
+    },
+    "static12": {
+      "init": "ninit",
+      "network": "static",
+      "baseline": "08:25 MSK",
+      "nixpkgs": {
+        "branch": "nixos-26.11",
+        "release": "26.11",
+        "rev": "1fbe61b5b2777efca71359c92e61e1a638760997",
+        "sha256": "sha256-vJFigjmXHH8iHNqF5rExgZeRZktXNgyxaGLo+jFnY28="
+      },
+      "pairs": 8,
+      "metadata": {
+        "before": {
+          "closureSize": 1245880208,
+          "narHash": "sha256-5yw4BaR5Q53/+CxqaMz9zemqtcq0u/E3mL2QHBh3C3w=",
+          "narSize": 19784,
+          "system": "/nix/store/653byp6l0c3w3jijy0794x036vxmck31-nixith-system-machine-test",
+          "closurePaths": 590,
+          "programs": [
+            "/nix/store/3530l6ayjaw0vk55613cgw6hg1jrrirm-unit-tools-0.1.0",
+            "/nix/store/6k13lb9rkdm6xjypkf6vjrq0h1vzqwic-ninit",
+            "/nix/store/9gxg74qwmc7804q0c9psdnpp7sw5r3qs-user-manager",
+            "/nix/store/9k5rspavd5hj03bban8yynq6zr8pzf77-ninit",
+            "/nix/store/n1yajf0jx74i9384h0yg70sp1ngdhyaa-systemctl",
+            "/nix/store/xph6dnvw4ylz85lfm1safsh1g1nb5yar-ninit-database",
+            "/nix/store/xwskvr6llwnpvcf7nxk5vhcx31ngmxay-unit-runtime"
+          ],
+          "kernel": "/nix/store/6bkych1662q58dz1phvpk015v9a0f5dm-linux-6.18.70/bzImage",
+          "initrd": "/nix/store/ri90zdvjji68nkshskzwxszp1y5kbfq2-initrd-linux-6.18.70/initrd"
+        },
+        "after": {
+          "closureSize": 1246442392,
+          "narHash": "sha256-2E3bVjMnYd9xOjDDYcOtdekUrccU5KaeRw6vAcuK9DM=",
+          "narSize": 19784,
+          "system": "/nix/store/2a7v743nqjafwk5kw80x7jsf77j5jw37-nixith-system-machine-test",
+          "closurePaths": 591,
+          "programs": [
+            "/nix/store/2f5p7ikl5xsd4wk1k0wpyqm17hzfmld6-unit-runtime",
+            "/nix/store/2q1w07p9d32lvzc73zdxy7q4k1y94s5n-unit-tools-0.1.0",
+            "/nix/store/hnpc0yw0dagx6v9gfmqk3kb2dq0c7qd2-ninit",
+            "/nix/store/i8c74zq2z6pn84gpyaxncckqsfmgspqf-user-manager",
+            "/nix/store/vvh7hk0bavl3zbqw4z1h91ba6j3hmlvh-ninit-database",
+            "/nix/store/w4dc1jm4r8skspn85hkqk4b9zz64v7lw-ninit-systemctl",
+            "/nix/store/ychlkjnp4104vpq6ncbbb554zbf8ia0p-ninit",
+            "/nix/store/zvxhfmclj0qj25g1ckdj3cshn7sd4nk5-systemctl"
+          ],
+          "kernel": "/nix/store/6bkych1662q58dz1phvpk015v9a0f5dm-linux-6.18.70/bzImage",
+          "initrd": "/nix/store/7n7xh8jyv1q81mlvbb05dcaqnnmyvyd1-initrd-linux-6.18.70/initrd"
+        }
+      },
+      "summary": {
+        "basic_s": {
+          "before": 4.6775,
+          "after": 4.419,
+          "median_paired_change": -0.264,
+          "lower": 8,
+          "equal": 0,
+          "before_min": 4.49,
+          "before_max": 4.937,
+          "after_min": 4.276,
+          "after_max": 4.583
+        },
+        "eth1_starts": {
+          "before": 3.0,
+          "after": 1.0,
+          "median_paired_change": -2.0,
+          "lower": 8,
+          "equal": 0,
+          "before_min": 3,
+          "before_max": 3,
+          "after_min": 1,
+          "after_max": 1
+        },
+        "forks": {
+          "before": 1354.0,
+          "after": 1018.0,
+          "median_paired_change": -335.5,
+          "lower": 8,
+          "equal": 0,
+          "before_min": 1345,
+          "before_max": 1382,
+          "after_min": 1012,
+          "after_max": 1024
+        },
+        "idle_forks": {
+          "before": 6.0,
+          "after": 1.0,
+          "median_paired_change": -5.0,
+          "lower": 8,
+          "equal": 0,
+          "before_min": 6,
+          "before_max": 6,
+          "after_min": 1,
+          "after_max": 1
+        },
+        "idle_s": {
+          "before": 10.01,
+          "after": 10.01,
+          "median_paired_change": 0.0,
+          "lower": 1,
+          "equal": 6,
+          "before_min": 10.0,
+          "before_max": 10.01,
+          "after_min": 10.0,
+          "after_max": 10.01
+        },
+        "idle_switches": {
+          "before": 1371.0,
+          "after": 787.0,
+          "median_paired_change": -573.5,
+          "lower": 8,
+          "equal": 0,
+          "before_min": 1241,
+          "before_max": 1485,
+          "after_min": 773,
+          "after_max": 815
+        },
+        "kernel": {
+          "before": 92.0,
+          "after": 91.0,
+          "median_paired_change": -0.5,
+          "lower": 4,
+          "equal": 3,
+          "before_min": 91,
+          "before_max": 92,
+          "after_min": 90,
+          "after_max": 93
+        },
+        "probe_s": {
+          "before": 6.095,
+          "after": 5.71,
+          "median_paired_change": -0.41,
+          "lower": 8,
+          "equal": 0,
+          "before_min": 5.92,
+          "before_max": 6.32,
+          "after_min": 5.56,
+          "after_max": 5.86
+        },
+        "selected_pss_kib": {
+          "before": 7887.5,
+          "after": 2896.5,
+          "median_paired_change": -4977.5,
+          "lower": 8,
+          "equal": 0,
+          "before_min": 7812,
+          "before_max": 7947,
+          "after_min": 2874,
+          "after_max": 2952
+        },
+        "stage2_s": {
+          "before": 2.428121,
+          "after": 2.30403,
+          "median_paired_change": -0.092186,
+          "lower": 7,
+          "equal": 0,
+          "before_min": 2.286273,
+          "before_max": 2.475917,
+          "after_min": 2.194031,
+          "after_max": 2.425465
+        },
+        "stage2_to_target_s": {
+          "before": 3.487,
+          "after": 3.333,
+          "median_paired_change": -0.164,
+          "lower": 7,
+          "equal": 0,
+          "before_min": 3.126,
+          "before_max": 3.678,
+          "after_min": 3.297,
+          "after_max": 3.412
+        },
+        "sysinit_s": {
+          "before": 4.5815,
+          "after": 4.356,
+          "median_paired_change": -0.235,
+          "lower": 8,
+          "equal": 0,
+          "before_min": 4.4,
+          "before_max": 4.844,
+          "after_min": 4.211,
+          "after_max": 4.526
+        },
+        "target_s": {
+          "before": 5.9365,
+          "after": 5.6565,
+          "median_paired_change": -0.2715,
+          "lower": 7,
+          "equal": 0,
+          "before_min": 5.602,
+          "before_max": 6.051,
+          "after_min": 5.506,
+          "after_max": 5.816
+        },
+        "used_kib": {
+          "before": 244662.0,
+          "after": 233626.0,
+          "median_paired_change": -11334.0,
+          "lower": 8,
+          "equal": 0,
+          "before_min": 239600,
+          "before_max": 248636,
+          "after_min": 228468,
+          "after_max": 236348
+        },
+        "users": {
+          "before": 58.0,
+          "after": 55.0,
+          "median_paired_change": -3.0,
+          "lower": 8,
+          "equal": 0,
+          "before_min": 58,
+          "before_max": 58,
+          "after_min": 55,
+          "after_max": 55
+        }
+      },
+      "observations": [
+        {
+          "basic_s": 4.937,
+          "eth1_starts": 3,
+          "forks": 1382,
+          "idle_forks": 6,
+          "idle_s": 10.01,
+          "idle_switches": 1485,
+          "kernel": 92,
+          "probe_s": 6.32,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2075
+              ],
+              [
+                "udevadm",
+                1179
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1720
+              ],
+              [
+                "unit-socket-wai",
+                138
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1151
+              ],
+              [
+                "s6-svscan",
+                507
+              ],
+              [
+                "sleep",
+                1083
+              ]
+            ]
+          },
+          "selected_pss_kib": 7853,
+          "stage2_s": 2.475917,
+          "stage2_to_target_s": 3.126,
+          "sysinit_s": 4.844,
+          "target_s": 5.602,
+          "used_kib": 247276,
+          "users": 58,
+          "trial": 1,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.583,
+          "eth1_starts": 1,
+          "forks": 1012,
+          "idle_forks": 1,
+          "idle_s": 10.01,
+          "idle_switches": 773,
+          "kernel": 91,
+          "probe_s": 5.86,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                686
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                141
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1559
+              ],
+              [
+                "s6-svscan",
+                507
+              ]
+            ]
+          },
+          "selected_pss_kib": 2893,
+          "stage2_s": 2.405985,
+          "stage2_to_target_s": 3.41,
+          "sysinit_s": 4.526,
+          "target_s": 5.816,
+          "used_kib": 235740,
+          "users": 55,
+          "trial": 1,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.497,
+          "eth1_starts": 1,
+          "forks": 1018,
+          "idle_forks": 1,
+          "idle_s": 10.01,
+          "idle_switches": 809,
+          "kernel": 92,
+          "probe_s": 5.79,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                690
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                142
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1539
+              ],
+              [
+                "s6-svscan",
+                503
+              ]
+            ]
+          },
+          "selected_pss_kib": 2874,
+          "stage2_s": 2.415241,
+          "stage2_to_target_s": 3.328,
+          "sysinit_s": 4.437,
+          "target_s": 5.743,
+          "used_kib": 233576,
+          "users": 55,
+          "trial": 2,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.714,
+          "eth1_starts": 3,
+          "forks": 1362,
+          "idle_forks": 6,
+          "idle_s": 10.01,
+          "idle_switches": 1448,
+          "kernel": 92,
+          "probe_s": 6.15,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2075
+              ],
+              [
+                "udevadm",
+                1193
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1709
+              ],
+              [
+                "unit-socket-wai",
+                143
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1153
+              ],
+              [
+                "s6-svscan",
+                497
+              ],
+              [
+                "sleep",
+                1042
+              ]
+            ]
+          },
+          "selected_pss_kib": 7812,
+          "stage2_s": 2.323358,
+          "stage2_to_target_s": 3.678,
+          "sysinit_s": 4.604,
+          "target_s": 6.001,
+          "used_kib": 243484,
+          "users": 58,
+          "trial": 2,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.776,
+          "eth1_starts": 3,
+          "forks": 1352,
+          "idle_forks": 6,
+          "idle_s": 10.0,
+          "idle_switches": 1282,
+          "kernel": 91,
+          "probe_s": 6.2,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2060
+              ],
+              [
+                "udevadm",
+                1217
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1731
+              ],
+              [
+                "unit-socket-wai",
+                139
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1167
+              ],
+              [
+                "s6-svscan",
+                504
+              ],
+              [
+                "sleep",
+                1129
+              ]
+            ]
+          },
+          "selected_pss_kib": 7947,
+          "stage2_s": 2.468835,
+          "stage2_to_target_s": 3.582,
+          "sysinit_s": 4.666,
+          "target_s": 6.051,
+          "used_kib": 240444,
+          "users": 58,
+          "trial": 3,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.405,
+          "eth1_starts": 1,
+          "forks": 1022,
+          "idle_forks": 1,
+          "idle_s": 10.01,
+          "idle_switches": 774,
+          "kernel": 91,
+          "probe_s": 5.68,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                690
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                138
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1621
+              ],
+              [
+                "s6-svscan",
+                503
+              ]
+            ]
+          },
+          "selected_pss_kib": 2952,
+          "stage2_s": 2.246677,
+          "stage2_to_target_s": 3.366,
+          "sysinit_s": 4.348,
+          "target_s": 5.613,
+          "used_kib": 233676,
+          "users": 55,
+          "trial": 3,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.276,
+          "eth1_starts": 1,
+          "forks": 1017,
+          "idle_forks": 1,
+          "idle_s": 10.01,
+          "idle_switches": 815,
+          "kernel": 93,
+          "probe_s": 5.56,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                687
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                139
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1561
+              ],
+              [
+                "s6-svscan",
+                507
+              ]
+            ]
+          },
+          "selected_pss_kib": 2894,
+          "stage2_s": 2.194031,
+          "stage2_to_target_s": 3.312,
+          "sysinit_s": 4.211,
+          "target_s": 5.506,
+          "used_kib": 228504,
+          "users": 55,
+          "trial": 4,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.572,
+          "eth1_starts": 3,
+          "forks": 1358,
+          "idle_forks": 6,
+          "idle_s": 10.01,
+          "idle_switches": 1294,
+          "kernel": 91,
+          "probe_s": 6.05,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2056
+              ],
+              [
+                "udevadm",
+                1156
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1705
+              ],
+              [
+                "unit-socket-wai",
+                135
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1185
+              ],
+              [
+                "s6-svscan",
+                499
+              ],
+              [
+                "sleep",
+                1128
+              ]
+            ]
+          },
+          "selected_pss_kib": 7864,
+          "stage2_s": 2.422077,
+          "stage2_to_target_s": 3.458,
+          "sysinit_s": 4.472,
+          "target_s": 5.88,
+          "used_kib": 244868,
+          "users": 58,
+          "trial": 4,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.666,
+          "eth1_starts": 3,
+          "forks": 1347,
+          "idle_forks": 6,
+          "idle_s": 10.01,
+          "idle_switches": 1241,
+          "kernel": 92,
+          "probe_s": 6.07,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2073
+              ],
+              [
+                "udevadm",
+                1192
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1712
+              ],
+              [
+                "unit-socket-wai",
+                144
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1147
+              ],
+              [
+                "s6-svscan",
+                507
+              ],
+              [
+                "sleep",
+                1121
+              ]
+            ]
+          },
+          "selected_pss_kib": 7896,
+          "stage2_s": 2.434165,
+          "stage2_to_target_s": 3.496,
+          "sysinit_s": 4.559,
+          "target_s": 5.93,
+          "used_kib": 248636,
+          "users": 58,
+          "trial": 5,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.539,
+          "eth1_starts": 1,
+          "forks": 1019,
+          "idle_forks": 1,
+          "idle_s": 10.01,
+          "idle_switches": 788,
+          "kernel": 92,
+          "probe_s": 5.79,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                690
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                142
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1572
+              ],
+              [
+                "s6-svscan",
+                507
+              ]
+            ]
+          },
+          "selected_pss_kib": 2911,
+          "stage2_s": 2.425465,
+          "stage2_to_target_s": 3.338,
+          "sysinit_s": 4.477,
+          "target_s": 5.763,
+          "used_kib": 235808,
+          "users": 55,
+          "trial": 5,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.41,
+          "eth1_starts": 1,
+          "forks": 1014,
+          "idle_forks": 1,
+          "idle_s": 10.0,
+          "idle_switches": 786,
+          "kernel": 91,
+          "probe_s": 5.72,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                695
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                140
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1558
+              ],
+              [
+                "s6-svscan",
+                502
+              ]
+            ]
+          },
+          "selected_pss_kib": 2895,
+          "stage2_s": 2.242716,
+          "stage2_to_target_s": 3.412,
+          "sysinit_s": 4.348,
+          "target_s": 5.655,
+          "used_kib": 228468,
+          "users": 55,
+          "trial": 6,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.49,
+          "eth1_starts": 3,
+          "forks": 1355,
+          "idle_forks": 6,
+          "idle_s": 10.01,
+          "idle_switches": 1464,
+          "kernel": 92,
+          "probe_s": 5.92,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2061
+              ],
+              [
+                "udevadm",
+                1188
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1731
+              ],
+              [
+                "unit-socket-wai",
+                139
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1146
+              ],
+              [
+                "s6-svscan",
+                503
+              ],
+              [
+                "sleep",
+                1144
+              ]
+            ]
+          },
+          "selected_pss_kib": 7912,
+          "stage2_s": 2.286273,
+          "stage2_to_target_s": 3.478,
+          "sysinit_s": 4.4,
+          "target_s": 5.764,
+          "used_kib": 239600,
+          "users": 58,
+          "trial": 6,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.689,
+          "eth1_starts": 3,
+          "forks": 1345,
+          "idle_forks": 6,
+          "idle_s": 10.01,
+          "idle_switches": 1262,
+          "kernel": 92,
+          "probe_s": 6.12,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2084
+              ],
+              [
+                "udevadm",
+                1185
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1742
+              ],
+              [
+                "unit-socket-wai",
+                138
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1128
+              ],
+              [
+                "s6-svscan",
+                505
+              ],
+              [
+                "sleep",
+                1130
+              ]
+            ]
+          },
+          "selected_pss_kib": 7912,
+          "stage2_s": 2.388176,
+          "stage2_to_target_s": 3.559,
+          "sysinit_s": 4.59,
+          "target_s": 5.947,
+          "used_kib": 244456,
+          "users": 58,
+          "trial": 7,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.308,
+          "eth1_starts": 1,
+          "forks": 1018,
+          "idle_forks": 1,
+          "idle_s": 10.01,
+          "idle_switches": 781,
+          "kernel": 90,
+          "probe_s": 5.58,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                683
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                143
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1566
+              ],
+              [
+                "s6-svscan",
+                506
+              ]
+            ]
+          },
+          "selected_pss_kib": 2898,
+          "stage2_s": 2.223695,
+          "stage2_to_target_s": 3.318,
+          "sysinit_s": 4.25,
+          "target_s": 5.542,
+          "used_kib": 236348,
+          "users": 55,
+          "trial": 7,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.428,
+          "eth1_starts": 1,
+          "forks": 1024,
+          "idle_forks": 1,
+          "idle_s": 10.01,
+          "idle_switches": 812,
+          "kernel": 91,
+          "probe_s": 5.7,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                690
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                141
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1581
+              ],
+              [
+                "s6-svscan",
+                507
+              ]
+            ]
+          },
+          "selected_pss_kib": 2919,
+          "stage2_s": 2.361383,
+          "stage2_to_target_s": 3.297,
+          "sysinit_s": 4.364,
+          "target_s": 5.658,
+          "used_kib": 232108,
+          "users": 55,
+          "trial": 8,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.66,
+          "eth1_starts": 3,
+          "forks": 1353,
+          "idle_forks": 6,
+          "idle_s": 10.01,
+          "idle_switches": 1471,
+          "kernel": 92,
+          "probe_s": 6.06,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                2088
+              ],
+              [
+                "udevadm",
+                1185
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1739
+              ],
+              [
+                "unit-socket-wai",
+                135
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1135
+              ],
+              [
+                "s6-svscan",
+                508
+              ],
+              [
+                "sleep",
+                1089
+              ]
+            ]
+          },
+          "selected_pss_kib": 7879,
+          "stage2_s": 2.475823,
+          "stage2_to_target_s": 3.467,
+          "sysinit_s": 4.573,
+          "target_s": 5.943,
+          "used_kib": 247292,
+          "users": 58,
+          "trial": 8,
+          "version": "before"
+        }
+      ]
+    },
+    "main12": {
+      "init": "dinit",
+      "network": "dhcp",
+      "baseline": "GitHub main",
+      "nixpkgs": {
+        "branch": "nixos-26.11",
+        "release": "26.11",
+        "rev": "dd3cfcafd3168dacca0c76edcb40f60247041ade",
+        "sha256": "sha256-T8KUB70oTLD9fjeCP0yS2gNVD4FiVTParnFUtZy42oI="
+      },
+      "pairs": 6,
+      "metadata": {
+        "before": {
+          "closureSize": 1246628600,
+          "narHash": "sha256-ipC9e6K3IdIEBGXH2tUFwV8BMMRZJzjxTqO9WSyLI90=",
+          "narSize": 19784,
+          "system": "/nix/store/d8ffjjx6fjf6x1mhsny1jzp1mz7is7vc-nixith-system-machine-test",
+          "closurePaths": 593,
+          "programs": [
+            "/nix/store/0af214zdv2clkm8ngm373v2yh907mm9b-dinit-database",
+            "/nix/store/fx33ampv13q6qgcfhh4xkiv13747w9hm-user-manager",
+            "/nix/store/qjbk679b7q189hjz3171ihqw3kvcnncp-systemctl",
+            "/nix/store/swli2rl45x4qiaqylqz9f7r4z2wz66z3-unit-tools-0.1.0",
+            "/nix/store/v1f41sinv6shdzpx5dxhshm3i8kk3jd6-unit-runtime"
+          ],
+          "kernel": "/nix/store/150572f9hbcd2c30wnqlhs8cmbqjz0af-linux-6.18.66/bzImage",
+          "initrd": "/nix/store/mbls2q9spr2pd8dy66qwpj954d6yx776-initrd-linux-6.18.66/initrd"
+        },
+        "after": {
+          "closureSize": 1246927904,
+          "narHash": "sha256-y3p0NIFgCMDRnLFN/E8N38OK72ODmYqmS/r/WsxRBuQ=",
+          "narSize": 19784,
+          "system": "/nix/store/a56vpffggdqzwh674mg9wxv2iv1ld28y-nixith-system-machine-test",
+          "closurePaths": 594,
+          "programs": [
+            "/nix/store/dzwbsf32aiadxgjnc8maj5bbn2whl0i8-unit-runtime",
+            "/nix/store/fw1n94nic7xkymb23ksbah0z6n9my11k-user-manager",
+            "/nix/store/qxkhcfjwwrwivl8casbzpfpfn1c9m7p1-unit-tools-0.1.0",
+            "/nix/store/w7svk7kswv91zxjx9c23mdqxbsaqhqj5-dinit-database",
+            "/nix/store/ynh4nky9s59czkw84rikpls81hjib122-systemctl"
+          ],
+          "kernel": "/nix/store/150572f9hbcd2c30wnqlhs8cmbqjz0af-linux-6.18.66/bzImage",
+          "initrd": "/nix/store/g5lc1gxdvi4lay7lzm3yf89303zwf20z-initrd-linux-6.18.66/initrd"
+        }
+      },
+      "summary": {
+        "basic_s": {
+          "before": 4.9205,
+          "after": 4.5565,
+          "median_paired_change": -0.421,
+          "lower": 5,
+          "equal": 0,
+          "before_min": 4.614,
+          "before_max": 5.045,
+          "after_min": 4.288,
+          "after_max": 4.637
+        },
+        "dhcp_ready_s": {
+          "before": 12.3495,
+          "after": 11.494,
+          "median_paired_change": -1.1485,
+          "lower": 6,
+          "equal": 0,
+          "before_min": 11.475,
+          "before_max": 13.132,
+          "after_min": 10.365,
+          "after_max": 11.946
+        },
+        "dhcp_start_s": {
+          "before": 5.3315,
+          "after": 4.8075,
+          "median_paired_change": -0.5735,
+          "lower": 6,
+          "equal": 0,
+          "before_min": 4.982,
+          "before_max": 5.45,
+          "after_min": 4.535,
+          "after_max": 4.881
+        },
+        "dhcp_wait_s": {
+          "before": 7.1335,
+          "after": 6.6865,
+          "median_paired_change": -0.433,
+          "lower": 5,
+          "equal": 0,
+          "before_min": 6.182,
+          "before_max": 7.762,
+          "after_min": 5.668,
+          "after_max": 7.41
+        },
+        "eth1_starts": {
+          "before": 3.0,
+          "after": 1.0,
+          "median_paired_change": -2.0,
+          "lower": 6,
+          "equal": 0,
+          "before_min": 3,
+          "before_max": 3,
+          "after_min": 1,
+          "after_max": 1
+        },
+        "forks": {
+          "before": 1972.0,
+          "after": 1251.0,
+          "median_paired_change": -728.0,
+          "lower": 6,
+          "equal": 0,
+          "before_min": 1936,
+          "before_max": 2020,
+          "after_min": 1230,
+          "after_max": 1259
+        },
+        "idle_forks": {
+          "before": 10.0,
+          "after": 4.0,
+          "median_paired_change": -6.0,
+          "lower": 6,
+          "equal": 0,
+          "before_min": 9,
+          "before_max": 10,
+          "after_min": 4,
+          "after_max": 4
+        },
+        "idle_s": {
+          "before": 10.01,
+          "after": 10.01,
+          "median_paired_change": 0.0,
+          "lower": 1,
+          "equal": 4,
+          "before_min": 10.0,
+          "before_max": 10.01,
+          "after_min": 10.0,
+          "after_max": 10.01
+        },
+        "idle_switches": {
+          "before": 1568.0,
+          "after": 1085.0,
+          "median_paired_change": -451.5,
+          "lower": 6,
+          "equal": 0,
+          "before_min": 1435,
+          "before_max": 1839,
+          "after_min": 1056,
+          "after_max": 1128
+        },
+        "kernel": {
+          "before": 89.0,
+          "after": 89.5,
+          "median_paired_change": 0.0,
+          "lower": 2,
+          "equal": 2,
+          "before_min": 88,
+          "before_max": 91,
+          "after_min": 88,
+          "after_max": 91
+        },
+        "probe_s": {
+          "before": 13.005,
+          "after": 12.225,
+          "median_paired_change": -0.795,
+          "lower": 6,
+          "equal": 0,
+          "before_min": 11.85,
+          "before_max": 14.16,
+          "after_min": 11.04,
+          "after_max": 13.0
+        },
+        "selected_pss_kib": {
+          "before": 6783.5,
+          "after": 2720.5,
+          "median_paired_change": -4057.0,
+          "lower": 6,
+          "equal": 0,
+          "before_min": 6738,
+          "before_max": 6855,
+          "after_min": 2697,
+          "after_max": 2751
+        },
+        "stage2_s": {
+          "before": 2.422406,
+          "after": 2.3269,
+          "median_paired_change": -0.096166,
+          "lower": 6,
+          "equal": 0,
+          "before_min": 2.356679,
+          "before_max": 2.541555,
+          "after_min": 2.211516,
+          "after_max": 2.445815
+        },
+        "stage2_to_dhcp_s": {
+          "before": 2.9075,
+          "after": 2.4455,
+          "median_paired_change": -0.485,
+          "lower": 6,
+          "equal": 0,
+          "before_min": 2.625,
+          "before_max": 2.957,
+          "after_min": 2.323,
+          "after_max": 2.54
+        },
+        "stage2_to_target_s": {
+          "before": 9.912,
+          "after": 9.1695,
+          "median_paired_change": -1.007,
+          "lower": 6,
+          "equal": 0,
+          "before_min": 9.114,
+          "before_max": 10.73,
+          "after_min": 8.084,
+          "after_max": 9.746
+        },
+        "sysinit_s": {
+          "before": 4.8115,
+          "after": 4.4945,
+          "median_paired_change": -0.362,
+          "lower": 5,
+          "equal": 0,
+          "before_min": 4.494,
+          "before_max": 4.943,
+          "after_min": 4.227,
+          "after_max": 4.576
+        },
+        "target_s": {
+          "before": 12.3615,
+          "after": 11.5015,
+          "median_paired_change": -1.156,
+          "lower": 6,
+          "equal": 0,
+          "before_min": 11.5,
+          "before_max": 13.143,
+          "after_min": 10.373,
+          "after_max": 11.958
+        },
+        "used_kib": {
+          "before": 253320.0,
+          "after": 244726.0,
+          "median_paired_change": -8068.0,
+          "lower": 6,
+          "equal": 0,
+          "before_min": 249160,
+          "before_max": 255612,
+          "after_min": 241260,
+          "after_max": 249288
+        },
+        "users": {
+          "before": 69.0,
+          "after": 59.5,
+          "median_paired_change": -9.5,
+          "lower": 6,
+          "equal": 0,
+          "before_min": 69,
+          "before_max": 69,
+          "after_min": 59,
+          "after_max": 60
+        }
+      },
+      "observations": [
+        {
+          "basic_s": 4.901,
+          "dhcp_ready_s": 11.475,
+          "dhcp_start_s": 5.293,
+          "dhcp_wait_s": 6.182,
+          "eth1_starts": 3,
+          "forks": 1936,
+          "idle_forks": 9,
+          "idle_s": 10.01,
+          "idle_switches": 1512,
+          "kernel": 88,
+          "probe_s": 11.85,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                1837
+              ],
+              [
+                "udevadm",
+                1208
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1488
+              ],
+              [
+                "unit-socket-wai",
+                139
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                917
+              ],
+              [
+                "s6-svscan",
+                500
+              ],
+              [
+                "sleep",
+                766
+              ]
+            ]
+          },
+          "selected_pss_kib": 6855,
+          "stage2_s": 2.386038,
+          "stage2_to_dhcp_s": 2.907,
+          "stage2_to_target_s": 9.114,
+          "sysinit_s": 4.8,
+          "target_s": 11.5,
+          "used_kib": 255612,
+          "users": 69,
+          "trial": 1,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.44,
+          "dhcp_ready_s": 10.365,
+          "dhcp_start_s": 4.697,
+          "dhcp_wait_s": 5.668,
+          "eth1_starts": 1,
+          "forks": 1237,
+          "idle_forks": 4,
+          "idle_s": 10.01,
+          "idle_switches": 1056,
+          "kernel": 91,
+          "probe_s": 11.04,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                542
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                139
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1539
+              ],
+              [
+                "s6-svscan",
+                500
+              ]
+            ]
+          },
+          "selected_pss_kib": 2720,
+          "stage2_s": 2.289446,
+          "stage2_to_dhcp_s": 2.408,
+          "stage2_to_target_s": 8.084,
+          "sysinit_s": 4.373,
+          "target_s": 10.373,
+          "used_kib": 245644,
+          "users": 60,
+          "trial": 1,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.621,
+          "dhcp_ready_s": 11.946,
+          "dhcp_start_s": 4.865,
+          "dhcp_wait_s": 7.081,
+          "eth1_starts": 1,
+          "forks": 1251,
+          "idle_forks": 4,
+          "idle_s": 10.01,
+          "idle_switches": 1080,
+          "kernel": 90,
+          "probe_s": 12.28,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                532
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                138
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1579
+              ],
+              [
+                "s6-svscan",
+                502
+              ]
+            ]
+          },
+          "selected_pss_kib": 2751,
+          "stage2_s": 2.445815,
+          "stage2_to_dhcp_s": 2.419,
+          "stage2_to_target_s": 9.507,
+          "sysinit_s": 4.557,
+          "target_s": 11.953,
+          "used_kib": 241260,
+          "users": 59,
+          "trial": 2,
+          "version": "after"
+        },
+        {
+          "basic_s": 5.045,
+          "dhcp_ready_s": 12.406,
+          "dhcp_start_s": 5.45,
+          "dhcp_wait_s": 6.956,
+          "eth1_starts": 3,
+          "forks": 1995,
+          "idle_forks": 10,
+          "idle_s": 10.01,
+          "idle_switches": 1570,
+          "kernel": 89,
+          "probe_s": 13.04,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                1852
+              ],
+              [
+                "udevadm",
+                1204
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1464
+              ],
+              [
+                "unit-socket-wai",
+                134
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                918
+              ],
+              [
+                "s6-svscan",
+                503
+              ],
+              [
+                "sleep",
+                663
+              ]
+            ]
+          },
+          "selected_pss_kib": 6738,
+          "stage2_s": 2.541555,
+          "stage2_to_dhcp_s": 2.908,
+          "stage2_to_target_s": 9.872,
+          "sysinit_s": 4.943,
+          "target_s": 12.414,
+          "used_kib": 250684,
+          "users": 69,
+          "trial": 2,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.614,
+          "dhcp_ready_s": 12.293,
+          "dhcp_start_s": 4.982,
+          "dhcp_wait_s": 7.311,
+          "eth1_starts": 3,
+          "forks": 1966,
+          "idle_forks": 10,
+          "idle_s": 10.01,
+          "idle_switches": 1839,
+          "kernel": 89,
+          "probe_s": 12.63,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                1850
+              ],
+              [
+                "udevadm",
+                1188
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1491
+              ],
+              [
+                "unit-socket-wai",
+                139
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                906
+              ],
+              [
+                "s6-svscan",
+                493
+              ],
+              [
+                "sleep",
+                737
+              ]
+            ]
+          },
+          "selected_pss_kib": 6804,
+          "stage2_s": 2.356679,
+          "stage2_to_dhcp_s": 2.625,
+          "stage2_to_target_s": 9.952,
+          "sysinit_s": 4.494,
+          "target_s": 12.309,
+          "used_kib": 255112,
+          "users": 69,
+          "trial": 3,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.637,
+          "dhcp_ready_s": 10.563,
+          "dhcp_start_s": 4.881,
+          "dhcp_wait_s": 5.682,
+          "eth1_starts": 1,
+          "forks": 1230,
+          "idle_forks": 4,
+          "idle_s": 10.01,
+          "idle_switches": 1063,
+          "kernel": 89,
+          "probe_s": 11.23,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                532
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                137
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1531
+              ],
+              [
+                "s6-svscan",
+                498
+              ]
+            ]
+          },
+          "selected_pss_kib": 2698,
+          "stage2_s": 2.341165,
+          "stage2_to_dhcp_s": 2.54,
+          "stage2_to_target_s": 8.228,
+          "sysinit_s": 4.576,
+          "target_s": 10.569,
+          "used_kib": 247320,
+          "users": 60,
+          "trial": 3,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.288,
+          "dhcp_ready_s": 11.945,
+          "dhcp_start_s": 4.535,
+          "dhcp_wait_s": 7.41,
+          "eth1_starts": 1,
+          "forks": 1259,
+          "idle_forks": 4,
+          "idle_s": 10.01,
+          "idle_switches": 1090,
+          "kernel": 88,
+          "probe_s": 13.0,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                531
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                137
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1550
+              ],
+              [
+                "s6-svscan",
+                503
+              ]
+            ]
+          },
+          "selected_pss_kib": 2721,
+          "stage2_s": 2.211516,
+          "stage2_to_dhcp_s": 2.323,
+          "stage2_to_target_s": 9.746,
+          "sysinit_s": 4.227,
+          "target_s": 11.958,
+          "used_kib": 243808,
+          "users": 60,
+          "trial": 4,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.94,
+          "dhcp_ready_s": 13.132,
+          "dhcp_start_s": 5.37,
+          "dhcp_wait_s": 7.762,
+          "eth1_starts": 3,
+          "forks": 2020,
+          "idle_forks": 9,
+          "idle_s": 10.0,
+          "idle_switches": 1435,
+          "kernel": 90,
+          "probe_s": 14.16,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                1863
+              ],
+              [
+                "udevadm",
+                1182
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1468
+              ],
+              [
+                "unit-socket-wai",
+                134
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                913
+              ],
+              [
+                "s6-svscan",
+                500
+              ],
+              [
+                "sleep",
+                723
+              ]
+            ]
+          },
+          "selected_pss_kib": 6783,
+          "stage2_s": 2.412864,
+          "stage2_to_dhcp_s": 2.957,
+          "stage2_to_target_s": 10.73,
+          "sysinit_s": 4.823,
+          "target_s": 13.143,
+          "used_kib": 252152,
+          "users": 69,
+          "trial": 4,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.98,
+          "dhcp_ready_s": 12.754,
+          "dhcp_start_s": 5.385,
+          "dhcp_wait_s": 7.369,
+          "eth1_starts": 3,
+          "forks": 1978,
+          "idle_forks": 10,
+          "idle_s": 10.01,
+          "idle_switches": 1566,
+          "kernel": 91,
+          "probe_s": 13.02,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                1848
+              ],
+              [
+                "udevadm",
+                1192
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1478
+              ],
+              [
+                "unit-socket-wai",
+                135
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                909
+              ],
+              [
+                "s6-svscan",
+                498
+              ],
+              [
+                "sleep",
+                724
+              ]
+            ]
+          },
+          "selected_pss_kib": 6784,
+          "stage2_s": 2.431948,
+          "stage2_to_dhcp_s": 2.953,
+          "stage2_to_target_s": 10.332,
+          "sysinit_s": 4.837,
+          "target_s": 12.764,
+          "used_kib": 249160,
+          "users": 69,
+          "trial": 5,
+          "version": "before"
+        },
+        {
+          "basic_s": 4.562,
+          "dhcp_ready_s": 11.451,
+          "dhcp_start_s": 4.823,
+          "dhcp_wait_s": 6.628,
+          "eth1_starts": 1,
+          "forks": 1258,
+          "idle_forks": 4,
+          "idle_s": 10.01,
+          "idle_switches": 1121,
+          "kernel": 90,
+          "probe_s": 12.24,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                542
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                137
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1552
+              ],
+              [
+                "s6-svscan",
+                501
+              ]
+            ]
+          },
+          "selected_pss_kib": 2732,
+          "stage2_s": 2.350906,
+          "stage2_to_dhcp_s": 2.472,
+          "stage2_to_target_s": 9.107,
+          "sysinit_s": 4.499,
+          "target_s": 11.458,
+          "used_kib": 242304,
+          "users": 59,
+          "trial": 5,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.551,
+          "dhcp_ready_s": 11.537,
+          "dhcp_start_s": 4.792,
+          "dhcp_wait_s": 6.745,
+          "eth1_starts": 1,
+          "forks": 1251,
+          "idle_forks": 4,
+          "idle_s": 10.0,
+          "idle_switches": 1128,
+          "kernel": 89,
+          "probe_s": 12.21,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-device-wat",
+                538
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-socket-wai",
+                131
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                1526
+              ],
+              [
+                "s6-svscan",
+                502
+              ]
+            ]
+          },
+          "selected_pss_kib": 2697,
+          "stage2_s": 2.312636,
+          "stage2_to_dhcp_s": 2.479,
+          "stage2_to_target_s": 9.232,
+          "sysinit_s": 4.49,
+          "target_s": 11.545,
+          "used_kib": 249288,
+          "users": 59,
+          "trial": 6,
+          "version": "after"
+        },
+        {
+          "basic_s": 4.847,
+          "dhcp_ready_s": 11.98,
+          "dhcp_start_s": 5.214,
+          "dhcp_wait_s": 6.766,
+          "eth1_starts": 3,
+          "forks": 1958,
+          "idle_forks": 10,
+          "idle_s": 10.01,
+          "idle_switches": 1575,
+          "kernel": 89,
+          "probe_s": 12.99,
+          "processes": {
+            "device-watch": [
+              [
+                "unit-runtime",
+                1847
+              ],
+              [
+                "udevadm",
+                1165
+              ]
+            ],
+            "nix-daemon.socket-activate": [
+              [
+                "unit-runtime",
+                1470
+              ],
+              [
+                "unit-socket-wai",
+                129
+              ]
+            ],
+            "user-managers": [
+              [
+                "user-manager",
+                937
+              ],
+              [
+                "s6-svscan",
+                502
+              ],
+              [
+                "sleep",
+                695
+              ]
+            ]
+          },
+          "selected_pss_kib": 6745,
+          "stage2_s": 2.445045,
+          "stage2_to_dhcp_s": 2.769,
+          "stage2_to_target_s": 9.55,
+          "sysinit_s": 4.709,
+          "target_s": 11.995,
+          "used_kib": 254488,
+          "users": 69,
+          "trial": 6,
+          "version": "before"
+        }
+      ]
+    }
+  },
+  "systemctl": {
+    "dinit": {
+      "identical": 153,
+      "observations": {
+        "target": {
+          "batch": 10,
+          "before_us": [
+            234923,
+            226812,
+            233188,
+            244674,
+            245730,
+            228287
+          ],
+          "after_us": [
+            160013,
+            154761,
+            160746,
+            168837,
+            171897,
+            154909
+          ],
+          "ms_per_invocation": {
+            "before": 23.40555,
+            "after": 16.03795,
+            "median_paired_change": -7.36055,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 22.6812,
+            "before_max": 24.573,
+            "after_min": 15.4761,
+            "after_max": 17.1897
+          }
+        },
+        "service": {
+          "batch": 10,
+          "before_us": [
+            246951,
+            250213,
+            252048,
+            272485,
+            261080,
+            246840
+          ],
+          "after_us": [
+            83923,
+            83803,
+            81684,
+            83766,
+            89896,
+            85621
+          ],
+          "ms_per_invocation": {
+            "before": 25.11305,
+            "after": 8.3863,
+            "median_paired_change": -16.8387,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 24.684,
+            "before_max": 27.2485,
+            "after_min": 8.1684,
+            "after_max": 8.9896
+          }
+        },
+        "pid": {
+          "batch": 10,
+          "before_us": [
+            242898,
+            250199,
+            252315,
+            259844,
+            250745,
+            249957
+          ],
+          "after_us": [
+            84466,
+            83702,
+            87546,
+            90769,
+            88811,
+            81154
+          ],
+          "ms_per_invocation": {
+            "before": 25.0472,
+            "after": 8.6006,
+            "median_paired_change": -16.5633,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 24.2898,
+            "before_max": 25.9844,
+            "after_min": 8.1154,
+            "after_max": 9.0769
+          }
+        },
+        "quiet": {
+          "batch": 10,
+          "before_us": [
+            249491,
+            249098,
+            264092,
+            257084,
+            260122,
+            260167
+          ],
+          "after_us": [
+            87393,
+            81136,
+            83706,
+            87034,
+            83636,
+            84230
+          ],
+          "ms_per_invocation": {
+            "before": 25.8603,
+            "after": 8.3968,
+            "median_paired_change": -17.29935,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 24.9098,
+            "before_max": 26.4092,
+            "after_min": 8.1136,
+            "after_max": 8.7393
+          }
+        },
+        "list-units": {
+          "batch": 1,
+          "before_us": [
+            664083,
+            685712,
+            702738,
+            692542,
+            670723,
+            668207
+          ],
+          "after_us": [
+            81537,
+            86759,
+            91074,
+            88531,
+            86895,
+            84211
+          ],
+          "ms_per_invocation": {
+            "before": 678.2175,
+            "after": 86.827,
+            "median_paired_change": -591.4745,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 664.083,
+            "before_max": 702.738,
+            "after_min": 81.537,
+            "after_max": 91.074
+          }
+        },
+        "list-unit-files": {
+          "batch": 1,
+          "before_us": [
+            95004,
+            98230,
+            94984,
+            97913,
+            109361,
+            94453
+          ],
+          "after_us": [
+            16971,
+            16825,
+            18882,
+            20471,
+            18277,
+            18226
+          ],
+          "ms_per_invocation": {
+            "before": 96.4585,
+            "after": 18.2515,
+            "median_paired_change": -77.7375,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 94.453,
+            "before_max": 109.361,
+            "after_min": 16.825,
+            "after_max": 20.471
+          }
+        }
+      }
+    },
+    "ninit": {
+      "identical": 153,
+      "observations": {
+        "target": {
+          "batch": 10,
+          "before_us": [
+            60885,
+            62083,
+            59020,
+            60884,
+            63769,
+            65115
+          ],
+          "after_us": [
+            24162,
+            25682,
+            23102,
+            23850,
+            24515,
+            24605
+          ],
+          "ms_per_invocation": {
+            "before": 6.1484,
+            "after": 2.43385,
+            "median_paired_change": -3.68785,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 5.902,
+            "before_max": 6.5115,
+            "after_min": 2.3102,
+            "after_max": 2.5682
+          }
+        },
+        "service": {
+          "batch": 10,
+          "before_us": [
+            62961,
+            57530,
+            63547,
+            58891,
+            59960,
+            57339
+          ],
+          "after_us": [
+            20777,
+            20657,
+            20180,
+            21534,
+            22176,
+            23461
+          ],
+          "ms_per_invocation": {
+            "before": 5.94255,
+            "after": 2.11555,
+            "median_paired_change": -3.75705,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 5.7339,
+            "before_max": 6.3547,
+            "after_min": 2.018,
+            "after_max": 2.3461
+          }
+        },
+        "pid": {
+          "batch": 10,
+          "before_us": [
+            56981,
+            60495,
+            65011,
+            61357,
+            63152,
+            65023
+          ],
+          "after_us": [
+            22571,
+            22937,
+            21635,
+            23627,
+            22716,
+            19866
+          ],
+          "ms_per_invocation": {
+            "before": 6.22545,
+            "after": 2.26435,
+            "median_paired_change": -3.9083,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 5.6981,
+            "before_max": 6.5023,
+            "after_min": 1.9866,
+            "after_max": 2.3627
+          }
+        },
+        "quiet": {
+          "batch": 10,
+          "before_us": [
+            62376,
+            66753,
+            64418,
+            65488,
+            68104,
+            61871
+          ],
+          "after_us": [
+            22748,
+            21584,
+            22977,
+            21915,
+            22206,
+            21147
+          ],
+          "ms_per_invocation": {
+            "before": 6.4953,
+            "after": 2.20605,
+            "median_paired_change": -4.2507,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 6.1871,
+            "before_max": 6.8104,
+            "after_min": 2.1147,
+            "after_max": 2.2977
+          }
+        },
+        "list-units": {
+          "batch": 1,
+          "before_us": [
+            732738,
+            707178,
+            698105,
+            714660,
+            717930,
+            686215
+          ],
+          "after_us": [
+            88149,
+            85319,
+            92331,
+            85042,
+            87970,
+            96728
+          ],
+          "ms_per_invocation": {
+            "before": 710.919,
+            "after": 88.0595,
+            "median_paired_change": -625.7385,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 686.215,
+            "before_max": 732.738,
+            "after_min": 85.042,
+            "after_max": 96.728
+          }
+        },
+        "list-unit-files": {
+          "batch": 1,
+          "before_us": [
+            101065,
+            103857,
+            102274,
+            104698,
+            104176,
+            104167
+          ],
+          "after_us": [
+            20143,
+            20549,
+            17481,
+            18411,
+            19578,
+            18971
+          ],
+          "ms_per_invocation": {
+            "before": 104.012,
+            "after": 19.2745,
+            "median_paired_change": -84.6955,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 101.065,
+            "before_max": 104.698,
+            "after_min": 17.481,
+            "after_max": 20.549
+          }
+        }
+      }
+    },
+    "s6": {
+      "identical": 153,
+      "observations": {
+        "target": {
+          "batch": 10,
+          "before_us": [
+            212512,
+            216812,
+            228614,
+            206719,
+            203216,
+            213543
+          ],
+          "after_us": [
+            137315,
+            135095,
+            131310,
+            127138,
+            135663,
+            126999
+          ],
+          "ms_per_invocation": {
+            "before": 21.30275,
+            "after": 13.32025,
+            "median_paired_change": -8.0649,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 20.3216,
+            "before_max": 22.8614,
+            "after_min": 12.6999,
+            "after_max": 13.7315
+          }
+        },
+        "service": {
+          "batch": 10,
+          "before_us": [
+            244246,
+            242909,
+            226306,
+            224821,
+            220439,
+            231313
+          ],
+          "after_us": [
+            109754,
+            114631,
+            108964,
+            108851,
+            109302,
+            113470
+          ],
+          "ms_per_invocation": {
+            "before": 22.88095,
+            "after": 10.9528,
+            "median_paired_change": -11.75925,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 22.0439,
+            "before_max": 24.4246,
+            "after_min": 10.8851,
+            "after_max": 11.4631
+          }
+        },
+        "pid": {
+          "batch": 10,
+          "before_us": [
+            242031,
+            245549,
+            232048,
+            230983,
+            233973,
+            249123
+          ],
+          "after_us": [
+            114039,
+            108916,
+            109240,
+            100553,
+            105738,
+            108886
+          ],
+          "ms_per_invocation": {
+            "before": 23.8002,
+            "after": 10.8901,
+            "median_paired_change": -12.93325,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 23.0983,
+            "before_max": 24.9123,
+            "after_min": 10.0553,
+            "after_max": 11.4039
+          }
+        },
+        "quiet": {
+          "batch": 10,
+          "before_us": [
+            234764,
+            237623,
+            223849,
+            218586,
+            228333,
+            234127
+          ],
+          "after_us": [
+            112268,
+            112574,
+            102875,
+            103872,
+            116916,
+            104673
+          ],
+          "ms_per_invocation": {
+            "before": 23.123,
+            "after": 10.84705,
+            "median_paired_change": -12.1735,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 21.8586,
+            "before_max": 23.7623,
+            "after_min": 10.2875,
+            "after_max": 11.6916
+          }
+        },
+        "list-units": {
+          "batch": 1,
+          "before_us": [
+            708927,
+            752380,
+            678721,
+            658227,
+            686862,
+            700925
+          ],
+          "after_us": [
+            155069,
+            154827,
+            138769,
+            140673,
+            145112,
+            145916
+          ],
+          "ms_per_invocation": {
+            "before": 693.8935,
+            "after": 145.514,
+            "median_paired_change": -547.804,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 658.227,
+            "before_max": 752.38,
+            "after_min": 138.769,
+            "after_max": 155.069
+          }
+        },
+        "list-unit-files": {
+          "batch": 1,
+          "before_us": [
+            96327,
+            109985,
+            96890,
+            97402,
+            100582,
+            103091
+          ],
+          "after_us": [
+            16673,
+            16870,
+            15885,
+            15976,
+            16241,
+            16987
+          ],
+          "ms_per_invocation": {
+            "before": 98.992,
+            "after": 16.457,
+            "median_paired_change": -82.8835,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 96.327,
+            "before_max": 109.985,
+            "after_min": 15.885,
+            "after_max": 16.987
+          }
+        }
+      }
+    },
+    "runit": {
+      "identical": 153,
+      "observations": {
+        "target": {
+          "batch": 10,
+          "before_us": [
+            215734,
+            221172,
+            222510,
+            211290,
+            211486,
+            214831
+          ],
+          "after_us": [
+            149801,
+            147775,
+            144282,
+            134988,
+            140892,
+            136350
+          ],
+          "ms_per_invocation": {
+            "before": 21.52825,
+            "after": 14.2587,
+            "median_paired_change": -7.48495,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 21.129,
+            "before_max": 22.251,
+            "after_min": 13.4988,
+            "after_max": 14.9801
+          }
+        },
+        "service": {
+          "batch": 10,
+          "before_us": [
+            235426,
+            244004,
+            253844,
+            229570,
+            234238,
+            240496
+          ],
+          "after_us": [
+            90282,
+            92520,
+            83862,
+            80285,
+            84555,
+            79403
+          ],
+          "ms_per_invocation": {
+            "before": 23.7961,
+            "after": 8.42085,
+            "median_paired_change": -15.05835,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 22.957,
+            "before_max": 25.3844,
+            "after_min": 7.9403,
+            "after_max": 9.252
+          }
+        },
+        "pid": {
+          "batch": 10,
+          "before_us": [
+            227102,
+            245085,
+            242268,
+            225718,
+            228215,
+            240756
+          ],
+          "after_us": [
+            85185,
+            84523,
+            89031,
+            81468,
+            78990,
+            83368
+          ],
+          "ms_per_invocation": {
+            "before": 23.44855,
+            "after": 8.39455,
+            "median_paired_change": -15.1231,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 22.5718,
+            "before_max": 24.5085,
+            "after_min": 7.899,
+            "after_max": 8.9031
+          }
+        },
+        "quiet": {
+          "batch": 10,
+          "before_us": [
+            230033,
+            244719,
+            246835,
+            230957,
+            224793,
+            240376
+          ],
+          "after_us": [
+            84151,
+            84510,
+            85065,
+            76784,
+            81357,
+            79612
+          ],
+          "ms_per_invocation": {
+            "before": 23.56665,
+            "after": 8.2754,
+            "median_paired_change": -15.7191,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 22.4793,
+            "before_max": 24.6835,
+            "after_min": 7.6784,
+            "after_max": 8.5065
+          }
+        },
+        "list-units": {
+          "batch": 1,
+          "before_us": [
+            685466,
+            705361,
+            715894,
+            654303,
+            655128,
+            695690
+          ],
+          "after_us": [
+            92423,
+            97698,
+            93002,
+            90851,
+            91644,
+            92700
+          ],
+          "ms_per_invocation": {
+            "before": 690.578,
+            "after": 92.5615,
+            "median_paired_change": -598.0165,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 654.303,
+            "before_max": 715.894,
+            "after_min": 90.851,
+            "after_max": 97.698
+          }
+        },
+        "list-unit-files": {
+          "batch": 1,
+          "before_us": [
+            102810,
+            95164,
+            100098,
+            94586,
+            94607,
+            91141
+          ],
+          "after_us": [
+            17505,
+            16241,
+            16404,
+            15532,
+            18087,
+            18124
+          ],
+          "ms_per_invocation": {
+            "before": 94.8855,
+            "after": 16.9545,
+            "median_paired_change": -78.9885,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 91.141,
+            "before_max": 102.81,
+            "after_min": 15.532,
+            "after_max": 18.124
+          }
+        }
+      }
+    },
+    "openrc": {
+      "identical": 153,
+      "observations": {
+        "target": {
+          "batch": 10,
+          "before_us": [
+            281996,
+            286478,
+            287059,
+            275471,
+            281232,
+            299023
+          ],
+          "after_us": [
+            208923,
+            216272,
+            215437,
+            210873,
+            203897,
+            204535
+          ],
+          "ms_per_invocation": {
+            "before": 28.4237,
+            "after": 20.9898,
+            "median_paired_change": -7.23475,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 27.5471,
+            "before_max": 29.9023,
+            "after_min": 20.3897,
+            "after_max": 21.6272
+          }
+        },
+        "service": {
+          "batch": 10,
+          "before_us": [
+            302083,
+            312186,
+            319453,
+            292548,
+            303417,
+            317502
+          ],
+          "after_us": [
+            84579,
+            86650,
+            92268,
+            89931,
+            84680,
+            83362
+          ],
+          "ms_per_invocation": {
+            "before": 30.78015,
+            "after": 8.5665,
+            "median_paired_change": -22.21365,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 29.2548,
+            "before_max": 31.9453,
+            "after_min": 8.3362,
+            "after_max": 9.2268
+          }
+        },
+        "pid": {
+          "batch": 10,
+          "before_us": [
+            293230,
+            308825,
+            304700,
+            294155,
+            295998,
+            307243
+          ],
+          "after_us": [
+            85322,
+            82657,
+            87704,
+            90367,
+            81594,
+            77638
+          ],
+          "ms_per_invocation": {
+            "before": 30.0349,
+            "after": 8.39895,
+            "median_paired_change": -21.57,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 29.323,
+            "before_max": 30.8825,
+            "after_min": 7.7638,
+            "after_max": 9.0367
+          }
+        },
+        "quiet": {
+          "batch": 10,
+          "before_us": [
+            296257,
+            318701,
+            310294,
+            293218,
+            296789,
+            313398
+          ],
+          "after_us": [
+            80238,
+            82103,
+            87059,
+            85045,
+            82511,
+            80076
+          ],
+          "ms_per_invocation": {
+            "before": 30.35415,
+            "after": 8.2307,
+            "median_paired_change": -21.9627,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 29.3218,
+            "before_max": 31.8701,
+            "after_min": 8.0076,
+            "after_max": 8.7059
+          }
+        },
+        "list-units": {
+          "batch": 1,
+          "before_us": [
+            722033,
+            708229,
+            699829,
+            678970,
+            661627,
+            714409
+          ],
+          "after_us": [
+            93170,
+            89600,
+            90538,
+            91997,
+            90859,
+            95258
+          ],
+          "ms_per_invocation": {
+            "before": 704.029,
+            "after": 91.428,
+            "median_paired_change": -613.96,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 661.627,
+            "before_max": 722.033,
+            "after_min": 89.6,
+            "after_max": 95.258
+          }
+        },
+        "list-unit-files": {
+          "batch": 1,
+          "before_us": [
+            92645,
+            94120,
+            92498,
+            91501,
+            98322,
+            100293
+          ],
+          "after_us": [
+            19337,
+            19568,
+            17257,
+            18234,
+            16688,
+            17126
+          ],
+          "ms_per_invocation": {
+            "before": 93.3825,
+            "after": 17.7455,
+            "median_paired_change": -74.8965,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 91.501,
+            "before_max": 100.293,
+            "after_min": 16.688,
+            "after_max": 19.568
+          }
+        }
+      }
+    },
+    "finit": {
+      "identical": 153,
+      "observations": {
+        "target": {
+          "batch": 10,
+          "before_us": [
+            701922,
+            675400,
+            702658,
+            684777,
+            712527,
+            704101
+          ],
+          "after_us": [
+            605409,
+            606617,
+            616125,
+            619154,
+            606102,
+            645447
+          ],
+          "ms_per_invocation": {
+            "before": 70.229,
+            "after": 61.1371,
+            "median_paired_change": -7.7658,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 67.54,
+            "before_max": 71.2527,
+            "after_min": 60.5409,
+            "after_max": 64.5447
+          }
+        },
+        "service": {
+          "batch": 10,
+          "before_us": [
+            681177,
+            715826,
+            716425,
+            722651,
+            739030,
+            733713
+          ],
+          "after_us": [
+            80627,
+            83662,
+            80246,
+            86152,
+            84439,
+            83190
+          ],
+          "ms_per_invocation": {
+            "before": 71.9538,
+            "after": 8.3426,
+            "median_paired_change": -63.6339,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 68.1177,
+            "before_max": 73.903,
+            "after_min": 8.0246,
+            "after_max": 8.6152
+          }
+        },
+        "pid": {
+          "batch": 10,
+          "before_us": [
+            687416,
+            720341,
+            710962,
+            720956,
+            736941,
+            764782
+          ],
+          "after_us": [
+            77756,
+            83347,
+            83142,
+            80405,
+            78241,
+            88116
+          ],
+          "ms_per_invocation": {
+            "before": 72.06485,
+            "after": 8.17735,
+            "median_paired_change": -63.87725,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 68.7416,
+            "before_max": 76.4782,
+            "after_min": 7.7756,
+            "after_max": 8.8116
+          }
+        },
+        "quiet": {
+          "batch": 10,
+          "before_us": [
+            694259,
+            721254,
+            705450,
+            731875,
+            713397,
+            762560
+          ],
+          "after_us": [
+            77591,
+            80897,
+            81152,
+            85699,
+            76914,
+            82877
+          ],
+          "ms_per_invocation": {
+            "before": 71.73255,
+            "after": 8.10245,
+            "median_paired_change": -63.842,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 69.4259,
+            "before_max": 76.256,
+            "after_min": 7.6914,
+            "after_max": 8.5699
+          }
+        },
+        "list-units": {
+          "batch": 1,
+          "before_us": [
+            698004,
+            720387,
+            701333,
+            756338,
+            698321,
+            758959
+          ],
+          "after_us": [
+            127118,
+            130866,
+            133383,
+            141662,
+            127879,
+            136360
+          ],
+          "ms_per_invocation": {
+            "before": 710.86,
+            "after": 132.1245,
+            "median_paired_change": -580.2035,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 698.004,
+            "before_max": 758.959,
+            "after_min": 127.118,
+            "after_max": 141.662
+          }
+        },
+        "list-unit-files": {
+          "batch": 1,
+          "before_us": [
+            97532,
+            99962,
+            94253,
+            98494,
+            93655,
+            98030
+          ],
+          "after_us": [
+            16847,
+            17404,
+            19873,
+            15358,
+            17561,
+            17268
+          ],
+          "ms_per_invocation": {
+            "before": 97.781,
+            "after": 17.336,
+            "median_paired_change": -80.7235,
+            "lower": 6,
+            "equal": 0,
+            "before_min": 93.655,
+            "before_max": 99.962,
+            "after_min": 15.358,
+            "after_max": 19.873
+          }
+        }
+      }
+    }
+  }
+}

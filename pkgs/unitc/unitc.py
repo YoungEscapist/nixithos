@@ -83,6 +83,7 @@ and after; see emit_finit and docs/finit.md.
 
 import argparse
 import hashlib
+from functools import lru_cache
 import json
 import os
 import re
@@ -106,13 +107,13 @@ INIT = "s6"
 
 
 def dinit_like():
-    return INIT in ("dinit", "runit", "openrc", "finit")
+    return INIT in ("dinit", "runit", "openrc", "finit", "ninit")
 
 
 def runit_like():
     """Nobody holds a pipe for the supervisor of a process to say it is ready
     on, and a logger is its producer's, not a service."""
-    return INIT in ("runit", "openrc", "finit")
+    return INIT in ("runit", "openrc", "finit", "ninit")
 
 # "system": the units of the system manager.  "user": those of a user's
 # manager, where %t, %S, %h and friends name that user's directories, which
@@ -228,27 +229,29 @@ class Settings:
     """All assignments of a unit, main file first, then drop-ins."""
 
     def __init__(self):
+        # Keep source order for socket directives. During graph construction
+        # and code generation most lookups are for keys absent from the unit.
         self.items = []
+        self.values = {}
 
     def add_text(self, text):
-        self.items.extend(parse_unit_text(text))
+        for entry in parse_unit_text(text):
+            self.add(*entry)
 
     def add(self, section, key, value):
         self.items.append((section, key, value))
+        pair = (section, key)
+        if value == "":
+            self.values.pop(pair, None)
+        else:
+            self.values.setdefault(pair, []).append(value)
 
     def all(self, section, key):
-        """Values of a list-valued setting; an empty assignment resets it."""
-        vals = []
-        for s, k, v in self.items:
-            if s == section and k == key:
-                if v == "":
-                    vals = []
-                else:
-                    vals.append(v)
-        return vals
+        """Values after the last reset, independent of caller mutations."""
+        return list(self.values.get((section, key), ()))
 
     def get(self, section, key, default=None):
-        vals = self.all(section, key)
+        vals = self.values.get((section, key))
         return vals[-1] if vals else default
 
     def words(self, section, key):
@@ -526,6 +529,7 @@ def dcmd(*words):
 DINIT_NAME_CHARS = {"@": "\uff20", "\\": "\u2216", ":": "\ua789"}
 
 
+@lru_cache(maxsize=4096)
 def dname(atom):
     """The dinit name of an atom (see names.tsv)."""
     out = []
@@ -704,17 +708,18 @@ class Loader:
 
     def _read(self, name):
         path = os.path.join(self.dir, name)
-        if not os.path.lexists(path):
+        if name not in self.entries:
             return None
-        real = os.path.realpath(path)
-        if real == "/dev/null":
-            return ""
-        if os.path.isdir(real):
+        # Let the kernel resolve the store symlink chain once. Only empty
+        # files need the explicit mask check in load().
+        if os.path.isdir(path):
             return None
-        with open(real, encoding="utf-8", errors="replace") as f:
+        with open(path, encoding="utf-8", errors="replace") as f:
             return f.read()
 
     def _dropins(self, name):
+        if name + ".d" not in self.entries:
+            return []
         d = os.path.join(self.dir, name + ".d")
         out = []
         if os.path.isdir(d):
@@ -765,6 +770,8 @@ class Loader:
         u.source_text = "\n".join(texts)
         for kind, key in ((".wants", "Wants"), (".requires", "Requires"), (".upholds", "Wants")):
             for owner in tmpl_names + own_names:
+                if owner + kind not in self.entries:
+                    continue
                 d = os.path.join(self.dir, owner + kind)
                 if os.path.isdir(d):
                     for e in sorted(os.listdir(d)):
@@ -2021,7 +2028,7 @@ def refs_of(u, key):
 CTX_LOADER = None
 
 
-def pull_closure(units, roots):
+def pull_closure(units, roots, *, boot=False):
     seen = set()
     stack = [r for r in roots if r in units]
     while stack:
@@ -2030,7 +2037,13 @@ def pull_closure(units, roots):
             continue
         seen.add(n)
         u = units[n]
-        stack.extend(x for x in (u.requires | u.wants) if x in units and x not in seen)
+        wants = u.wants
+        if boot and u.kind == "device":
+            # A device-only WantedBy= is conditional on actual appearance.
+            # Only jobs with a hard dependency are held back by the device
+            # check. The watcher starts the rest on coldplug or hotplug.
+            wants = {x for x in wants if x in units and n in units[x].requires}
+        stack.extend(x for x in (u.requires | wants) if x in units and x not in seen)
     return seen
 
 
@@ -2186,12 +2199,16 @@ def emit_units(args, ctx, em):
                 u.atoms = [u.atom]
                 u.ready = [u.atom]
                 if u.get("StandardOutput", "journal") not in ("null", "tty") or u.get("StandardError", "inherit") not in ("null", "tty"):
-                    log = em.add_atom(u.atom + "-log", "longrun", name)
                     a["files"]["producer-for"] = (u.atom + "-log\n", 0o644)
+                # emit_finit starts the logger from the producer's run script.
+                # A separate internal atom would become an empty Finit task
+                # whose completion could hold up the first socket connection.
+                if INIT != "finit" and "producer-for" in a["files"]:
+                    log = em.add_atom(u.atom + "-log", "longrun", name)
                     log["files"]["consumer-for"] = (u.atom + "\n", 0o644)
                     log["files"]["notification-fd"] = ("3\n", 0o644)
                     log["files"]["run"] = (
-                        "#!%s\nexec %s log %s\n" % (bash, sq(args.runtime), sq(u.atom)), 0o755)
+                        "#!%s\nexec %s log %s\n" % (bash, sq(args.logger), sq(u.atom)), 0o755)
                     # dinit keeps the pipe between the two; the logger is
                     # started first (output would wait in the pipe for it
                     # otherwise) and stopped last
@@ -2201,13 +2218,13 @@ def emit_units(args, ctx, em):
                         # (runsv runs it, as the log/ of the service)
                         log["d"].update({
                             "type": "internal",
-                            "log-command": dcmd(args.runtime, "log", u.atom),
+                            "log-command": dcmd(args.logger, "log", u.atom),
                             "consumer-of": u.atom,
                         })
                     else:
                         log["d"].update({
                             "type": "process",
-                            "command": dcmd(args.runtime, "log", u.atom),
+                            "command": dcmd(args.logger, "log", u.atom),
                             "consumer-of": u.atom,
                             "ready-notification": "pipefd:3",
                         })
@@ -2227,8 +2244,18 @@ def emit_units(args, ctx, em):
             # particular)
             write(em.data_path(name), emit_target(u, ctx))
             a = em.add_atom(u.atom, "oneshot", name)
-            a["files"]["up"] = (em.runtime("target-up", name) + "\n", 0o644)
-            em.dscripted(a, em.drt("target-up", name))
+            up = em.runtime("target-up", name)
+            if INIT == "s6" and SCOPE == "system":
+                # Keep the last transition visible to status queries while
+                # another s6-rc transaction holds the live database lock.
+                up += " s6"
+                a["files"]["down"] = (em.runtime("target-down", name) + "\n", 0o644)
+            a["files"]["up"] = (up + "\n", 0o644)
+            if INIT == "ninit":
+                desc = expand_specifiers(u, u.uget("Description", name)) or name
+                a["d"].update({"type": "target", "command": dcmd(name, desc)})
+            else:
+                em.dscripted(a, em.drt("target-up", name))
             u.atoms = u.ready = [u.atom]
         elif kind in ("mount", "swap"):
             write(em.data_path(name), emit_mount(u, ctx) if kind == "mount" else emit_swap(u, ctx))
@@ -2750,8 +2777,15 @@ def emit_finit(args, ctx, em, boot_atoms):
             if a["files"].get("producer-for"):
                 close_ready = 'eval "exec $UNIT_SV_READY_FD>&-"; ' if notified else ""
                 script.append('exec > >(%sexec 3>/dev/null; exec %s log %s)' %
-                              (close_ready, sq(args.runtime), sq(name)))
+                              (close_ready, sq(args.logger), sq(name)))
                 script.append("exec 2>&1")
+                # A rollback can add the former logger task back to this
+                # running producer's conditions. Keep that condition set
+                # across reloads or Finit will stop the producer on rollback.
+                legacy = name + "-log"
+                if a["unit"] != "(native)" and legacy not in em.atoms:
+                    marker = cond_dir + "/" + settled(legacy)
+                    script.append(f"[[ -L {marker} ]] || ln -s {cond_dir}/reconf {marker} 2>/dev/null")
             else:
                 script.append("exec >> %s 2>&1" % sq(args.catchall_log))
             script.append("exec " + props["command"])
@@ -2789,6 +2823,41 @@ def emit_finit(args, ctx, em, boot_atoms):
         "%s\t%s\n" % (name, dname(name)) for name in sorted(em.atoms)))
 
 
+def ninit_plan(out, specs):
+    """Topologically ordered argv records. No runtime shell word splitting."""
+    import graphlib
+    graph = {name: [dep[1:] for dep in deps] for name, (_, deps) in specs.items()}
+    ranks = {}
+    records = ["ninit-1"]
+    for name in graphlib.TopologicalSorter(graph).static_order():
+        props, deps = specs[name]
+        rank = ranks[name] = 1 + max((ranks[d] for d in graph[name]), default=0)
+        def argv(key):
+            return dwords(props.get(key, ""))
+        up, down = argv("command"), argv("stop-command")
+        logger = []
+        if props.get("log-type") == "pipe":
+            for edge in deps:
+                source = specs[edge[1:]][0]
+                if source.get("consumer-of") == name:
+                    logger = dwords(source["log-command"])
+                    logger.append("standalone")
+                    if props.get("shared-journal"):
+                        logger.insert(0, "@shared")
+                    break
+            if not logger:
+                die("no logger for %s" % name)
+        fields = [name, str(rank), props["type"], "1" if "ready-notification" in props else "0",
+                  props.get("working-dir", "/"), props.get("logfile", ""),
+                  str(parse_time_ms(props.get("start-timeout", "0")) or 0),
+                  " ".join(deps), str(parse_time_ms(props.get("stop-timeout", "0")) or 0),
+                  str(len(up)), str(len(down)), *up, *down, *logger]
+        if any(any(c in word for c in ("\0", "\r", "\n")) for word in fields):
+            die("invalid ninit record for %s" % name)
+        records.append("\0".join(fields))
+    write(os.path.join(out, "plan"), "\n".join(records) + "\n")
+
+
 def emit_dinit(args, ctx, em, boot_atoms):
     """dinit/: one description per service.
 
@@ -2812,6 +2881,8 @@ def emit_dinit(args, ctx, em, boot_atoms):
         if reserved in em.atoms:
             die("unit %s maps to the reserved dinit name %r" % (em.atoms[reserved]["unit"], reserved))
 
+    specs = {}
+
     def description(comment, props, deps, name=None, a=None):
         props = dict(props)
         props.setdefault("restart", "false")
@@ -2829,6 +2900,12 @@ def emit_dinit(args, ctx, em, boot_atoms):
             props["consumer-of"] = dname(props["consumer-of"])
         if INIT == "openrc":
             return openrc_script(args, em, name, a, props, deps)
+        if INIT == "ninit":
+            key = dname(name)
+            if key in specs or key in ("plan", "dispatch", "changes", ".", ".."):
+                die("reserved or duplicate ninit name: %s" % key)
+            kinds = {"depends-on": "+", "waits-for": "?", "after": ">"}
+            specs[key] = (props, [kinds[kind] + dname(dep) for kind, dep in deps])
         lines = ["# %s" % comment]
         for k in list(DINIT_ORDER) + sorted(set(props) - set(DINIT_ORDER)):
             if k in props and props[k] != "":
@@ -2883,6 +2960,9 @@ def emit_dinit(args, ctx, em, boot_atoms):
         "the boot: once default is up, it is over",
         {"type": "scripted", "command": dcmd(args.runtime, "booted")}, [("waits-for", "default")],
         "boot", {"unit": "the boot: once default is up, it is over", "waits": set()}), mode)
+
+    if INIT == "ninit":
+        ninit_plan(out, specs)
 
 
 def break_cycles(ctx, em, dropped=None):
@@ -2939,6 +3019,8 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--final-out", help="where --out will live on the target (defaults to --out)")
     ap.add_argument("--runtime", required=True, help="path of the unit runtime script")
+    ap.add_argument("--shared-journal", action="store_true", help="use ninit-journal for system services")
+    ap.add_argument("--logger", help="optional system logger launcher, same log command as --runtime")
     ap.add_argument("--bash", required=True)
     ap.add_argument("--default", default="default.target")
     ap.add_argument("--fdholder", default="unit-fdholder", help="name of the fd holder service")
@@ -2950,7 +3032,7 @@ def main():
     ap.add_argument("--audit-graph", action="store_true",
                     help="emit ordering.json with original edges and cycle witnesses")
     ap.add_argument("--strict", action="store_true", help="fail on unknown references")
-    ap.add_argument("--init", choices=("s6", "dinit", "runit", "openrc", "finit"), default="s6",
+    ap.add_argument("--init", choices=("s6", "dinit", "runit", "openrc", "finit", "ninit"), default="s6",
                     help="the service manager to write for")
     ap.add_argument("--supervise", help="(dinit) path of unit-supervise")
     ap.add_argument("--execlineb", help="(dinit) execlineb, for native oneshots")
@@ -2959,6 +3041,8 @@ def main():
     ap.add_argument("--catchall-console", action="store_true",
                     help="(dinit) services without a logger of their own share dinit's output instead")
     args = ap.parse_args()
+    if not args.logger or args.scope == "user":
+        args.logger = args.runtime
     args.final_out = args.final_out or args.out
     global SCOPE, INIT, FINAL_OUT_VAR
     SCOPE = args.scope
@@ -3007,9 +3091,12 @@ def main():
         if not others:
             triggers.add(name)
     ctx.trigger_devices = triggers
-    roots = [default_target] + sorted(triggers)
+    roots = [default_target] + sorted(
+        name for name in triggers
+        if any(name in units[n].requires for n in units[name].wants if n in units)
+    )
 
-    boot = pull_closure(units, roots)
+    boot = pull_closure(units, roots, boot=True)
     # a socket is only handed to its service if the socket is started at boot
     # or the service asks for it explicitly
     for svc, socks in list(sockets_of.items()):
@@ -3018,7 +3105,7 @@ def main():
             units[svc].requires.add(s)
             units[svc].after.add(s)
         sockets_of[svc] = keep
-    boot = pull_closure(units, roots)
+    boot = pull_closure(units, roots, boot=True)
 
     required = set()
     for u in units.values():
@@ -3031,6 +3118,13 @@ def main():
     em = Emitter(args, ctx)
     emit_units(args, ctx, em)
     native_default = emit_native(args.native, em) if args.native else []
+    if INIT == "ninit" and args.shared_journal:
+        if "ninit-journal" not in em.atoms:
+            die("missing ninit-journal service")
+        for atom, info in em.atoms.items():
+            if info["d"].get("log-type") == "pipe":
+                info["d"]["shared-journal"] = "yes"
+                em.require(atom, "ninit-journal")
 
     # dependencies between atoms
     ctx.edge_strength = {}

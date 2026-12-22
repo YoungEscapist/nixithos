@@ -45,6 +45,7 @@ INIT=s6
 DINITCTL=(dinitctl -p /run/dinitctl)
 # (dinit's way of things, with unit-rc and runit for it)
 RUNIT=0
+NINIT=0
 OPENRC=0
 FINIT=0
 # (--user) whether the user has a manager running
@@ -59,15 +60,29 @@ warn() { echo "$me: $*" >&2; }
 
 # the service manager by name
 init_name() {
-  if (( FINIT )); then echo finit; elif (( RUNIT )); then echo runit; elif (( OPENRC )); then echo openrc; elif [[ $INIT == dinit ]]; then echo dinit; else echo s6-rc; fi
+  if (( NINIT )); then echo ninit; elif (( FINIT )); then echo finit; elif (( RUNIT )); then echo runit; elif (( OPENRC )); then echo openrc; elif [[ $INIT == dinit ]]; then echo dinit; else echo s6-rc; fi
+}
+
+# Resolve the live database once. Bash can put the canonical name in an
+# array without spawning readlink. Keep readlink -f for an absent last
+# component and for shells without the loadable command.
+resolve_link() {
+  local canonical=() result
+  if builtin realpath -cq -a canonical -- "$2" 2>/dev/null && [[ -n ${canonical[0]-} ]]; then
+    printf -v "$1" '%s' "${canonical[0]}"
+  else
+    result=$(readlink -f "$2") || { printf -v "$1" '%s' ""; return 1; }
+    printf -v "$1" '%s' "$result"
+  fi
 }
 
 # Called once the options are known: which manager, and which database.
 discover() {
   local i live
+  enable -f '@realpathBuiltin@' realpath 2>/dev/null || :
   # (the database is being switched at the end of the boot, and for a moment
   # there are no service directories to look at)
-  for i in $(seq 100); do
+  for (( i=1; i<=100; i++ )); do
     [[ -e /run/units/.switching ]] || break
     sleep 0.05
   done
@@ -75,7 +90,7 @@ discover() {
     [[ -n ${XDG_RUNTIME_DIR-} ]] || die "Failed to connect to bus: \$XDG_RUNTIME_DIR is not set"
     export UNIT_SCOPE=user
     # (where the user's manager keeps its files; see user-manager)
-    local ust=${UNIT_USER_STATE:-/run/user-managers/.state/$(id -u)}
+    local ust=${UNIT_USER_STATE:-/run/user-managers/.state/$EUID}
     UNIT_USER_STATE_DIR=$ust
     STATE=$ust/units
     SCAN=$ust/service
@@ -84,9 +99,9 @@ discover() {
     TIMERS=${XDG_STATE_HOME:-$HOME/.local/state}/units/timers
     # The manager is started by the session and may still be coming up: an
     # s6 tree has its live directory, a dinit --user its control socket.
-    for i in $(seq 150); do
+    for (( i=1; i<=150; i++ )); do
       [[ -e $LIVE/compiled || -S $ust/dinitctl ]] && break
-      if [[ ! -d /run/user-managers/user-$(id -u) ]]; then
+      if [[ ! -d /run/user-managers/user-$EUID ]]; then
         # nobody is starting one
         (( i > 3 )) && break
       fi
@@ -97,7 +112,7 @@ discover() {
       # directory, and the unit data names it through UNIT_USER_STATE
       INIT=dinit
       DINITCTL=(dinitctl -p "$ust/dinitctl")
-      DB=$(readlink -f "$ust/db")
+      resolve_link DB "$ust/db"
       export UNIT_USER_STATE=$ust
       [[ -S $ust/dinitctl ]] && USER_MANAGER=1
       return
@@ -107,8 +122,11 @@ discover() {
   if (( ! opt_user )) && [[ -L $STATE/.db && ! -e $LIVE/compiled ]]; then
     # dinit: its init points /run/units/.db at the database in use
     INIT=dinit
-    DB=$(readlink -f "$STATE/.db")
-    if [[ -d $STATE/.db/runit ]]; then
+    resolve_link DB "$STATE/.db"
+    if [[ -d $STATE/.db/ninit ]]; then
+      NINIT=1
+      DINITCTL=(/run/current-system/sw/bin/ninitctl)
+    elif [[ -d $STATE/.db/runit ]]; then
       RUNIT=1
       DINITCTL=(unit-rc -p /run/rcctl)
     elif [[ -d $STATE/.db/finit ]]; then
@@ -120,13 +138,14 @@ discover() {
     fi
     return
   fi
-  live=$(readlink -f "$LIVE/compiled" 2>/dev/null) || live=
+  resolve_link live "$LIVE/compiled" 2>/dev/null || live=
   if [[ -n $live ]]; then
     DB=${live%/*}
   elif (( opt_user )); then
-    DB=$(readlink -f /run/current-system/s6-db 2>/dev/null)/user
+    resolve_link DB /run/current-system/s6-db 2>/dev/null
+    DB+=/user
   else
-    DB=$(readlink -f /run/current-system/s6-db 2>/dev/null) || DB=
+    resolve_link DB /run/current-system/s6-db 2>/dev/null || DB=
   fi
 }
 
@@ -161,6 +180,7 @@ machine=
 rest=()
 while (( $# )); do
   case $1 in
+    --) rest+=("$@"); break ;;
     -M|--machine) shift; machine=${1-} ;;
     --machine=*) machine=${1#*=} ;;
     -M?*) machine=${1#-M} ;;
@@ -255,6 +275,7 @@ read_index() {
       I_KIND[$unit]=$kind I_TYPE[$unit]=$type I_RANK[$unit]=$rank I_BOOT[$unit]=$boot
       I_ATOM[$unit]=$atom I_ATOMS[$unit]=$atoms I_START[$unit]=$start
       [[ -n $atom && -z ${ATOM_UNIT[$atom]-} ]] && ATOM_UNIT[$atom]=$unit
+      [[ $unit == "${2-}" ]] && return 0
     fi
   done < "$1"
 }
@@ -262,8 +283,22 @@ read_index() {
 load_index() {
   (( index_loaded )) && return 0
   [[ -n $DB && -r $DB/index.tsv ]] || die "no service database found (is this system running on s6-rc?)"
-  read_index "$DB/index.tsv"
-  local entry name
+  local entry name only=
+  # Single reads often need only the first few rows of the index. Stop
+  # at an exact static match. Aliases, missing names and instances still
+  # get the full index, including any templates.
+  case $verb in
+    is-active|is-failed|is-enabled|show|status|cat)
+      if (( ${#units[@]} == 1 )) && [[ ${units[0]} != *@* ]]; then
+        only=${units[0]}
+        [[ $only == *.* ]] || only+=.service
+      fi ;;
+  esac
+  read_index "$DB/index.tsv" "$only"
+  if [[ -n $only && -n ${I_KIND[$only]-} ]]; then
+    index_loaded=1
+    return 0
+  fi
   for entry in "$STATE/.instances/"*/index.tsv; do
     [[ -r $entry ]] || continue
     name=${entry%/index.tsv}; name=${name##*/}
@@ -315,7 +350,9 @@ rc_up=
 rc_busy=0
 # (dinit) what it is starting, by dinit name
 rc_starting=
+rc_loaded=0
 load_rc() {
+  rc_loaded=1
   if [[ $INIT == dinit ]]; then
     # what dinit has started, by dinit name ("[{+}     ] name …": the third
     # character is + when started, s when its start was skipped; the fifth
@@ -390,19 +427,6 @@ is_longrun() {
   [[ ${I_KIND[$1]} == service && ${I_TYPE[$1]} != oneshot ]]
 }
 
-svfield() {
-  if [[ $INIT == dinit || -n ${INSTANCES[${ATOM_UNIT[$1]:-?}]-} ]]; then
-    # (as s6-svstat -o has them: up,ready or pid)
-    sv_status "$1"
-    case $2 in
-      pid) printf '%s\n' "${sv_pid:--1}" ;;
-      *) printf '%s %s\n' "$( (( sv_up )) && echo true || echo false)" "$( (( sv_ready )) && echo true || echo false)" ;;
-    esac
-    return
-  fi
-  s6-svstat -o "$2" "$SCAN/$1" 2>/dev/null
-}
-
 # sets active_state and sub_state for $1
 unit_state() {
   unit_state_raw "$1"
@@ -451,9 +475,16 @@ unit_state_raw() {
   [[ -r $STATE/$u/state ]] && st=$(< "$STATE/$u/state")
   [[ -r $STATE/$u/result ]] && res=$(< "$STATE/$u/result")
   if is_longrun "$u"; then
-    local up= ready=
-    read -r up ready <<< "$(svfield "${I_ATOM[$u]}" up,ready)"
-    [[ -n $up ]] || up=false
+    local up=false ready=false
+    if [[ $INIT == dinit || -n ${INSTANCES[$u]-} ]]; then
+      # Read a single supervisor snapshot, without a subshell per flag.
+      local sv_up sv_ready sv_pid sv_svpid sv_phase
+      sv_status "${I_ATOM[$u]}"
+      (( sv_up )) && up=true
+      (( sv_ready )) && ready=true
+    else
+      read -r up ready <<< "$(s6-svstat -o up,ready "$SCAN/${I_ATOM[$u]}" 2>/dev/null)"
+    fi
     if [[ $up == true ]]; then
       local kind=${I_KIND[$u]}
       if [[ $st == activating || $st == "" && $kind != timer && $kind != path &&
@@ -481,9 +512,21 @@ unit_state_raw() {
   fi
   case ${I_KIND[$u]} in
     target|device)
+      # Service queries use their state and supervisor files. Fetch the
+      # manager's full listing only when this query actually needs it.
+      (( rc_loaded )) || load_rc
       if [[ $rc_busy == 0 ]] && is_rc_up "${I_ATOM[$u]}"; then
         active_state=active sub_state=active
         [[ ${I_KIND[$u]} == device ]] && sub_state=plugged
+      elif (( rc_busy && ! opt_user )) && [[ ${I_KIND[$u]} == target &&
+          -e $LIVE/compiled && ! -e $STATE/.booting && -s $STATE/$u/s6-active ]]; then
+        # A query may come from inside the transaction. Waiting for the
+        # lock would deadlock. Use the last up/down hook only while busy.
+        active_state=active sub_state=active
+      elif (( rc_busy )) && [[ ${I_KIND[$u]} == target && ${I_BOOT[$u]} == 1 && -e $STATE/.booting ]]; then
+        # The boot transaction still owns the database. Never claim the
+        # target is active without a successful read of the live state.
+        active_state=activating sub_state=start
       else
         active_state=inactive sub_state=dead
       fi ;;
@@ -498,28 +541,43 @@ unit_state_raw() {
 }
 
 main_pid() {
-  local u=$1 pid=
-  is_longrun "$u" || return 0
-  [[ -r $STATE/$u/mainpid ]] && pid=$(< "$STATE/$u/mainpid")
-  [[ -z $pid ]] && pid=$(svfield "${I_ATOM[$u]}" pid)
-  [[ $pid == -1 ]] && pid=
-  printf '%s' "$pid"
+  local u=$1 found= sv_up sv_ready sv_pid sv_svpid sv_phase
+  if is_longrun "$u"; then
+    [[ -r $STATE/$u/mainpid ]] && found=$(< "$STATE/$u/mainpid")
+    if [[ -z $found ]]; then
+      if [[ $INIT == dinit || -n ${INSTANCES[$u]-} ]]; then
+        sv_status "${I_ATOM[$u]}"
+        found=$sv_pid
+      else
+        found=$(s6-svstat -o pid "$SCAN/${I_ATOM[$u]}" 2>/dev/null)
+      fi
+    fi
+  fi
+  [[ $found == -1 ]] && found=
+  printf -v "$2" '%s' "$found"
 }
 
-description() {
-  local d=
-  case ${I_KIND[$1]-} in
-    virtual)
-      case $1 in
-        user@*) printf 'User Manager for UID %s' "${VIRT_UID[$1]}" ;;
-        *) printf 'User Slice of UID %s' "${VIRT_UID[$1]}" ;;
-      esac
-      return ;;
-  esac
-  local fragment
-  fragment=$(unit_fragment "$1")
-  [[ -r $fragment ]] && d=$(sed -n 's/^Description=//p' "$fragment" 2>/dev/null | tail -n1)
-  printf '%s' "${d:-$1}"
+# Set fragment, desc and file_state in the caller. A listing can have
+# hundreds of units. Read each file once and keep the last Description=.
+unit_metadata() {
+  local line lines=()
+  unit_fragment "$1" fragment
+  file_state=static
+  [[ ${I_BOOT[$1]} == 1 ]] && file_state=enabled
+  desc=$1
+  if [[ ${I_KIND[$1]-} == virtual ]]; then
+    case $1 in
+      user@*) desc="User Manager for UID ${VIRT_UID[$1]}" ;;
+      *) desc="User Slice of UID ${VIRT_UID[$1]}" ;;
+    esac
+  elif [[ -r $fragment ]]; then
+    mapfile -t lines 2>/dev/null < "$fragment"
+    for line in "${lines[@]}"; do
+      [[ $line == Description=* ]] && desc=${line#Description=}
+    done
+    [[ -n $desc ]] || desc=$1
+  fi
+  return 0
 }
 
 # --------------------------------------------------------------------------
@@ -537,7 +595,7 @@ unit_data() {
 unit_fragment() {
   local name=$1
   [[ -n ${INSTANCES[$name]-} && ! -r $DB/units/$name ]] && name=${name%%@*}@.${name##*.}
-  printf '%s\n' "$DB/units/$name"
+  printf -v "$2" '%s' "$DB/units/$name"
 }
 
 unit_timeout() {
@@ -566,6 +624,21 @@ materialize_instance() (
     --bash "$BASH" --scope "$scope" --instance="$name" || return 1
   chmod 0755 "$tmp" && mv -T -- "$tmp" "$root/$name"
 )
+
+# A short foreground job can finish between two reads of the supervisor
+# status. Only accept success without a readiness sample for types that
+# do not need an explicit readiness notification.
+completed_service() {
+  local u=$1 result
+  [[ ${I_KIND[$u]} == service && -r $STATE/$u/result ]] || return 1
+  result=$(< "$STATE/$u/result")
+  case $result in
+    condition) return 0 ;;
+    success|exited)
+      case ${I_TYPE[$u]} in simple|exec|idle) return 0 ;; esac ;;
+  esac
+  return 1
+}
 
 instance_start() (
   local u=$1 atom=${I_ATOM[$1]} d=$STATE/.instances/$1 peer
@@ -625,7 +698,7 @@ instance_start() (
     (( i += 1 ))
     if sv_status "$atom"; then
       (( sv_ready )) && return 0
-      [[ $sv_phase == idle ]] && return 1
+      if [[ $sv_phase == idle ]]; then completed_service "$u"; return; fi
     elif [[ -r $STATE/.sv/$atom ]]; then
       return 1
     fi
@@ -649,11 +722,19 @@ instance_stop() (
   return 0
 )
 
+# Device events can request an already started service. A successful
+# RemainAfterExit job stays active until stopped. Plain oneshots go inactive
+# and must remain repeatable. Only use this for direct starts, after any
+# required transaction with the manager.
+active_oneshot() {
+  [[ ${I_TYPE[$1]} == oneshot && -r $STATE/$1/state && $(< "$STATE/$1/state") == active ]]
+}
+
 # (dinit) Start one unit: through dinit when it has the unit stopped (what the
 # unit requires comes up with it); when it has it started already, its
 # processes are started again, as direct_start does under s6.
 dinit_start() {
-  local u=$1 atom=${I_ATOM[$1]} rc=0 a
+  local u=$1 atom=${I_ATOM[$1]} rc=0 a managed=${2:-0}
   # (the unit's other atoms too: a socket's activator, its accepting loop -
   # nothing requires those; its logger comes with it)
   for a in ${I_ATOMS[$u]}; do
@@ -682,6 +763,7 @@ dinit_start() {
     dname "$atom"
     "${DINITCTL[@]}" --quiet start "$DN" || rc=1
     rc_up+="$DN "
+    managed=1
     if ! is_longrun "$u"; then
       (( rc == 0 )) && { unit_state "$u"; [[ $active_state == failed ]] && rc=1; }
       return $rc
@@ -691,9 +773,15 @@ dinit_start() {
     (( rc == 0 )) || return 1
     sv_status "$atom" || { warn "$u: its supervisor is not running"; return 1; }
     (( sv_ready )) && return 0
-    if (( ! sv_up )) && [[ $sv_phase != run ]]; then
+    # A successful manager start or restart has already run the job.
+    # USR1 is for an existing supervisor whose unit was already started.
+    if (( managed )) && [[ $sv_phase == idle ]]; then
+      completed_service "$u"
+      return
+    fi
+    if (( ! managed && ! sv_up )) && [[ $sv_phase != run ]]; then
       rm -f "$STATE/$u/starts" "$STATE/$u/starts-ms" "$STATE/$u/nrestarts"
-      kill -USR1 "$sv_svpid"
+      kill -USR1 "$sv_svpid" || return 1
     fi
     # until it is ready, or has ended for good (as `s6-svwait -U`)
     local t i
@@ -706,17 +794,16 @@ dinit_start() {
       [[ $sv_phase == idle ]] && break
     done
     unit_state "$u"
-    # A rejected Condition/ExecCondition is a successful skipped start.
-    # It remains inactive, including when default.target is reconciled.
-    if [[ $active_state == inactive && -r $STATE/$u/result && $(< "$STATE/$u/result") == condition ]]; then
-      return 0
+    if [[ $active_state == inactive && $sv_phase == idle ]]; then
+      completed_service "$u"
+      return
     fi
     [[ $active_state == active || $active_state == activating ]]
     return
   fi
   local verb
   case ${I_KIND[$u]} in
-    service) verb=up ;;
+    service) active_oneshot "$u" && return "$rc"; verb=up ;;
     mount) verb=mount-up ;;
     swap) verb=swap-up ;;
     socket) verb=socket-up ;;
@@ -757,7 +844,7 @@ direct_start() {
   else
     local rc=0
     case ${I_KIND[$u]} in
-      service) run_rt up "$DB/unit-data/$u" || rc=$? ;;
+      service) active_oneshot "$u" || run_rt up "$DB/unit-data/$u" || rc=$? ;;
       mount) run_rt mount-up "$DB/unit-data/$u" || rc=$? ;;
       swap) run_rt swap-up "$DB/unit-data/$u" || rc=$? ;;
       socket) run_rt socket-up "$DB/unit-data/$u" || rc=$? ;;
@@ -821,6 +908,19 @@ rc_start() {
     done
   done
   (( ${#want[@]} )) || return 0
+  # rc.init swaps the live database before the new supervisors start.
+  # The s6-rc lock belongs to that database, so a client that passed
+  # discover() just before the swap could send a start to a directory
+  # without a supervisor. Share rc.init's outer lock across the batches.
+  local switch_fd=
+  if (( ! opt_user )) && [[ -e $STATE/.booting ]]; then
+    exec {switch_fd}>> "$STATE/.switch-lock" || return 1
+    if ! flock -s -w 10 "$switch_fd"; then
+      exec {switch_fd}>&-
+      warn "Timed out waiting for the boot database switch."
+      return 1
+    fi
+  fi
   local rank atom prev= batch=()
   declare -A wanted=()
   for a in "${want[@]}"; do wanted[$a]=1; done
@@ -834,6 +934,7 @@ rc_start() {
     batch+=("$atom")
   done < "$DB/ranks.tsv"
   if (( ${#batch[@]} )); then rc -b -u change "${batch[@]}" || rc=1; fi
+  [[ -n $switch_fd ]] && exec {switch_fd}>&-
   return $rc
 }
 
@@ -1072,7 +1173,14 @@ do_restart() {
       dname "${I_ATOM[$unit]}"
       "${DINITCTL[@]}" --quiet restart --force "$DN" || rc=1
       load_rc
-      dinit_start "$unit" || rc=1
+      if [[ ${I_KIND[$unit]} == service && ${I_TYPE[$unit]} == oneshot ]] && is_rc_up "${I_ATOM[$unit]}"; then
+        # The manager has already run the job, including a plain oneshot
+        # that went inactive again as soon as its command finished.
+        unit_state "$unit"
+        [[ $active_state == failed ]] && rc=1
+      else
+        dinit_start "$unit" 1 || rc=1
+      fi
       continue
     fi
     direct_stop "$unit"
@@ -1107,12 +1215,14 @@ show_status() {
   local u=$1
   unit_state "$u"
   local pid mark="●" since=
-  pid=$(main_pid "$u")
+  main_pid "$u" pid
   [[ -r $STATE/$u/since ]] && since=$(date -d "@$(< "$STATE/$u/since")" '+%a %Y-%m-%d %H:%M:%S %Z' 2>/dev/null)
   [[ $active_state == inactive ]] && mark="○"
   [[ $active_state == failed ]] && mark="×"
-  echo "$mark $u - $(description "$u")"
-  echo "     Loaded: loaded ($(unit_fragment "$u"); $([[ ${I_BOOT[$u]} == 1 ]] && echo enabled || echo static))"
+  local fragment desc file_state
+  unit_metadata "$u"
+  echo "$mark $u - $desc"
+  echo "     Loaded: loaded ($fragment; $file_state)"
   echo "     Active: $active_state ($sub_state)${since:+ since $since}"
   [[ -n $pid ]] && echo "   Main PID: $pid ($(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | cut -c1-60))"
   echo "     $(init_name): ${I_ATOMS[$u]}"
@@ -1156,10 +1266,28 @@ unit_environment() {
   echo "${out[*]-}"
 }
 
+# Polling a single state or PID is common. Avoid fetching descriptions,
+# paths and timestamps for unrelated properties.
+show_one() {
+  local u=$1 prop=$2 value
+  case $prop in
+    ActiveState) unit_state "$u"; value=$active_state ;;
+    SubState) unit_state "$u"; value=$sub_state ;;
+    MainPID|ExecMainPID) main_pid "$u" value; value=${value:-0} ;;
+    LoadState) value=loaded ;;
+    Id|Names) value=$u ;;
+    *) return 1 ;;
+  esac
+  if (( opt_value )); then echo "$value"; else echo "$prop=$value"; fi
+}
+
 do_show() {
   local u=$1 pid
+  if (( ${#opt_props[@]} == 1 )) && show_one "$u" "${opt_props[0]}"; then
+    return 0
+  fi
   unit_state "$u"
-  pid=$(main_pid "$u")
+  main_pid "$u" pid
   local nrestarts=0 exit_status=0
   [[ -r $STATE/$u/nrestarts ]] && nrestarts=$(< "$STATE/$u/nrestarts")
   if [[ -r $STATE/$u/exit ]]; then
@@ -1170,12 +1298,15 @@ do_show() {
   fi
   local since_ts=
   [[ -r $STATE/$u/since ]] && since_ts=$(date -d "@$(< "$STATE/$u/since")" '+%a %Y-%m-%d %H:%M:%S %Z' 2>/dev/null)
+  local fragment desc file_state result=success
+  unit_metadata "$u"
+  [[ -r $STATE/$u/result ]] && result=$(< "$STATE/$u/result")
   local -A P=(
-    [Id]=$u [Names]=$u [Description]=$(description "$u")
+    [Id]=$u [Names]=$u [Description]=$desc
     [LoadState]=loaded [ActiveState]=$active_state [SubState]=$sub_state
-    [MainPID]=${pid:-0} [UnitFileState]=$([[ ${I_BOOT[$u]} == 1 ]] && echo enabled || echo static)
-    [Type]=${I_TYPE[$u]} [FragmentPath]=$(unit_fragment "$u")
-    [Result]=$([[ -r $STATE/$u/result ]] && cat "$STATE/$u/result" || echo success)
+    [MainPID]=${pid:-0} [UnitFileState]=$file_state
+    [Type]=${I_TYPE[$u]} [FragmentPath]=$fragment
+    [Result]=$result
     [NRestarts]=$nrestarts [ControlGroup]=/units/${I_ATOM[$u]}
     [ExecMainPID]=${pid:-0} [CanStart]=yes [CanStop]=yes
     [ExecMainStatus]=$exit_status
@@ -1216,8 +1347,7 @@ do_show() {
 
 list_units() {
   load_index
-  load_rc
-  local u
+  local u fragment desc file_state
   (( opt_no_legend )) || printf '%-44s %-7s %-10s %-10s %s\n' UNIT LOAD ACTIVE SUB DESCRIPTION
   for u in $(printf '%s\n' "${!I_KIND[@]}" | sort); do
     [[ -n $opt_type && ${I_KIND[$u]} != "$opt_type" ]] && continue
@@ -1225,7 +1355,8 @@ list_units() {
     (( opt_failed )) && [[ $active_state != failed ]] && continue
     [[ -n $opt_state && $active_state != "$opt_state" && $sub_state != "$opt_state" ]] && continue
     if (( ! opt_all && ! opt_failed )) && [[ -z $opt_state && $active_state == inactive ]]; then continue; fi
-    printf '%-44s %-7s %-10s %-10s %s\n' "$u" loaded "$active_state" "$sub_state" "$(description "$u")"
+    unit_metadata "$u"
+    printf '%-44s %-7s %-10s %-10s %s\n' "$u" loaded "$active_state" "$sub_state" "$desc"
   done
 }
 
@@ -1266,6 +1397,9 @@ power() {
   # halt | poweroff | reboot
   local flag
   case $1 in halt) flag=-h ;; poweroff) flag=-p ;; reboot) flag=-r ;; esac
+  if (( NINIT )); then
+    exec /run/current-system/sw/bin/ninitctl "$1"
+  fi
   if (( FINIT )); then
     case $1 in reboot) exec @finit@/sbin/initctl reboot ;; halt) exec @finit@/sbin/initctl halt ;; *) exec @finit@/sbin/initctl poweroff ;; esac
   fi
@@ -1334,7 +1468,7 @@ detach() {
   # done - acme's ExecStartPost= reloading nginx was killed on the way)
   (
     setsid "$BASH" -c 'exec "$@"' _ \
-      "$0" ${extra[@]+"${extra[@]}"} "$verb" "${units[@]}" > /dev/null 2>&1 &
+      "$0" ${extra[@]+"${extra[@]}"} "$verb" -- "${units[@]}" > /dev/null 2>&1 &
     echo "$!" 2>/dev/null > /sys/fs/cgroup/cgroup.procs
   )
 }
@@ -1428,14 +1562,15 @@ EOF
       if [[ -r $procs ]]; then
         for pid in $(< "$procs"); do kill -s "${opt_signal#SIG}" "$pid" 2>/dev/null; done
       else
-        pid=$(main_pid "$unit")
+        main_pid "$unit" pid
         [[ -n $pid ]] && kill -s "${opt_signal#SIG}" "$pid"
       fi
     done
     exit $rc ;;
   status)
-    load_index; load_rc
+    load_index
     if (( ${#units[@]} == 0 )); then
+      load_rc
       failed=0
       for u in "${!I_KIND[@]}"; do unit_state "$u"; [[ $active_state == failed ]] && failed=$(( failed + 1 )); done
       echo "● $(< /proc/sys/kernel/hostname)"
@@ -1450,7 +1585,7 @@ EOF
     done
     exit $rc ;;
   is-active)
-    need_units; load_index; load_rc
+    need_units; load_index
     rc=3
     for u in "${units[@]}"; do
       if resolve "$u"; then unit_state "$unit"; else active_state=inactive; fi
@@ -1459,7 +1594,7 @@ EOF
     done
     exit $rc ;;
   is-failed)
-    need_units; load_index; load_rc
+    need_units; load_index
     rc=1
     for u in "${units[@]}"; do
       if resolve "$u"; then unit_state "$unit"; else active_state=inactive; fi
@@ -1489,8 +1624,9 @@ EOF
     (( opt_quiet )) || echo "$st"
     exit $rc ;;
   show)
-    load_index; load_rc
+    load_index
     if (( ${#units[@]} == 0 )); then
+      load_rc
       echo "Version=$(init_name)"
       echo "SystemState=$( (( rc_busy )) && echo starting || echo running)"
       exit 0
@@ -1511,7 +1647,7 @@ EOF
     need_units
     for u in "${units[@]}"; do
       resolve "$u" || die "No files found for $unit."
-      f=$(unit_fragment "$unit")
+      unit_fragment "$unit" f
       echo "# $f"
       cat "$f" 2>/dev/null
       for f in "$DB/units/$unit.d"/*.conf; do [[ -r $f ]] && { echo; echo "# $f"; cat "$f"; }; done
@@ -1527,10 +1663,12 @@ EOF
     (( opt_no_legend )) || printf '%-44s %s\n' "UNIT FILE" STATE
     for u in $(printf '%s\n' "${!I_KIND[@]}" | sort); do
       [[ -n $opt_type && ${I_KIND[$u]} != "$opt_type" ]] && continue
-      printf '%-44s %s\n' "$u" "$([[ ${I_BOOT[$u]} == 1 ]] && echo enabled || echo static)"
+      st=static
+      [[ ${I_BOOT[$u]} == 1 ]] && st=enabled
+      printf '%-44s %s\n' "$u" "$st"
     done ;;
   list-timers)
-    load_index; load_rc
+    load_index
     (( opt_no_legend )) || printf '%-36s %-10s %s\n' UNIT ACTIVE LAST
     for u in $(printf '%s\n' "${!I_KIND[@]}" | sort); do
       [[ ${I_KIND[$u]} == timer ]] || continue
@@ -1599,6 +1737,7 @@ EOF
   get-default) load_index; echo "${ALIAS[default.target]-multi-user.target}" ;;
   poweroff|halt|reboot) power "$verb" ;;
   kexec)
+    if (( NINIT )); then die "ninit does not support kexec"; fi
     if (( RUNIT )); then exec runit-init 6; fi
     if (( OPENRC )); then exec openrc-shutdown -K now; fi
     if [[ $INIT == dinit ]]; then d=$(type -P dinitctl) && exec "${d%/*}/shutdown" -k; fi

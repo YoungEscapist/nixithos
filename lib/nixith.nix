@@ -42,7 +42,10 @@
 }:
 
 let
-  lib = import "${nixpkgs}/lib";
+  # A literal --arg nixpkgs /nix/store/... is already in the store.
+  # Interpolating a path here would import the entire tree a second time
+  # just to use lib. Keep source tracking in storeDir and evalSource.
+  lib = import "${toString nixpkgs}/lib";
   inherit (lib)
     any
     attrByPath

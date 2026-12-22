@@ -76,8 +76,18 @@
         # The getty of that console is among the units stopped on the way:
         # the session goes, and the poweroff must not go with it (under
         # dinit, systemctl stops the units itself).
+        # No shell remains between the supervisor and the dormant waiter.
+        def tty2_pid():
+            return server.succeed("systemctl show -p MainPID --value getty@tty2.service").strip()
+        waiter = tty2_pid()
+        assert waiter.isdigit() and int(waiter) > 1, waiter
+        server.succeed(f"grep -qx unit-vt-wait /proc/{waiter}/comm")
+        server.fail(f"pgrep -P {waiter}")
+        server.fail("test -e /run/units/.on-console/getty@tty2.service")
         server.send_key("alt-f2")
         server.wait_until_tty_matches("2", "login: ")
+        assert tty2_pid() == waiter
+        server.succeed(f"grep -qx agetty /proc/{waiter}/comm")
         # (root of a test machine has no password: login lets it in at once)
         server.send_chars("root\n")
         server.wait_until_succeeds("pgrep -t tty2 -u root bash", timeout=60)

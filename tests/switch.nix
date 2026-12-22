@@ -5,8 +5,9 @@
   name = "switch";
 
   nodes.machine =
-    { pkgs, lib, ... }:
+    { pkgs, lib, config, ... }:
     let
+      isDinit = config.nixithos.init == "dinit";
       sleep = "${pkgs.coreutils}/bin/sleep infinity";
       daemon =
         version:
@@ -14,14 +15,29 @@
           echo ${version} > "/run/$1.version"
           exec ${sleep}
         ''}";
+      # Both services change without being explicitly stopped. A forced
+      # stop of t-oneshot leaves the soft dependent alive and takes down
+      # the hard dependent. dinit must handle both during the same switch.
+      dependent = kind: name: lib.mkIf isDinit {
+        wantedBy = [ "multi-user.target" ];
+        ${kind} = [ "t-oneshot.service" ];
+        after = [ "t-oneshot.service" ];
+        stopIfChanged = false;
+        serviceConfig.ExecStart = "${daemon "v1"} ${name}";
+      };
     in
     {
       imports = [ ./configs/minimal-node.nix ];
+      # Specialisations omit GRUB. Keep the system profile (and thus the
+      # user D-Bus reload trigger) identical across these two VM generations.
+      boot.loader.grub.enable = false;
 
       environment.systemPackages = [ pkgs.socat ];
       environment.etc."t-file".text = "v1";
 
       systemd.services = {
+        t-soft = dependent "wants" "t-soft";
+        t-hard = dependent "requires" "t-hard";
         t-keep = {
           wantedBy = [ "multi-user.target" ];
           serviceConfig.ExecStart = "${daemon "v1"} t-keep";
@@ -67,6 +83,8 @@
         environment.etc."t-file".text = lib.mkForce "v2";
 
         systemd.services = {
+          t-soft = lib.mkIf isDinit { serviceConfig.ExecStart = lib.mkForce "${daemon "v2"} t-soft"; };
+          t-hard = lib.mkIf isDinit { serviceConfig.ExecStart = lib.mkForce "${daemon "v2"} t-hard"; };
           t-change.serviceConfig.ExecStart = lib.mkForce "${daemon "v2"} t-change";
           t-remove.enable = false;
           t-reload.serviceConfig.ExecStart = lib.mkForce "${daemon "v2"} t-reload";
@@ -113,6 +131,10 @@
     machine.start()
     machine.wait_for_unit("multi-user.target")
 
+    with subtest("a system-only change reuses the user service database"):
+        machine.succeed("test -d /run/current-system/s6-db/user")
+        machine.succeed("test /run/current-system/s6-db/user -ef /run/current-system/specialisation/next/s6-db/user")
+
     def pid(unit):
         return machine.succeed(f"systemctl show -p MainPID --value {unit}").strip()
 
@@ -120,7 +142,7 @@
         return machine.succeed(f"cat /run/{unit}.version").strip()
 
     # (nix-daemon starts on its socket's first client)
-    machine.succeed("su -s /bin/sh nobody -c 'nix-store -q --hash /run/current-system'")
+    machine.succeed("timeout -k 5 60 su -s /bin/sh nobody -c 'nix-store -q --hash /run/current-system'")
     machine.wait_until_succeeds("systemctl is-active nix-daemon.service")
     bystanders = ["t-keep", "dbus", "nix-daemon", "systemd-udevd", "systemd-journald", "nscd", "getty@tty1"]
     before = {u: pid(u) for u in bystanders + ["t-reload", "t-pinned", "t-change"]}
@@ -218,6 +240,9 @@
         assert version("t-change") == "v2"
         assert pid("t-change") != before["t-change"]
         assert version("t-oneshot") == "v2"
+        if init == "dinit":
+            assert version("t-soft") == version("t-hard") == "v2"
+            machine.succeed("systemctl is-active t-soft", "systemctl is-active t-hard")
 
     with subtest("new units were started, removed ones stopped"):
         machine.succeed("systemctl is-active t-new t-echo.socket t-job.timer")
@@ -253,7 +278,7 @@
         if init != "s6":
             # (nothing the switch took down along the way stays down: a target
             # is just "inactive" to systemctl)
-            ctl = {"runit": "rcctl", "openrc": "openrcctl", "finit": "finitctl"}.get(init, "dinitctl")
+            ctl = {"ninit": "ninitctl", "runit": "rcctl", "openrc": "openrcctl", "finit": "finitctl"}.get(init, "dinitctl")
             down = machine.succeed(f"{ctl} list | grep -F '{{X}}' || true").strip()
             assert down == "", f"{init} services down after the switch:\n{down}"
 
@@ -264,6 +289,9 @@
         machine.fail("pgrep -f 't-daemon t-new'")
         machine.fail("test -e /run/t-echo.sock && echo hi | socat -t 2 - UNIX-CONNECT:/run/t-echo.sock")
         assert version("t-change") == "v1"
+        if init == "dinit":
+            assert version("t-soft") == version("t-hard") == "v1"
+            machine.succeed("systemctl is-active t-soft", "systemctl is-active t-hard")
         for u in bystanders:
             assert pid(u) == before[u], f"{u} was restarted by switching back"
 

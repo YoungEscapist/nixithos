@@ -167,3 +167,13 @@ pub fn limited(starts: u32, burst: u32, enabled: bool) -> bool
 {
     enabled && burst > 0 && starts >= burst
 }
+
+// A waiting job can start only once ordering is satisfied and no required
+// predecessor has failed. 0 = wait, 1 = start, 2 = fail.
+#[total]
+pub fn dispatch(wanted: bool, pending: bool, failed: bool) -> u8
+    ensures policy { result ≡ cond wanted (cond failed 2 (cond pending 0 1)) 0 }
+    ensures safe { failed ≡ true → not (eqb result 1) ≡ true }
+{
+    if !wanted { 0 } else if failed { 2 } else if pending { 0 } else { 1 }
+}

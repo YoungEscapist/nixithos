@@ -282,6 +282,14 @@ pub const INITS: &[Item] = &[
         ru: "Экспериментально. Finit управляет системными службами, пользовательские службы запускает s6.",
         preview: "",
     },
+    Item {
+        id: "ninit",
+        name: "ninit (experimental)",
+        name_ru: "ninit (экспериментально)",
+        en: "Rust PID 1 with a precomputed service graph and Rattle policy checks. Test in a VM. User services run on s6.",
+        ru: "PID 1 на Rust с заранее рассчитанным графом служб и проверками на Rattle. Для испытаний в ВМ. Службы пользователя работают на s6.",
+        preview: "",
+    },
 ];
 
 pub const LOCALES: &[Item] = &[

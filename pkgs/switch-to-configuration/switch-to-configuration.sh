@@ -90,11 +90,13 @@ new_db=$(readlink -f "$toplevel/s6-db")
 running_init=s6 running_kind=s6
 if [[ -L $STATE/.db && ! -e /run/s6-rc/compiled ]]; then
   running_init=dinit running_kind=dinit
+  [[ -d $STATE/.db/ninit ]] && running_kind=ninit
   [[ -d $STATE/.db/runit ]] && running_kind=runit
   [[ -d $STATE/.db/finit ]] && running_kind=finit
   [[ -d $STATE/.db/openrc ]] && running_kind=openrc
 fi
 new_init=s6 new_kind=s6
+[[ -d $new_db/ninit ]] && new_init=dinit new_kind=ninit
 [[ -d $new_db/dinit ]] && new_init=dinit new_kind=dinit
 [[ -d $new_db/runit ]] && new_init=dinit new_kind=runit
 [[ -d $new_db/finit ]] && new_init=dinit new_kind=finit
@@ -102,6 +104,7 @@ new_init=s6 new_kind=s6
 # (a command to dinit that does not come back - a service that never gets to
 # where it is going - is a warning, not a switch that hangs for good)
 DINITCTL=(timeout 300 dinitctl -p /run/dinitctl)
+[[ $running_kind == ninit ]] && DINITCTL=(timeout 300 /run/current-system/sw/bin/ninitctl)
 [[ $running_kind == runit ]] && DINITCTL=(timeout 300 unit-rc -p /run/rcctl)
 [[ $running_kind == finit ]] && DINITCTL=(timeout 300 finitctl -p /run/finit)
 [[ $running_kind == openrc ]] && DINITCTL=(timeout 300 openrcctl -p /run/rcctl)
@@ -315,43 +318,65 @@ if [[ $action == plan && ${2-} == --facts ]]; then
 fi
 
 removed=() stop_start=() restart=() reload=() skipped=() rerun=() idle=0 same=0
-for unit in "${!OLD_HASH[@]}"; do
-  if [[ -z ${NEW_HASH[$unit]-} ]]; then
-    is_active "$unit" && removed+=("$unit")
-    continue
-  fi
-  if [[ ${OLD_HASH[$unit]} == "${NEW_HASH[$unit]}" ]]; then same=$(( same + 1 )); continue; fi
-  if is_run_once "$unit"; then
-    rerun+=("$unit")
-    continue
-  fi
-  is_active "$unit" || { idle=$(( idle + 1 )); continue; }
-  case $unit in *.target|*.device) continue ;; esac
-  if [[ ${NEW_RELOAD[$unit]} == 1 ]]; then
-    reload+=("$unit")
-  elif [[ ${NEW_RESTART[$unit]} != 1 ]]; then
-    skipped+=("$unit")
-  elif [[ ${NEW_STOP[$unit]} == 1 ]]; then
-    stop_start+=("$unit")
-  else
-    restart+=("$unit")
-  fi
-done
-
-# units that the new system starts at boot and that are not up
 start=() start_atoms=()
-while IFS=$'\t' read -r unit kind type rank boot atom atoms startset; do
-  if [[ $boot != 1 ]]; then
-    if (( audit_plan )) && [[ $kind != alias ]]; then printf '#start\t%s\t%s\t0\t0\n' "$unit" "$kind"; fi
-    continue
-  fi
-  missing=0
-  for a in $atoms; do
-    if ! is_up "$a"; then missing=1; start_atoms+=("$a"); fi
+if [[ $running_kind == ninit && -f $new_db/ninit/changes && $audit_plan == 0 ]]; then
+  # The target generation supplies both the table and the reader. Preserve the
+  # independent shell implementation for --facts and older generations.
+  decisions=$("$toplevel/sw/bin/ninitctl" --switch-plan "$old_db" "$new_db" "$STATE" <<< "$listing") || exit 4
+  while IFS=$'\t' read -r decision unit; do
+    case $decision in
+      same) (( ++same )) ;;
+      idle) (( ++idle )) ;;
+      stop) removed+=("$unit") ;;
+      stop-start) stop_start+=("$unit") ;;
+      restart) restart+=("$unit") ;;
+      reload) reload+=("$unit") ;;
+      keep) skipped+=("$unit") ;;
+      rerun) rerun+=("$unit") ;;
+      start) start+=("$unit") ;;
+      atom) start_atoms+=("$unit") ;;
+      "") ;;
+      *) echo "invalid switch decision" >&2; exit 4 ;;
+    esac
+  done <<< "$decisions"
+else
+  for unit in "${!OLD_HASH[@]}"; do
+    if [[ -z ${NEW_HASH[$unit]-} ]]; then
+      is_active "$unit" && removed+=("$unit")
+      continue
+    fi
+    if [[ ${OLD_HASH[$unit]} == "${NEW_HASH[$unit]}" ]]; then same=$(( same + 1 )); continue; fi
+    if is_run_once "$unit"; then
+      rerun+=("$unit")
+      continue
+    fi
+    is_active "$unit" || { idle=$(( idle + 1 )); continue; }
+    case $unit in *.target|*.device) continue ;; esac
+    if [[ ${NEW_RELOAD[$unit]} == 1 ]]; then
+      reload+=("$unit")
+    elif [[ ${NEW_RESTART[$unit]} != 1 ]]; then
+      skipped+=("$unit")
+    elif [[ ${NEW_STOP[$unit]} == 1 ]]; then
+      stop_start+=("$unit")
+    else
+      restart+=("$unit")
+    fi
   done
-  if (( audit_plan )); then printf '#start\t%s\t%s\t1\t%s\n' "$unit" "$kind" "$missing"; fi
-  (( missing )) && [[ $kind != target && $kind != device ]] && start+=("$unit")
-done < "$new_db/index.tsv"
+
+  # units that the new system starts at boot and that are not up
+  while IFS=$'\t' read -r unit kind type rank boot atom atoms startset; do
+    if [[ $boot != 1 ]]; then
+      if (( audit_plan )) && [[ $kind != alias ]]; then printf '#start\t%s\t%s\t0\t0\n' "$unit" "$kind"; fi
+      continue
+    fi
+    missing=0
+    for a in $atoms; do
+      if ! is_up "$a"; then missing=1; start_atoms+=("$a"); fi
+    done
+    if (( audit_plan )); then printf '#start\t%s\t%s\t1\t%s\n' "$unit" "$kind" "$missing"; fi
+    (( missing )) && [[ $kind != target && $kind != device ]] && start+=("$unit")
+  done < "$new_db/index.tsv"
+fi
 
 list() { local IFS=,; printf '%s\n' "${*}" | sed 's/,/, /g'; }
 sorted() { printf '%s\n' "$@" | sort; }
@@ -448,7 +473,7 @@ done
 
 if [[ $running_init == dinit ]]; then
   if [[ $new_db != "$old_db" ]]; then
-    if [[ $running_kind == openrc ]]; then
+    if [[ $running_kind == openrc || $running_kind == ninit ]]; then
       # (what is gone is stopped while OpenRC can still find its script)
       while IFS= read -r line; do
         line=${line:11}
@@ -466,43 +491,45 @@ if [[ $running_init == dinit ]]; then
     [[ $running_kind == runit || $running_kind == openrc || $running_kind == finit ]] && "${DINITCTL[@]}" --quiet rescan
     # What dinit has loaded and is described differently now is read again;
     # what is gone is unloaded once nothing refers to it any more.
-    gone=()
-    while IFS= read -r line; do
-      line=${line:11}
-      name=${line%% *}
-      [[ -n $name ]] || continue
-      if [[ ! -e $new_db/$desc_dir/$name ]]; then gone+=("$name"); continue; fi
-      cmp -s "$old_db/$desc_dir/$name" "$new_db/$desc_dir/$name" && continue
-      if ! "${DINITCTL[@]}" --quiet reload "$name" 2>/dev/null; then
-        # (a running service that cannot take the change - another kind of
-        # service, a requirement that is not up - is stopped first; the
-        # targets bring it back at the end)
-        "${DINITCTL[@]}" --quiet stop --force --ignore-unstarted "$name"
-        "${DINITCTL[@]}" --quiet reload "$name" || { echo "warning: dinit cannot read $name again" >&2; rc=4; }
+    if [[ $running_kind == ninit ]]; then
+      # PID 1 validates and replaces the whole plan atomically.
+      if ! "${DINITCTL[@]}" rescan; then
+        ln -sfn "$old_db" "$STATE/.db"
+        ln -sfn "$old_db" /nix/var/nix/gcroots/units-live
+        echo "ninit rejected the new service plan" >&2
+        exit 4
       fi
-    done <<< "$("${DINITCTL[@]}" list 2>/dev/null)"
-    for name in ${gone[@]+"${gone[@]}"}; do
-      "${DINITCTL[@]}" --quiet stop --force --ignore-unstarted "$name"
-    done
-    # (a service is unloaded only once what refers to it is: as many rounds
-    # as it takes)
-    while (( ${#gone[@]} )); do
-      left=()
-      for name in "${gone[@]}"; do
-        "${DINITCTL[@]}" --quiet unload "$name" 2>/dev/null || left+=("$name")
-      done
-      (( ${#left[@]} < ${#gone[@]} )) || break
-      gone=(${left[@]+"${left[@]}"})
-    done
-  fi
-  for unit in ${restart[@]+"${restart[@]}"}; do
-    dname "${NEW_ATOMS[$unit]%% *}"
-    if is_up "${NEW_ATOMS[$unit]%% *}"; then
-      "${DINITCTL[@]}" --quiet restart --force "$DN" || rc=4
     else
-      "${DINITCTL[@]}" --quiet start "$DN" || rc=4
+      gone=()
+      while IFS= read -r line; do
+        line=${line:11}
+        name=${line%% *}
+        [[ -n $name ]] || continue
+        if [[ ! -e $new_db/$desc_dir/$name ]]; then gone+=("$name"); continue; fi
+        cmp -s "$old_db/$desc_dir/$name" "$new_db/$desc_dir/$name" && continue
+        if ! "${DINITCTL[@]}" --quiet reload "$name" 2>/dev/null; then
+          # (a running service that cannot take the change - another kind of
+          # service, a requirement that is not up - is stopped first; the
+          # targets bring it back at the end)
+          "${DINITCTL[@]}" --quiet stop --force --ignore-unstarted "$name"
+          "${DINITCTL[@]}" --quiet reload "$name" || { echo "warning: dinit cannot read $name again" >&2; rc=4; }
+        fi
+      done <<< "$("${DINITCTL[@]}" list 2>/dev/null)"
+      for name in ${gone[@]+"${gone[@]}"}; do
+        "${DINITCTL[@]}" --quiet stop --force --ignore-unstarted "$name"
+      done
+      # (a service is unloaded only once what refers to it is: as many rounds
+      # as it takes)
+      while (( ${#gone[@]} )); do
+        left=()
+        for name in "${gone[@]}"; do
+          "${DINITCTL[@]}" --quiet unload "$name" 2>/dev/null || left+=("$name")
+        done
+        (( ${#left[@]} < ${#gone[@]} )) || break
+        gone=(${left[@]+"${left[@]}"})
+      done
     fi
-  done
+  fi
 elif [[ $new_db != "$old_db" ]]; then
   s6-rc-update -b -v1 -f "$conv" "$new_db/compiled"
   code=$?
@@ -525,17 +552,52 @@ rm -f "$conv"
 # 4. start what is new (in the order ranks give), reload what asked for it
 
 if [[ $running_init == dinit ]]; then
-  # (each with what it requires, in the order of their ranks; all of a unit's
-  # atoms: a socket's activator and the like are not required by it)
-  while read -r _ unit; do
+  # dinit restart waits forever for a waits-for dependency explicitly
+  # stopped in step 1. Bring these back in rank order with the restarts.
+  # The other controllers still restart before starting new services.
+  switch_actions() {
+    local unit
+    if [[ $running_kind != dinit ]]; then
+      for unit in "${restart[@]}"; do printf '0 %s restart\n' "$unit"; done
+    fi
+    {
+      for unit in "${start[@]}" "${stop_start[@]}"; do
+        printf '%s %s start\n' "${NEW_UNIT_RANK[$unit]}" "$unit"
+      done
+      if [[ $running_kind == dinit ]]; then
+        for unit in "${restart[@]}"; do
+          printf '%s %s restart\n' "${NEW_UNIT_RANK[$unit]}" "$unit"
+        done
+      fi
+    } | sort -n
+  }
+  restart_is_up() {
+    # A forced stop can also take down a hard dependent. The planning
+    # snapshot predates those stops and dinit cannot restart a down unit.
+    if [[ $running_kind == dinit ]]; then
+      "${DINITCTL[@]}" --quiet is-started "$DN"
+    else
+      is_up "$1"
+    fi
+  }
+  while read -r _ unit operation; do
+    if [[ $operation == restart ]]; then
+      atom=${NEW_ATOMS[$unit]%% *}
+      dname "$atom"
+      if restart_is_up "$atom"; then
+        "${DINITCTL[@]}" --quiet restart --force "$DN" || rc=4
+      else
+        "${DINITCTL[@]}" --quiet start "$DN" || rc=4
+      fi
+      continue
+    fi
+    # Start all atoms, including any socket activator.
     for atom in ${NEW_ATOMS[$unit]}; do
       [[ $atom == *-log ]] && continue
       dname "$atom"
       "${DINITCTL[@]}" --quiet start "$DN" || rc=4
     done
-  done < <(for unit in ${start[@]+"${start[@]}"} ${stop_start[@]+"${stop_start[@]}"}; do
-             printf '%s %s\n' "${NEW_UNIT_RANK[$unit]}" "$unit"
-           done | sort -n)
+  done < <(switch_actions)
   start_atoms=()
   # What the stops and restarts above took down with them (dependents
   # stopped by --force: nscd's nss-lookup.target, say) comes back: whatever

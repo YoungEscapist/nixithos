@@ -25,7 +25,11 @@
 
     with subtest(f"init is {init}"):
         machine.fail("pgrep -x systemd")
-        if init == "runit":
+        if init == "ninit":
+            machine.succeed("grep -qx ninit /proc/1/comm")
+            machine.succeed("ninitctl status multi-user.target | grep 'State: started'")
+            machine.succeed("test -s /run/units/.db/ninit/dispatch")
+        elif init == "runit":
             machine.succeed("grep -qx runit /proc/1/comm")
             # runsvdir keeps a runsv for each process, and unit-rc the graph
             machine.succeed("pgrep -x runsvdir && pgrep -x runsv && pgrep -f 'unit-rc daemon'")
@@ -118,7 +122,7 @@
         machine.succeed("test -S /nix/var/nix/daemon-socket/socket")
         # socket activation: the daemon starts when a client first comes
         machine.fail("systemctl is-active nix-daemon.service")
-        machine.succeed("su -s /bin/sh nobody -c 'nix-store -q --hash /run/current-system'")
+        machine.succeed("timeout -k 5 60 su -s /bin/sh nobody -c 'nix-store -q --hash /run/current-system'")
         machine.wait_until_succeeds("systemctl is-active nix-daemon.service")
         pid = machine.succeed("systemctl show -p MainPID --value nix-daemon").strip()
         machine.succeed("systemctl restart nix-daemon")

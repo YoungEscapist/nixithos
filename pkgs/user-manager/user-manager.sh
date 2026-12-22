@@ -67,7 +67,8 @@ user_db() {
   else
     d=$(readlink -f /run/current-system/s6-db) || return 1
   fi
-  printf '%s/user' "$d"
+  # Compare stable user database paths across system-only switches.
+  readlink -f "$d/user"
 }
 
 # DN: the name dinit knows atom $1 by (unitc's dname: `@`, `\`, `:` are not
@@ -182,7 +183,7 @@ cmd_hook() {
   case $type in
     open_session)
       # a manager that is just being taken down has to be gone first
-      for i in $(seq 600); do
+      for (( i = 0; i < 600; i++ )); do
         [[ -e $SESSIONS/$uid.stopping ]] || break
         sleep 0.1
       done
@@ -203,7 +204,7 @@ cmd_hook() {
       if (( started )); then
         local mdir
         mdir=$(manager_dir "$uid")
-        for i in $(seq 300); do
+        for (( i = 0; i < 300; i++ )); do
           [[ -e $STATES/$uid/units/.up ]] && break
           # (a manager that has died is not going to be up: as user@UID.service
           # failing to start, which the session does not wait for either)
@@ -220,12 +221,17 @@ cmd_hook() {
 }
 
 # Sessions that ended without telling anyone leave their token behind.
-prune_tokens() {
-  local dir=$1 t
+has_session() {
+  local dir=$1 t live=0
   for t in "$dir"/*; do
     [[ -e $t ]] || continue
-    [[ -d /proc/${t##*/} ]] || rm -f "$t"
+    if [[ -d /proc/${t##*/} ]]; then
+      live=1
+    else
+      rm -f "$t" || live=1
+    fi
   done
+  (( live ))
 }
 
 # --------------------------------------------------------------------------
@@ -240,7 +246,7 @@ start_lingering() {
     name=${f##*/}
     uid=$(id -u "$name" 2>/dev/null) || continue
     (( uid == 0 || uid >= 1000 )) || continue
-    [[ -d $(manager_dir "$uid") ]] && continue
+    [[ -d $SCAN/user-$uid ]] && continue
     # (one that is being taken down is not to come back)
     [[ -e $SESSIONS/$uid.stopping ]] && continue
     # The login manager makes it for a lingering user too, but it may not be
@@ -258,7 +264,7 @@ start_lingering() {
 }
 
 cmd_supervise() {
-  local svpid dir uid now since name tokens
+  local svpid dir uid now since name tick
   mkdir -p "$SCAN" "$SESSIONS" /run/user
 
   s6-svscan -- "$SCAN" &
@@ -277,22 +283,25 @@ cmd_supervise() {
   }
   trap stop_all TERM
 
+  # Keep both ends of a private pipe open. A timed read is interruptible
+  # by TERM and avoids starting a new sleep process every two seconds.
+  exec {tick}<> <(:)
   while kill -0 "$svpid" 2>/dev/null; do
     start_lingering
     for dir in "$SCAN"/user-*; do
       [[ -d $dir ]] || continue
       uid=${dir##*/user-}
       [[ -e $SESSIONS/$uid.stopping ]] && continue
-      tokens=0
-      if [[ -d $SESSIONS/$uid ]]; then
-        prune_tokens "$SESSIONS/$uid"
-        [[ -n $(ls -A "$SESSIONS/$uid" 2>/dev/null) ]] && tokens=1
+      # While a session is live the PID files already answer the question.
+      # Skip the name lookup and avoid launching ls and rm on every tick.
+      if has_session "$SESSIONS/$uid"; then
+        [[ -e $SESSIONS/$uid.idle ]] && rm -f "$SESSIONS/$uid.idle"
+        continue
       fi
       name=$(id -nu "$uid" 2>/dev/null) || name=
-      # a session, or a lingering user (the temporary lingering this program
-      # set up for a session does not count) keeps the manager
-      if (( tokens )) || { lingering "$name" && [[ ! -e $SESSIONS/$uid.templinger ]]; }; then
-        rm -f "$SESSIONS/$uid.idle"
+      # Temporary lingering set up for a session does not count.
+      if lingering "$name" && [[ ! -e $SESSIONS/$uid.templinger ]]; then
+        [[ -e $SESSIONS/$uid.idle ]] && rm -f "$SESSIONS/$uid.idle"
         continue
       fi
       now=$EPOCHSECONDS
@@ -311,9 +320,7 @@ cmd_supervise() {
         rmdir "$SESSIONS/$uid" 2>/dev/null
         rm -f "$SESSIONS/$uid.stopping" ) &
     done
-    # woken early by the trap
-    sleep 2 &
-    wait $!
+    read -r -t 2 -u "$tick" _ || :
   done
 }
 

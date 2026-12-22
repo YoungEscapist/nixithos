@@ -638,11 +638,12 @@ eval "exec $logOutFd>&- $logErrFd>&-"
 # Storage daemons are distinguished by an @ in front of their command line:
 # https://www.freedesktop.org/wiki/Software/systemd/RootStorageDaemons/
 for pid in $(pgrep -v -f '^@'); do
-    # Make sure we don't kill kernel processes, see #15226 and:
-    # http://stackoverflow.com/questions/12213445/identifying-kernel-threads
+    [ "$pid" -eq "$$" ] && continue
+    # ash's -e follows the procfs magic link. A kernel thread has no
+    # executable, so avoid spawning readlink for every such PID. Keep
+    # the original check on the remaining processes before signalling.
+    [ -e "/proc/$pid/exe" ] || continue
     readlink "/proc/$pid/exe" &> /dev/null || continue
-    # Try to avoid killing ourselves.
-    [ $pid -eq $$ ] && continue
     kill -9 "$pid"
 done
 

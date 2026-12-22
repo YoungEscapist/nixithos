@@ -40,6 +40,12 @@ let
     logScript = cfg.logging.script;
   };
 
+  useLogger = cfg.logging.nativeLauncher && cfg.logging.script == "n10 s1000000 T";
+  logger = pkgs.callPackage ../../pkgs/unit-runtime/logger.nix {
+    inherit runtime;
+    logDir = cfg.logging.directory;
+  };
+
   nativeServiceModule =
     { name, config, ... }:
     {
@@ -201,6 +207,7 @@ let
         unitc \
           --units "$units" \
           --out "$out" \
+          ${lib.optionalString useLogger "--logger ${logger}/bin/unit-log"} \
           --runtime ${runtime}/bin/unit-runtime \
           --bash ${pkgs.runtimeShell} \
           --fdholder unit-fdholder \
@@ -216,10 +223,12 @@ let
         # dinit's descriptions (dinit/, or runit/ for unit-rc), with every
         # path in them through the database of the running configuration
         unitc \
+          ${lib.optionalString (config.nixithos.init == "ninit" && config.nixithos.sharedJournal) "--shared-journal"} \
           --init ${config.nixithos.init} \
           --units "$units" \
           --out "$out" \
           --final-out ${live} \
+          ${lib.optionalString useLogger "--logger ${live}/bin/unit-log"} \
           --runtime ${live}/bin/unit-runtime \
           --supervise ${live}/bin/unit-supervise \
           --execlineb ${pkgs.execline}/bin/execlineb \
@@ -228,7 +237,13 @@ let
           --fdholder unit-fdholder \
           --notification-fd ${toString runtime.notificationFd} \
           --native ${nativeJSON}
+        ${lib.optionalString (config.nixithos.init == "ninit") ''
+          ${pkgs.buildPackages.python3.interpreter} ${../../pkgs/ninit/verify.py} \
+            ${pkgs.buildPackages.nixithos.verified.engine} "$out/ninit/plan"
+          ${pkgs.callPackage ../../pkgs/ninit { }}/bin/ninit --check "$out/ninit"
+        ''}
         mkdir "$out/bin"
+        ${lib.optionalString useLogger "ln -s ${logger}/bin/unit-log $out/bin/"}
         ln -s ${runtime}/bin/unit-runtime ${pkgs.nixithos.unitTools}/bin/unit-supervise "$out/bin/"
         ${lib.optionalString (config.nixithos.init == "openrc") ''
           # the tools of the scripts (unitc --init openrc), through the database
@@ -258,14 +273,14 @@ let
         unitc \
           --scope user \
           --units "$userUnits" \
-          --out "$out/user" \
+          --out "$out" \
           --runtime ${runtime}/bin/unit-runtime \
           --bash ${pkgs.runtimeShell} \
           --fdholder unit-fdholder \
           --notification-fd ${toString runtime.notificationFd} \
           --native ${userNativeJSON}
-        s6-rc-compile -v1 "$out/user/compiled-boot" "$out/user/source-boot"
-        s6-rc-compile -v1 "$out/user/compiled" "$out/user/source"
+        s6-rc-compile -v1 "$out/compiled-boot" "$out/source-boot"
+        s6-rc-compile -v1 "$out/compiled" "$out/source"
       ''
     else
       ''
@@ -275,7 +290,7 @@ let
           --init dinit \
           --scope user \
           --units "$userUnits" \
-          --out "$out/user" \
+          --out "$out" \
           --final-out ${lib.escapeShellArg userLive} \
           --runtime ${lib.escapeShellArg "${userLive}/bin/unit-runtime"} \
           --supervise ${lib.escapeShellArg "${userLive}/bin/unit-supervise"} \
@@ -285,30 +300,37 @@ let
           --fdholder unit-fdholder \
           --notification-fd ${toString runtime.notificationFd} \
           --native ${userNativeJSON}
-        mkdir "$out/user/bin"
-        ln -s ${runtime}/bin/unit-runtime ${pkgs.nixithos.unitTools}/bin/unit-supervise "$out/user/bin/"
+        mkdir "$out/bin"
+        ln -s ${runtime}/bin/unit-runtime ${pkgs.nixithos.unitTools}/bin/unit-supervise "$out/bin/"
       '';
+
+  databaseInputs = {
+    nativeBuildInputs = [
+      pkgs.buildPackages.nixithos.unitc
+      pkgs.buildPackages.s6-rc
+    ];
+    preferLocalBuild = true;
+    allowSubstitutes = false;
+  };
+
+  # A system unit edit must not recompile the user's services. Keep the
+  # original s6-db/user interface for old generations and switch tools.
+  userDatabase = pkgs.runCommand (if userDinit then "dinit-user-database" else "s6-user-database")
+    (databaseInputs // { userUnits = userUnitsAll; })
+    ''
+      mkdir "$out"
+      ${userServices}
+      ln -s "$userUnits" "$out/units"
+    '';
 
   database =
     pkgs.runCommand (if isS6 then "s6-rc-database" else "${config.nixithos.init}-database")
-      {
-        nativeBuildInputs = [
-          pkgs.buildPackages.nixithos.unitc
-          pkgs.buildPackages.s6-rc
-        ];
-        units = config.system.build.systemUnits;
-        userUnits = userUnitsAll;
-        preferLocalBuild = true;
-        allowSubstitutes = false;
-      }
+      (databaseInputs // { units = config.system.build.systemUnits; })
       ''
         ${systemServices}
-        # The services of users: the same, from systemd.user.*, for the
-        # service manager each user gets (../../pkgs/user-manager): an s6
-        # supervision tree (also under runit), or dinit --user.
-        mkdir "$out/user"
-        ${userServices}
-        ln -s "$userUnits" "$out/user/units"
+        ${lib.optionalString isS6 ''mkdir -p "$out/bin"''}
+        ln -s ${pkgs.nixithos.unitc}/bin/unitc "$out/bin/unitc"
+        ln -s ${userDatabase} "$out/user"
       '';
 
   script = name: text: {
@@ -626,6 +648,12 @@ in
     };
 
     logging = {
+      nativeLauncher = lib.mkEnableOption ''
+        the experimental Rust launcher for system loggers with the default
+        s6-log script. Console forwarding uses the regular shell launcher
+      '';
+
+
       directory = mkOption {
         type = types.path;
         default = "/var/log/s6";

@@ -27,6 +27,7 @@ fn decide(line: &str) -> Option<u32> {
         ("change", 8) => policy::change(a == 1, b == 1, c == 1, d == 1,
                                         e == 1, f == 1, g == 1, h == 1) as u32,
         ("start", 3) => policy::start(a == 1, b == 1, c == 1) as u32,
+        ("dispatch", 3) => policy::dispatch(a == 1, b == 1, c == 1) as u32,
         ("ordered", 2) => policy::ordered(a, b) as u32,
         ("recent", 2) => policy::recent(a, b) as u32,
         ("limited", 3) => policy::limited(a, b, c == 1) as u32,

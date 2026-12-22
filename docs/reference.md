@@ -180,6 +180,13 @@ $ finitctl list | grep -E ' (dbus|nscd|multi-user.target)$'
 [{+}     ] nscd
 ```
 
+### ninit
+
+Set `nixithos.init = "ninit";` to test the Rust system manager in a VM.
+It uses a build-time graph and Rattle policy checks. User units run under s6.
+The [ninit guide](ninit.md) covers the optional shared journal, local test
+commands and limits of the measurements.
+
 ## What replaces what
 
 | was | is |

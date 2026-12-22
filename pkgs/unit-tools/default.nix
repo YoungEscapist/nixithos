@@ -5,6 +5,7 @@
   lib,
   stdenv,
   pam,
+  eudev,
   libseccomp,
 }:
 
@@ -17,9 +18,10 @@ stdenv.mkDerivation {
     filter = path: _type: lib.hasSuffix ".c" path || lib.hasSuffix ".inc" path;
   };
 
-  # (unit-pam; unit-seccomp and unit-chroot)
+  # (unit-pam, unit-device-watch, unit-seccomp and unit-chroot)
   buildInputs = [
     pam
+    eudev
     libseccomp
   ];
 
@@ -30,6 +32,7 @@ stdenv.mkDerivation {
     for src in unit-*.c; do
       libs=
       [ "$src" = unit-pam.c ] && libs=-lpam
+      [ "$src" = unit-device-watch.c ] && libs=-ludev
       case $src in unit-seccomp.c | unit-chroot.c) libs=-lseccomp ;; esac
       $CC -std=gnu11 -O2 -Wall -Wextra -Wno-unused-parameter -o "''${src%.c}" "$src" $libs
     done

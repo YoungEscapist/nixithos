@@ -39,6 +39,15 @@ replaceVarsWith {
     restartPolicy = if verifiedRestart then nixithos.verified.restartTable else "";
     bash = "${bash}/bin/bash";
     env = "${coreutils}/bin/env";
+    mkdir = "${coreutils}/bin/mkdir";
+    # Resolve the fixed runtime tools once. The service's own PATH may
+    # differ and is applied only after constructing the exec chain.
+    unitToolsBin = "${lib.getBin nixithos.unitTools}/bin";
+    utilLinuxBin = "${lib.getBin util-linux}/bin";
+    coreutilsBin = "${lib.getBin coreutils}/bin";
+    s6Bin = "${lib.getBin s6}/bin";
+    execlineBin = "${lib.getBin execline}/bin";
+    vtWait = "${nixithos.unitTools}/bin/unit-vt-wait";
     bashLoadables = "${bash}/lib/bash";
     path = lib.makeBinPath (
       [

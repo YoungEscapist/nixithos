@@ -19,6 +19,7 @@
   lib,
   runCommandLocal,
   nix,
+  narRewriter ? null,
 }:
 
 {
@@ -49,6 +50,20 @@ if replacements == [ ] then
   drv
 else
   let
+    pairs =
+      escapeShellArgs (
+        [
+          drv
+          (placeholder "out")
+        ]
+        ++ concatMap (
+          { oldDependency, newDependency }:
+          [
+            oldDependency
+            newDependency
+          ]
+        ) replacements
+      );
     drvName =
       if isNonCaStorePath drv then
         # Reconstruct the name from the actual store path if available.
@@ -65,41 +80,50 @@ else
       else
         throw "cannot reconstruct the derivation name from ${drv}";
   in
-  runCommandLocal drvName { nativeBuildInputs = [ nix.out ]; } ''
-    # a sed pattern for the UTF-16LE form of an ASCII string
-    utf16() {
-        printf '%s' "$1" | sed 's/./&\\x00/g; s/\\x00$//'
-    }
-    createRewriteScript() {
-        while [ $# -ne 0 ]; do
-            oldBasename="$(basename "$1")"
-            newBasename="$(basename "$2")"
-            shift 2
-            if [ ''${#oldBasename} -ne ''${#newBasename} ]; then
-                echo "cannot rewrite $oldBasename to $newBasename: length does not match" >&2
+  runCommandLocal drvName { nativeBuildInputs = [ nix.out ]; } (
+    if narRewriter != null then
+      ''
+        set -o pipefail
+        nix-store --dump ${drv} | ${narRewriter} ${pairs} | nix-store --restore "$out"
+      ''
+    else
+      ''
+        # Generate all substitutions in one process. A system unit directory
+        # can have hundreds of references. Forking basename and sed for each
+        # pair used to dominate the cost of rewriting these small files.
+        export LC_ALL=C
+        awk '
+          function utf16(hash,   i, result) {
+            result=substr(hash,1,1)
+            for (i=2; i<=length(hash); i++)
+              result=result "\\x00" substr(hash,i,1)
+            return result
+          }
+          BEGIN {
+            for (i=1; i<ARGC; i+=2) {
+              old=ARGV[i]; new=ARGV[i+1]
+              sub(/^.*\//, "", old); sub(/^.*\//, "", new)
+              if (length(old) != length(new)) {
+                print "cannot rewrite " old " to " new ": length does not match" > "/dev/stderr"
                 exit 1
-            fi
-            echo "s|$oldBasename|$newBasename|g" >> rewrite.sed
-            # what is left of the old hash, in strings that are not the name
-            echo "s|''${oldBasename:0:32}|''${newBasename:0:32}|g" >> rewrite.sed
-            # ... and the hash in UTF-16, a NUL after every character
-            echo "s|$(utf16 "''${oldBasename:0:32}")|$(utf16 "''${newBasename:0:32}")|g" >> rewrite.sed
-        done
-    }
-    createRewriteScript ${
-      escapeShellArgs (
-        [
-          drv
-          (placeholder "out")
-        ]
-        ++ concatMap (
-          { oldDependency, newDependency }:
-          [
-            oldDependency
-            newDependency
-          ]
-        ) replacements
-      )
-    }
-    nix-store --dump ${drv} | sed -f rewrite.sed | nix-store --restore $out
-  ''
+              }
+              a=substr(old,1,32); b=substr(new,1,32)
+              # Most outputs keep their name, so one hash rule per encoding
+              # suffices. For a rename, match the full basename first, including
+              # in Qt strings. Escape literal dots in basic regular expressions.
+              if (substr(old,33) != substr(new,33)) {
+                wide=utf16(old)
+                gsub(/[.]/, "[.]", wide)
+                gsub(/[.]/, "[.]", old)
+                print "s|" old "|" new "|g"
+                print "s|" wide "|" utf16(new) "|g"
+              }
+              print "s|" a "|" b "|g"
+              print "s|" utf16(a) "|" utf16(b) "|g"
+            }
+            exit
+          }
+        ' ${pairs} > rewrite.sed
+        nix-store --dump ${drv} | sed -f rewrite.sed | nix-store --restore $out
+      ''
+  )

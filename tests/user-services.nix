@@ -21,10 +21,18 @@
         hello = {
           wantedBy = [ "default.target" ];
           environment.GREETING = "hi %u at %h";
+          environment.IDENTITY = "%U:%g:%G";
           serviceConfig.ExecStart = "${pkgs.writeShellScript "hello" ''
+            echo "$IDENTITY" > "$XDG_RUNTIME_DIR/identity.out"
             echo "$GREETING $XDG_RUNTIME_DIR" > "$XDG_RUNTIME_DIR/hello.out"
             exec ${pkgs.coreutils}/bin/sleep infinity
           ''}";
+        };
+        "user-template@".serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          ExecStart = "${pkgs.coreutils}/bin/touch %t/compiled-%i";
+          ExecStop = "${pkgs.coreutils}/bin/rm %t/compiled-%i";
         };
         # starts only when asked for
         on-demand = {
@@ -149,6 +157,8 @@
         except Exception:
             diagnose()
             raise
+        identity = machine.succeed('printf "%s:%s:%s" "$(id -u alice)" "$(id -gn alice)" "$(id -g alice)"')
+        assert machine.succeed("cat /run/user/1000/identity.out").strip() == identity
         assert machine.succeed("cat /run/user/1000/hello.out").strip() == "hi alice at /home/alice /run/user/1000", machine.succeed("cat /run/user/1000/hello.out")
         # the services are the user's: owner, and no way to the system's
         # (matching on the command line: programs started by a path have the
@@ -173,6 +183,17 @@
         user("systemctl --user stop hello")
         machine.fail("su alice -c 'XDG_RUNTIME_DIR=/run/user/1000 systemctl --user is-active hello'")
         user("systemctl --user start hello")
+
+    def check_instance(name):
+        service = f"user-template@{name}.service"
+        marker = f"/run/user/1000/compiled-{name}"
+        user(f"systemctl --user start {service}")
+        assert machine.succeed(f"stat -c %u {marker}").strip() == "1000"
+        user(f"systemctl --user stop {service}")
+        machine.fail(f"test -e {marker}")
+
+    with subtest("compile a user instance in the running generation"):
+        check_instance("first")
 
     with subtest("user sockets"):
         out = machine.succeed("echo ping | su alice -c 'socat -t 3 - UNIX-CONNECT:/run/user/1000/echo.sock'").strip()
@@ -203,16 +224,28 @@
         assert all(p not in ("", "0") for p in before.values()), before
         print(machine.succeed("/run/current-system/specialisation/next/bin/switch-to-configuration test 2>&1"))
         if init == "dinit":
-            machine.succeed("test \"$(readlink -f /run/user-managers/.state/1000/db)\" = \"$(readlink -f /run/current-system/s6-db)/user\"")
+            machine.succeed("test \"$(readlink -f /run/user-managers/.state/1000/db)\" = \"$(readlink -f /run/current-system/s6-db/user)\"")
         machine.wait_until_succeeds("grep -q '^hello alice' /run/user/1000/hello.out", timeout=30)
         assert upid("hello") != before["hello"]
         assert upid("steady") == before["steady"], "an unchanged service was restarted"
         machine.wait_until_succeeds("pgrep -u alice -f 'sleep 1000003'", timeout=30)
         user("systemctl --user is-active fresh.service")
+        check_instance("second")
         machine.wait_until_fails("pgrep -u alice -f 'sleep 1000002'", timeout=30)
         # what does not change goes on working
         out = machine.succeed("echo again | su alice -c 'socat -t 3 - UNIX-CONNECT:/run/user/1000/echo.sock'").strip()
         assert out == "again", out
+
+    with subtest("reapplying unchanged user services keeps the live database"):
+        # A redundant s6-rc-update replaces the index symlink. With dinit
+        # the manager instead replaces its link to the whole database.
+        link = f"{st}/db" if init == "dinit" else f"{st}/db/index.tsv"
+        def link_identity():
+            return machine.succeed(f"stat -c '%i %z' {link}")
+        stamp = link_identity()
+        machine.succeed("/run/current-system/bin/switch-to-configuration test 2>&1")
+        assert link_identity() == stamp, "the same database was installed twice"
+        assert upid("steady") == before["steady"]
 
     with subtest("session bus"):
         user("busctl --user list >/dev/null 2>&1 || dbus-send --session --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.ListNames")

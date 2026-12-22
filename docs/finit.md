@@ -17,6 +17,11 @@ runs the same units: `systemctl`, `journalctl`, the logs, the user managers
   `finit/services.conf`, which `/etc/finit.conf` includes through
   `/run/units/.db`, the database of the configuration that runs. The
   processes of a service run under `unit-supervise`, as under dinit.
+  The service's run script starts its logger directly. The compiler omits
+  the empty logger task that could delay the first connection to a socket.
+  The logger still receives the service's standard output and error streams.
+  The run script sets the completion condition used by older databases so
+  Finit can keep the service running on rollback.
 - **Dependencies.** Finit starts a stanza once all of its conditions are
   asserted. The states it asserts itself (`service/X/ready`,
   `task/X/success`) never come for a unit that fails, so they cannot stand
@@ -43,6 +48,9 @@ runs the same units: `systemctl`, `journalctl`, the logs, the user managers
   `rescan`. Starting an atom starts what it requires and wants first, and
   stopping one stops what requires it, as dinit does; the edges are in
   `finit-deps.tsv`. A task started is waited for until its run has ended.
+  Finit can report a completed manual task as stopped while its mount is
+  still active. The adapter checks the saved result before running the
+  stop hook, so an idle automount can release the backing filesystem.
 - **Live switches.** `switch-to-configuration` stops what has to be stopped,
   activates, points `/run/units/.db` at the new database and has Finit read
   it again (`finitctl rescan`, which waits for the reload to settle): what
@@ -77,7 +85,8 @@ nix-build -A finit.boot          # boot, services, socket activation, shutdown
 nix-build -A finit.units         # unit semantics: dependencies, failures, sockets, timers…
 nix-build -A finit.switch        # live switch and back
 nix-build -A finit.smoke         # PID 1, D-Bus, a service, poweroff
-nix-build -A finit.control       # finitctl: stop/start/restart, notify, try-restart
+nix-build -A finit.control       # readiness, logging, compiler changes, stop and restart hooks
+nix-build -A finit.unit-policies # idle unmount, service and socket templates, cgroup policies
 nix-build -A tests.init-change   # an installation s6 → dinit → runit → OpenRC → Finit → s6
 ```
 

@@ -133,6 +133,7 @@ def install_plan(binary, directory, unstable=False, musl=False):
             wait_for(" LTS")
             press()
             wait_for("Finit")
+            wait_for("ninit")
             press()
             wait_for("Allow unfree packages")
             press()

@@ -482,17 +482,16 @@ static int rsv_is_down(const svc *s) {
 }
 
 /* unit-supervise's status of a process: UP READY PID WANT SVPID PHASE */
-struct sv_stat { int up, ready, pid, svpid; char phase[16]; };
+struct sv_stat { int up, ready, pid, svpid; char want, phase[16]; };
 static int sv_read(const svc *s, struct sv_stat *st) {
   char path[PATH_MAX + 32], line[128];
   snprintf(path, sizeof path, "%s/%s", sv_dir, s->atom);
   FILE *f = fopen(path, "r");
   if (!f) return -1;
-  char want = 0;
   memset(st, 0, sizeof *st);
   int n = 0;
   if (fgets(line, sizeof line, f))
-    n = sscanf(line, "%d %d %d %c %d %15s", &st->up, &st->ready, &st->pid, &want, &st->svpid, st->phase);
+    n = sscanf(line, "%d %d %d %c %d %15s", &st->up, &st->ready, &st->pid, &st->want, &st->svpid, st->phase);
   fclose(f);
   return n == 6 ? 0 : -1;
 }
@@ -607,8 +606,10 @@ static void tick_start_process(svc *s, long long now) {
     /* (the run before this one is over: its supervisor writes its status
      * as it goes, and must not do it over the new one's) */
     if (!rsv_is_down(s)) return;
+    /* A short-lived child may publish its final status before the
+     * request to runsv even returns. Remove the old status first. */
+    unlink(path);
     if (rsv_ctl(s, 'u') == 0) {
-      unlink(path);
       /* (the directory of a service that was started with the file there
        * stays up if runsv is started again) */
       rsv_down_file(s, 0);
@@ -628,7 +629,11 @@ static void tick_start_process(svc *s, long long now) {
     return;
   }
   if (have) {
-    int ok = s->ready ? st.ready : (st.up || !strcmp(st.phase, "idle"));
+    /* With unit-supervise -m a process that never signalled readiness
+     * exits the supervisor on a terminal failure. A wanted-up supervisor
+     * in idle did signal it, even if a short job finished between ticks. */
+    int completed = st.want == 'u' && !strcmp(st.phase, "idle");
+    int ok = completed || (s->ready ? st.ready : st.up);
     if (ok) {
       dbg("%s: started", s->name);
       s->state = ST_STARTED;

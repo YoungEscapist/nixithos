@@ -16,13 +16,15 @@
 }:
 
 let
-  lib = import "${nixpkgs}/lib";
+  source = import ./lib/store-source.nix nixpkgs;
+  lib = import "${source}/lib";
 
   eval =
     args:
     import ./lib/eval-config.nix (
       {
-        inherit nixpkgs system lib;
+        nixpkgs = source;
+        inherit system lib;
       }
       // args
     );
@@ -48,8 +50,8 @@ let
     }:
     let
       testing = import ./lib/testing.nix {
+        nixpkgs = source;
         inherit
-          nixpkgs
           lib
           systemdPackages
           moduleMode
@@ -84,8 +86,8 @@ let
   # ... and on the fourth (OpenRC)
   runOpenrc = runnerFor "replace" { init = "openrc"; };
 
-  # ... and on the fifth (Finit)
   runFinit = runnerFor "replace" { init = "finit"; };
+  runNinit = runnerFor "replace" { init = "ninit"; };
 
   # nixpkgs with `nixos/lib/testing-python.nix` replaced.  Every test of
   # nixos/tests/all-tests.nix goes through it: `runTest` there is its
@@ -109,7 +111,7 @@ let
         let
           lib = pkgs.lib;
           testing = import ${toString ./lib/testing.nix} {
-            nixpkgs = ${toString nixpkgs};
+            nixpkgs = "${source}";
             inherit lib;
             systemdPackages = "replace";${
               lib.optionalString (init != "s6") " init = ${builtins.toJSON init};"
@@ -151,20 +153,20 @@ let
       preferLocalBuild = true;
     } ''
       mkdir -p $out/nixos/lib
-      for f in ${nixpkgs}/*; do
+      for f in ${source}/*; do
         n=$(basename "$f")
         [ "$n" = nixos ] || ln -s "$f" "$out/$n"
       done
-      for f in ${nixpkgs}/nixos/*; do
+      for f in ${source}/nixos/*; do
         n=$(basename "$f")
         case $n in tests|lib) ;; *) ln -s "$f" "$out/nixos/$n" ;; esac
       done
-      for f in ${nixpkgs}/nixos/lib/*; do
+      for f in ${source}/nixos/lib/*; do
         ln -s "$f" "$out/nixos/lib/$(basename "$f")"
       done
       rm $out/nixos/lib/testing-python.nix
       cp ${adapter} $out/nixos/lib/testing-python.nix
-      cp -r ${nixpkgs}/nixos/tests $out/nixos/tests
+      cp -r ${source}/nixos/tests $out/nixos/tests
       chmod -R u+w $out/nixos/tests
     '';
 
@@ -228,6 +230,8 @@ in
     rollback-limine = ./tests/rollback-limine.nix;
   }
   // {
+    replacement-checks = import ./tests/replacement-checks.nix { inherit eval; };
+    unit-links = import ./tests/unit-links.nix { pkgs = hostPkgs; };
     signed-channel = import ./tests/signed-channel.nix { pkgs = hostPkgs; };
     update = import ./tests/update.nix { pkgs = hostPkgs; };
     # the same boot and units, with the nodes built from nixpkgs' unmodified
@@ -251,6 +255,18 @@ in
   # The same tests with dinit as init (nixithos.init = "dinit"):
   #
   #   nix-build -A dinit.boot
+  ninit = lib.mapAttrs (_: runNinit) {
+    boot = ./tests/boot.nix;
+    units = ./tests/units.nix;
+    unit-policies = ./tests/unit-policies.nix;
+    switch = ./tests/switch.nix;
+    journal = ./tests/ninit-journal.nix;
+    login = ./tests/login.nix;
+    sandbox = ./tests/sandbox.nix;
+    user-services = ./tests/user-services.nix;
+    replace = ./tests/replace.nix;
+  };
+
   finit = lib.mapAttrs (_: runFinit) {
     smoke = ./tests/finit.nix;
     control = ./tests/finit-control.nix;

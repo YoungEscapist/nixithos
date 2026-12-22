@@ -156,7 +156,11 @@ case $cmd in
       local native=${native_of[$1]} was stop=/run/units/.db/finit/stop-${native_of[$1]}
       fetch "$1"; was=$STATUS
       "$ctl" stop "$native" || return $?
-      if [[ -x $stop && $was == @(done|running|active) ]]; then
+      # Finit reports a manually started task as stopped again once it
+      # exits. A successful mount or oneshot can still need its stop hook.
+      # The hook removes the result so a second stop leaves it alone.
+      if [[ -x $stop && ( $was == @(done|running|active) ||
+          ( $was == @(stopped|halted) && -r $results/$native && $(< "$results/$native") == 0 ) ) ]]; then
         "$stop" || true
       fi
       (( nowait )) || wait_state down

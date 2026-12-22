@@ -86,18 +86,16 @@ done
 # Nothing that follows may reach the host's mounts.
 mount --make-rprivate / || die "cannot make mounts private"
 
-# Where a path of the unit is: inside its root directory, if it has one.
-inside() { printf '%s%s' "$R" "$1"; }
-
-# The "-" (may be missing) off a path, the root directory in front of it, and
-# whether it is there.
+# Return the rooted path in the caller's variable. Preparing a sandbox
+# can resolve dozens of paths, so avoid subshells and pipes for each one.
 resolve() {
-  local p=$1
-  case $p in
-    -*) p=${p#-}; p=$(inside "${p#[+!]}"); [[ -e $p ]] || return 1 ;;
-    *) p=$(inside "${p#[+!]}"); [[ -e $p ]] || { warn "$p does not exist"; return 1; } ;;
-  esac
-  printf '%s' "$p"
+  local -n result=$1
+  local path=${2#-}
+  result=$R${path#[+!]}
+  if [[ ! -e $result ]]; then
+    [[ $2 == -* ]] || warn "$result does not exist"
+    return 1
+  fi
 }
 
 # (unit-mnt makes the path a mount point of its own first, so that what is done
@@ -105,19 +103,19 @@ resolve() {
 # mounts in one go)
 make_ro() {
   local p
-  p=$(resolve "$1") || return 0
+  resolve p "$1" || return 0
   unit-mnt ro "$p" 2>/dev/null || warn "cannot make $p read-only"
 }
 
 make_rw() {
   local p
-  p=$(resolve "$1") || return 0
+  resolve p "$1" || return 0
   unit-mnt rw "$p" 2>/dev/null || warn "cannot make $p writable"
 }
 
 hide() {
   local p
-  p=$(resolve "$1") || return 0
+  resolve p "$1" || return 0
   if [[ -d $p ]]; then
     mount -t tmpfs -o mode=0000,size=4k,nr_inodes=1,ro tmpfs "$p" 2>/dev/null || warn "cannot hide $p"
   else
@@ -156,7 +154,7 @@ fi
 # instance's, so remounting would change them for everyone)
 
 if [[ -n $protect_proc ]] || (( proc_subset )); then
-  p=$(inside /proc)
+  p=$R/proc
   if [[ -d $p ]]; then
     opts=
     [[ -n $protect_proc ]] && opts=hidepid=$protect_proc
@@ -193,8 +191,8 @@ if (( devices )); then
   fi
   mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs "$d/shm" 2>/dev/null || warn "no /dev/shm"
   mount -t mqueue mqueue "$d/mqueue" 2>/dev/null || rmdir "$d/mqueue" 2>/dev/null
-  mkdir -p -- "$(inside /dev)"
-  mount --move "$d" "$(inside /dev)" || die "cannot put the private /dev in place"
+  mkdir -p -- "$R/dev"
+  mount --move "$d" "$R/dev" || die "cannot put the private /dev in place"
   rmdir "$d" 2>/dev/null
 fi
 
@@ -205,7 +203,7 @@ for entry in ${tmpfs[@]+"${tmpfs[@]}"}; do
   p=${entry%%:*}
   opts=
   [[ $entry == *:* ]] && opts=${entry#*:}
-  p=$(inside "${p#[+!]}")
+  p=$R${p#[+!]}
   # (a tmpfs may be mounted where there is nothing yet)
   [[ -d $p ]] || mkdir -p -- "$p" 2>/dev/null
   [[ -d $p ]] || { warn "cannot make $p"; continue; }
@@ -215,14 +213,14 @@ done
 case $home in
   tmpfs)
     for p in /home /root /run/user; do
-      [[ -d $(inside $p) ]] && mount -t tmpfs -o mode=0755 tmpfs "$(inside $p)" 2>/dev/null
+      [[ -d "$R$p" ]] && mount -t tmpfs -o mode=0755 tmpfs "$R$p" 2>/dev/null
     done ;;
 esac
 
 # bind SRC (a path, or /proc/self/fd/N) on DST (as the unit sees it)
 bind_one() {
   local src=$1 dst=$2 opts=$3 flags=--rbind
-  dst=$(inside "$dst")
+  dst=$R$dst
   if [[ ! -e $dst ]]; then
     if [[ -d $src ]]; then
       mkdir -p "$dst" 2>/dev/null
@@ -249,18 +247,23 @@ bind_one() {
 # What is around goes before what is inside it, as systemd orders its mounts
 # by their paths: BindPaths=/etc/wpa_supplicant stays writable under a
 # BindReadOnlyPaths=/etc/ that comes after it in the unit.
-sorted_binds=()
-while IFS= read -r line; do
-  [[ -n $line ]] && sorted_binds+=("${line#*$'\t'}")
-done < <(
-  for i in ${binds[@]+"${!binds[@]}"}; do
-    IFS=: read -r s d _ <<< "${binds[$i]}"
-    s=${s#-} && s=${s#[+!]}
-    d=${d:-$s} && d=${d%/}
-    n=${d//[!\/]/}
-    printf '%03d %05d\t%s\n' "${#n}" "$i" "${binds[$i]}"
-  done | sort
-)
+# Skip the sort pipeline for the common cases with no binds or one bind.
+if (( ${#binds[@]} < 2 )); then
+  sorted_binds=("${binds[@]}")
+else
+  sorted_binds=()
+  while IFS= read -r line; do
+    [[ -n $line ]] && sorted_binds+=("${line#*$'\t'}")
+  done < <(
+    for i in ${binds[@]+"${!binds[@]}"}; do
+      IFS=: read -r s d _ <<< "${binds[$i]}"
+      s=${s#-} && s=${s#[+!]}
+      d=${d:-$s} && d=${d%/}
+      n=${d//[!\/]/}
+      printf '%03d %05d\t%s\n' "${#n}" "$i" "${binds[$i]}"
+    done | sort
+  )
+fi
 late_binds=() rw_binds=()
 for entry in ${sorted_binds[@]+"${sorted_binds[@]}"}; do
   IFS=: read -r src dst opts <<< "$entry"
@@ -300,16 +303,16 @@ case $system in
     unit-mnt strict ${R:+"$R"} 2>/dev/null || warn "cannot make the file system read-only"
     # What systemd leaves writable for ProtectHome= to deal with (below), and
     # /run where it leaves that too (with ProtectProc=, see unitc).
-    (( run_rw )) && [[ -d $(inside /run) ]] && unit-mnt rw "$(inside /run)" 2>/dev/null
+    (( run_rw )) && [[ -d "$R/run" ]] && unit-mnt rw "$R/run" 2>/dev/null
     for p in /home /root /run/user; do
-      [[ -d $(inside $p) ]] && unit-mnt rw "$(inside $p)" 2>/dev/null
+      [[ -d "$R$p" ]] && unit-mnt rw "$R$p" 2>/dev/null
     done ;;
 esac
 
 case $home in
-  yes) for p in /home /root /run/user; do [[ -e $(inside $p) ]] && hide "$p"; done ;;
+  yes) for p in /home /root /run/user; do [[ -e "$R$p" ]] && hide "$p"; done ;;
   read-only) for p in /home /root /run/user; do make_ro "-$p"; done ;;
-  tmpfs) for p in /home /root /run/user; do [[ -d $(inside $p) ]] && unit-mnt ro "$(inside $p)" 2>/dev/null; done ;;
+  tmpfs) for p in /home /root /run/user; do [[ -d "$R$p" ]] && unit-mnt ro "$R$p" 2>/dev/null; done ;;
 esac
 
 for p in ${ro[@]+"${ro[@]}"}; do make_ro "$p"; done
@@ -327,7 +330,7 @@ fi
 
 if [[ -n $private_tmp ]]; then
   for pair in tmp:/tmp var-tmp:/var/tmp; do
-    src=$private_tmp/${pair%%:*} dst=$(inside "${pair#*:}")
+    src=$private_tmp/${pair%%:*} dst=$R${pair#*:}
     # (a root directory has nothing yet)
     [[ -n $R && ! -d $dst ]] && mkdir -p -- "$dst" 2>/dev/null
     [[ -d $src && -d $dst ]] || continue
@@ -341,7 +344,7 @@ for entry in ${late_binds[@]+"${late_binds[@]}"}; do
   bind_one "/proc/self/fd/$held" "$dst" "$opts"
   # (made after ProtectSystem=, so not read-only by it: writable, as a bind
   # is under systemd, unless asked for otherwise)
-  [[ ,$opts, == *,ro,* ]] || mount -o remount,bind,rw -- "$(inside "$dst")" 2>/dev/null
+  [[ ,$opts, == *,ro,* ]] || mount -o remount,bind,rw -- "$R$dst" 2>/dev/null
   exec {held}<&-
 done
 
@@ -350,7 +353,7 @@ for p in ${rw[@]+"${rw[@]}"}; do make_rw "$p"; done
 # BindPaths= stays writable under ProtectSystem=strict and the like, as with
 # systemd (wpa_supplicant saves its configuration through one)
 for p in ${rw_binds[@]+"${rw_binds[@]}"}; do
-  mount -o remount,bind,rw -- "$(inside "$p")" 2>/dev/null
+  mount -o remount,bind,rw -- "$R$p" 2>/dev/null
 done
 
 # The working directory was entered before any of the above: it is the

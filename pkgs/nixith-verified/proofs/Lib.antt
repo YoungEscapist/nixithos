@@ -81,3 +81,9 @@ limited = record {
   returns-clause-disabled = λ known h. grind_qf;
   returns-clause-below = λ known h. grind_qf;
 }
+
+pub dispatch {𝓁} : needs.dispatch-needs {𝓁}
+dispatch = record {
+  returns-clause-policy = λ known. grind_qf;
+  returns-clause-safe = λ known h. grind_qf;
+}

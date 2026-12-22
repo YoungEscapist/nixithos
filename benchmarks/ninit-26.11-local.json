@@ -1,0 +1,136 @@
+{
+  "date_utc": "2026-12-21",
+  "host": "AMD Ryzen 7 5800X, Linux x86_64, Nix 2.35.6, normal desktop load.",
+  "nixpkgs": {
+    "branch": "nixos-26.11",
+    "release": "26.11",
+    "rev": "1fbe61b5b2777efca71359c92e61e1a638760997",
+    "sha256": "sha256-vJFigjmXHH8iHNqF5rExgZeRZktXNgyxaGLo+jFnY28=",
+    "version": "26.11pre-git"
+  },
+  "snapshots": {
+    "before": "sha256-EuXwfrxDDRchX6eTK4WQQlyw3dMsUw4KvemyaiHmGJQ=",
+    "after": "sha256-wMGAN1jjxf456Gd+oEZtaoCQa+ZdMQnACevOLKL6j/8="
+  },
+  "system": "Minimal ninit on the project release pin, before and after the combined rebuild, reference filter, service runtime and status query changes. The subsequent Finit logger changes and the relocation of the runtime template compiler are outside this series.",
+  "conditions": "Same physical host, a separate local store on a second volume. Warm inputs and two build slots with two cores per job. Ran one build or test VM at a time. Completed the guest series before timing rebuilds. Compare only within this series.",
+  "order": "All arrays are in trial order (1–6). Before first in odd pairs, after first in even pairs. Full first for rebuild pairs 1, 2 and 5, partial first for 3, 4 and 6.",
+  "boot": {
+    "command": "nix-build TREE/benchmarks --no-out-link --argstr nixpkgs PIN --argstr init ninit --argstr trial integratedN --max-jobs 2 --cores 2",
+    "method": "KVM, two vCPUs and 1536 MiB, default DHCP wait, standard per-service logging. Guest uptime when the driver observed multi-user.target through the systemctl supplied by that version. The time includes polling. MemTotal minus MemAvailable and the number of numeric /proc directories, including kernel tasks, ten seconds later.",
+    "fields": [
+      "uptime_at_readiness_probe_s",
+      "used_kib_after_10_s",
+      "process_count_after_10_s"
+    ],
+    "before": [
+      [
+        12.9,
+        255880,
+        163
+      ],
+      [
+        11.6,
+        255112,
+        167
+      ],
+      [
+        11.55,
+        256584,
+        164
+      ],
+      [
+        11.54,
+        259692,
+        164
+      ],
+      [
+        12.53,
+        257992,
+        164
+      ],
+      [
+        11.6,
+        254540,
+        164
+      ]
+    ],
+    "after": [
+      [
+        12.63,
+        256092,
+        160
+      ],
+      [
+        12.36,
+        252828,
+        159
+      ],
+      [
+        11.58,
+        256212,
+        160
+      ],
+      [
+        13.63,
+        258692,
+        159
+      ],
+      [
+        11.44,
+        250496,
+        159
+      ],
+      [
+        11.56,
+        247380,
+        157
+      ]
+    ]
+  },
+  "rebuild": {
+    "command": "nix-build TREE/lib/nixith.nix -A system --arg tree TREE --arg nixpkgs PIN --argstr configuration FILE --no-out-link --max-jobs 2 --cores 2 --option substitute false",
+    "partial_args": "--argstr only services.openssh.ports --arg previous BASE_SOURCE_JSON",
+    "ports": "The full port is base_port plus trial ID. The partial port is ten higher. Each version has its own range.",
+    "method": "A minimal host with OpenSSH enabled. Changed only its port, full or --only services.openssh.ports over the corresponding initial generation. Measured from the start to the return of nix-build. No activation. The initial builds and checks are outside the timed interval.",
+    "validation": "Checked the SSH port and source layers. Both dependency checks and the SSH configuration were built for each change. The new implementation compiled the system database once, reusing the user database. The original implementation compiled both.",
+    "before": {
+      "base_port": 6100,
+      "full_s": [
+        20.265,
+        20.265,
+        20.244,
+        21.477,
+        20.28,
+        21.648
+      ],
+      "partial_s": [
+        20.812,
+        22.563,
+        20.622,
+        20.658,
+        20.663,
+        20.498
+      ]
+    },
+    "after": {
+      "base_port": 6200,
+      "full_s": [
+        10.527,
+        9.787,
+        9.783,
+        9.722,
+        9.875,
+        9.785
+      ],
+      "partial_s": [
+        10.333,
+        10.223,
+        10.67,
+        10.211,
+        10.176,
+        10.126
+      ]
+    }
+  }
+}

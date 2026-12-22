@@ -44,7 +44,7 @@ set -euo pipefail
 : "${NI_SHELL:=bash}"        # bash zsh fish nushell
 : "${NI_LOADER:=systemd-boot}"  # systemd-boot limine grub refind (UEFI)
 : "${NI_KERNEL:=linuxPackages}"  # pkgs.<this>: linuxPackages_latest, _zen...
-: "${NI_INIT:=s6}"            # s6 dinit runit openrc finit (nixithos.init)
+: "${NI_INIT:=s6}"            # s6 dinit runit openrc finit ninit (nixithos.init)
 : "${NI_CHANNEL:=stable}"     # stable | unstable: the nixpkgs of the system
 : "${NI_PINS:=}"              # where the tree's nixpkgs*.json are (the installer sets it)
 : "${NI_UNFREE:=0}"
@@ -88,8 +88,8 @@ case $NI_KERNEL in
     *) fail "NI_KERNEL: $NI_KERNEL is not a kernel of nixpkgs" ;;
 esac
 case $NI_INIT in
-    s6 | dinit | runit | openrc | finit) ;;
-    *) fail "NI_INIT: $NI_INIT is not an init system of NixithOS (s6, dinit, runit, openrc, finit)" ;;
+    s6 | dinit | runit | openrc | finit | ninit) ;;
+    *) fail "NI_INIT: $NI_INIT is not an init system of NixithOS (s6, dinit, runit, openrc, finit, ninit)" ;;
 esac
 case $NI_CHANNEL in
     stable)
@@ -237,7 +237,7 @@ EOF
     if [ "$NI_INIT" = s6 ]; then
         cat << 'EOF'
   # The init system: s6 (s6-linux-init and s6-rc), the default.
-  # Alternatives: nixithos.init = "dinit", "runit", "openrc" or "finit" (after a reboot).
+  # Alternatives: nixithos.init = "dinit", "runit", "openrc", "finit" or "ninit" (after a reboot).
 
 EOF
     else

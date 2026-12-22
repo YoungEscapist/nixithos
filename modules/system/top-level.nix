@@ -71,25 +71,34 @@ let
   # when everything is fine and says what is wrong otherwise.  The text is
   # read at evaluation time, so a failure stops `nixos-rebuild` before it
   # installs anything, with that text as the error.
-  verdicts =
-    checks: drv: lib.concatStrings (map (check: builtins.readFile (check drv)) checks);
+  # Put both sets of checks in one build request. Nix can then scan the
+  # original closure while rewriting its dependencies. The two reports
+  # stay separate so the original diagnostic still takes precedence.
+  verdicts = pkgs.runCommandLocal "nixith-replacement-verdicts" {
+    before = map (check: check baseSystemAssertWarn) config.system.replaceDependencies.preChecks;
+    after = map (check: check replaced) config.system.replaceDependencies.postChecks;
+  } ''
+    mkdir "$out"
+    cat $before </dev/null > "$out/before"
+    cat $after </dev/null > "$out/after"
+  '';
 
-  # Only what there is to replace: replaceDependencies warns about each
-  # replacement whose original the system does not depend on (dev outputs,
-  # the 32-bit libraries of a system without 32-bit programs).
-  relevantReplacements =
-    let
-      closure = pkgs.closureInfo { rootPaths = [ baseSystemAssertWarn ]; };
-      paths = lib.splitString "\n" (builtins.readFile "${closure}/store-paths");
-    in
-    builtins.filter (r: builtins.elem (toString r.oldDependency) paths) replacements;
-
+  # replaceDependencies already filters absent outputs using its reference
+  # graph. Suppress its warnings for optional outputs (e.g. 32-bit libraries)
+  # so we don't have to materialize and read a second closure just to prefilter.
   replaced =
-    if relevantReplacements == [ ] then
+    if replacements == [ ] then
       baseSystemAssertWarn
     else
       (pkgs.replaceDependencies.override {
         replaceDirectDependencies = pkgs.callPackage ../../pkgs/replace-direct-dependencies.nix {
+          # ninit already builds with Rust. Keep the existing toolchain for
+          # the other backends, especially on first install.
+          narRewriter =
+            if config.nixithos.init == "ninit" then
+              pkgs.buildPackages.callPackage ../../pkgs/rewrite-references.nix { }
+            else
+              null;
           # (the build uses nix-store; a system without Nix - nix.enable =
           # false, pkgs.nix taken away, as in the without-nix test - still
           # gets one, from nixpkgs without the system's overlays)
@@ -102,8 +111,8 @@ let
       })
         {
           drv = baseSystemAssertWarn;
-          replacements = relevantReplacements;
-          inherit cutoffPackages;
+          inherit replacements cutoffPackages;
+          verbose = false;
         };
 
   system =
@@ -111,8 +120,8 @@ let
       baseSystemAssertWarn
     else
       let
-        before = verdicts config.system.replaceDependencies.preChecks baseSystemAssertWarn;
-        after = verdicts config.system.replaceDependencies.postChecks replaced;
+        before = builtins.readFile "${verdicts}/before";
+        after = builtins.readFile "${verdicts}/after";
       in
       if before != "" then
         throw "the dependency replacement cannot be applied to this system:\n${before}"

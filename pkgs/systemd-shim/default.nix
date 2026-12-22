@@ -10,6 +10,8 @@
 {
   lib,
   runCommand,
+  runCommandCC,
+  rustc,
   replaceVarsWith,
   runtimeShell,
   bash,
@@ -31,6 +33,10 @@
 
   # the init system of the configuration (nixithos.init): what `shutdown` is
   init ? "s6",
+
+  # Standalone tools carry their compiler. An installed system supplies
+  # the compiler from the active generation instead.
+  instanceCompiler ? "${nixithos.unitc}/bin/unitc",
 
   # elogind, if there is a login manager: PAM then gets its session module
   # under the name it is looked up by, and `loginctl` exists.
@@ -78,7 +84,8 @@ let
       }
       // lib.optionalAttrs (name == "systemctl") {
         finit = "${nixithos.finit}";
-        unitc = "${nixithos.unitc}/bin/unitc";
+        unitc = instanceCompiler;
+        realpathBuiltin = "${bash}/lib/bash/realpath";
       }
       // lib.optionalAttrs (name == "systemd-analyze") {
         analyze = if clientTools != null then "${clientTools}/bin/systemd-analyze" else "";
@@ -87,6 +94,20 @@ let
         ${bash}/bin/bash -n $target
       '';
     };
+
+  # Compile only the query client. Changes to PID 1 or to its scheduler
+  # must not rebuild the shim embedded in every service environment.
+  nativeSystemctl = runCommandCC "ninit-systemctl" { nativeBuildInputs = [ rustc ]; } ''
+    mkdir -p "$out/bin" "$out/libexec"
+    ln -s ${script "systemctl"} "$out/libexec/systemctl"
+    cp ${../ninit/query.rs} query.rs
+    cp ${./systemctl.rs} systemctl.rs
+    SYSTEMCTL_SHELL="$out/libexec/systemctl" rustc --edition 2021 -O -C strip=symbols \
+      systemctl.rs -o "$out/bin/systemctl"
+  '';
+
+  entry = name:
+    if name == "systemctl" && init == "ninit" then "${nativeSystemctl}/bin/systemctl" else script name;
 
   scripts = [
     "systemctl"
@@ -158,7 +179,7 @@ runCommand "systemd-shim"
   ''
     mkdir -p $out/bin $out/lib/systemd $out/lib/udev $out/example/sysctl.d
 
-    ${lib.concatMapStringsSep "\n" (name: "ln -s ${script name} $out/bin/${name}") scripts}
+    ${lib.concatMapStringsSep "\n" (name: "ln -s ${entry name} $out/bin/${name}") scripts}
 
     # tmpfiles.d and sysusers.d are implemented by sd-tools
     ln -s ${nixithos.sd-tools}/bin/sd-tmpfiles $out/bin/systemd-tmpfiles
@@ -205,7 +226,8 @@ runCommand "systemd-shim"
 
     # init
     for cmd in halt poweroff reboot; do
-      ln -s systemctl $out/bin/$cmd
+      # The shell uses the invoked basename to select the power command.
+      ln -s ${if init == "ninit" then script "systemctl" else "systemctl"} $out/bin/$cmd
     done
     ${
       if init == "s6" then

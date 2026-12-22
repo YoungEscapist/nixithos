@@ -1,0 +1,704 @@
+{
+  "date_utc": "2026-12-21",
+  "host": "AMD Ryzen 7 5800X, Linux x86_64, Nix 2.35.6. Normal desktop load. Rebuild and VM timing series ran separately.",
+  "nixpkgs": {
+    "version": "27.05pre-git",
+    "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io="
+  },
+  "rebuild": {
+    "system": "Minimal NixithOS with ninit, OpenSSH and the default library replacement policy.",
+    "change": "SSH port only. Each partial build selects services.openssh.ports from a new configuration over the warm base.",
+    "command": "nix-build TREE/lib/nixith.nix -A system --arg tree TREE [--arg or --argstr] nixpkgs PIN --argstr configuration FILE --no-out-link --max-jobs 2 --cores 2",
+    "partial_args": "--argstr only services.openssh.ports --arg previous BASE_SOURCE_JSON",
+    "ports": "The full port is base_port plus trial ID. The partial port is ten higher. Each version has its own range.",
+    "timing": "Wall seconds from invocation to return. Excludes the base build, activation and subsequent validation. Standard substituters enabled.",
+    "order": "Before then after on odd trials, reversed on even trials. Full first on 1, 2 and 5, partial first on 3, 4 and 6. The string control used full builds only. Trial 3 was interrupted before both durations were saved. Only complete pairs 1, 2, 4 and 5 are included.",
+    "validation": "All timed builds created sshd.conf-final and ran both dependency checks. Checked the SSH port and source layers after each build. The separate user database was reused in every optimized build.",
+    "snapshots": {
+      "before": "sha256-EuXwfrxDDRchX6eTK4WQQlyw3dMsUw4KvemyaiHmGJQ=",
+      "after": "sha256-RQABgnTsoy/MGSXAE6HSRbreKkGEpsu4ZlxxDP+2AR8="
+    },
+    "compared": "Two local ninit snapshots, with identical inputs outside Nixpkgs import, service database generation, unit directory builders, user manager and library replacement. Both precede the runtime environment change.",
+    "path": {
+      "trial_ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "before": {
+        "base_port": 4100,
+        "full_s": [
+          20.776,
+          20.377,
+          20.026,
+          19.742,
+          23.647,
+          23.758
+        ],
+        "partial_s": [
+          20.579,
+          24.35,
+          23.673,
+          23.436,
+          19.305,
+          19.547
+        ]
+      },
+      "after": {
+        "base_port": 4200,
+        "full_s": [
+          8.347,
+          7.933,
+          8.015,
+          8.282,
+          7.947,
+          8.437
+        ],
+        "partial_s": [
+          8.404,
+          8.172,
+          10.213,
+          8.124,
+          8.53,
+          8.167
+        ]
+      }
+    },
+    "string": {
+      "trial_ids": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "before": {
+        "base_port": 4400,
+        "full_s": [
+          13.495,
+          13.494,
+          12.964,
+          13.918
+        ]
+      },
+      "after": {
+        "base_port": 4500,
+        "full_s": [
+          8.562,
+          8.131,
+          7.889,
+          9.198
+        ]
+      }
+    }
+  },
+  "runtime": {
+    "system": "QEMU/KVM, minimal NixithOS with ninit, two vCPUs, 1536 MiB RAM. Default DHCP. Separate per-service logging.",
+    "snapshots": {
+      "before": "sha256-pPRWS2RghgD1spIr+TH9R9+3KjESse+S31Uot3dcMfg=",
+      "after": "sha256-HRs/GMJdLpgw4/M4fs2NtN8SIbiS2fj17o5K7aNsnOc="
+    },
+    "compared": "Only unit-runtime environment preparation changed for these guests. The accompanying units test was not included in the benchmark VM.",
+    "order": "Before then after on odd trials, reversed on even trials.",
+    "fields": [
+      "uptime_at_readiness_probe_s",
+      "used_kib_after_10_s",
+      "process_count_after_10_s"
+    ],
+    "journal": {
+      "method": "Seconds since boot estimated from the first service journal entry, current UTC time and /proc/uptime sampled after the probe. Clock adjustments can affect the estimate.",
+      "fields": [
+        "sysinit_target_s",
+        "basic_target_s",
+        "dhcpcd_start_s",
+        "multi_user_target_s"
+      ],
+      "before": [
+        [
+          4.595,
+          4.691,
+          5.125,
+          11.659
+        ],
+        [
+          4.889,
+          5.05,
+          5.619,
+          11.859
+        ],
+        [
+          4.954,
+          5.075,
+          5.479,
+          12.655
+        ],
+        [
+          4.961,
+          5.053,
+          5.47,
+          12.016
+        ],
+        [
+          4.795,
+          4.904,
+          5.319,
+          10.785
+        ],
+        [
+          4.682,
+          4.764,
+          5.226,
+          11.979
+        ]
+      ],
+      "after": [
+        [
+          4.595,
+          4.718,
+          5.137,
+          12.751
+        ],
+        [
+          4.709,
+          4.832,
+          5.261,
+          12.44
+        ],
+        [
+          4.916,
+          5.04,
+          5.375,
+          11.734
+        ],
+        [
+          4.558,
+          4.659,
+          5.088,
+          11.722
+        ],
+        [
+          4.873,
+          5.004,
+          5.399,
+          13.251
+        ],
+        [
+          4.953,
+          5.074,
+          5.432,
+          11.899
+        ]
+      ]
+    },
+    "before": [
+      [
+        12.59,
+        255572,
+        162
+      ],
+      [
+        11.98,
+        255428,
+        160
+      ],
+      [
+        13.07,
+        263000,
+        161
+      ],
+      [
+        13.11,
+        259512,
+        162
+      ],
+      [
+        11.72,
+        252976,
+        162
+      ],
+      [
+        12.76,
+        251928,
+        161
+      ]
+    ],
+    "after": [
+      [
+        13.95,
+        262652,
+        160
+      ],
+      [
+        12.97,
+        253920,
+        161
+      ],
+      [
+        11.84,
+        254156,
+        161
+      ],
+      [
+        12.66,
+        251808,
+        161
+      ],
+      [
+        14.03,
+        256500,
+        160
+      ],
+      [
+        13.11,
+        252748,
+        161
+      ]
+    ]
+  },
+  "runtime_startup": {
+    "method": "Early isolated Bash 5.3 comparison of the environment cleanup change. Wall milliseconds per 40 serial unit-runtime invocations with an unknown verb and output discarded. Each invocation returned the usage exit code 100 without starting a unit. Includes process launch and script parsing. Other test jobs were running on the host.",
+    "before_ms": [
+      356.08,
+      367.43,
+      369.46,
+      357.66,
+      371.72,
+      365.24,
+      356.94
+    ],
+    "after_ms": [
+      304.17,
+      312.32,
+      307.86,
+      305.39,
+      297.5,
+      293.94,
+      302.48
+    ]
+  },
+  "network": {
+    "date_utc": "2026-12-21",
+    "snapshot": "sha256-saBlBJ33tb2PjRMpbewaipdfZ/AaEBdi8Ywfae0N6Fg=",
+    "system": "Minimal ninit guest with the Bash environment change. Same QEMU/KVM profile as the runtime comparison. These samples precede the unit-sandbox path changes.",
+    "setting": "networking.dhcpcd.wait",
+    "order": "any then background in odd trials, reversed in even trials.",
+    "method": "At the first successful multi-user.target probe, check for both a global IPv4 address and default route on eth0. If absent, poll until available. route_probe_s is the guest uptime observed on the first successful network check, which can be later than route installation. No external traffic required.",
+    "samples": [
+      {
+        "trial": 1,
+        "mode": "any",
+        "target_s": 13.25,
+        "at_target": true,
+        "route_probe_s": 13.33
+      },
+      {
+        "trial": 1,
+        "mode": "background",
+        "target_s": 6.85,
+        "at_target": false,
+        "route_probe_s": 12.68
+      },
+      {
+        "trial": 2,
+        "mode": "background",
+        "target_s": 6.12,
+        "at_target": false,
+        "route_probe_s": 11.88
+      },
+      {
+        "trial": 2,
+        "mode": "any",
+        "target_s": 13.5,
+        "at_target": true,
+        "route_probe_s": 13.56
+      },
+      {
+        "trial": 3,
+        "mode": "any",
+        "target_s": 11.43,
+        "at_target": true,
+        "route_probe_s": 11.48
+      },
+      {
+        "trial": 3,
+        "mode": "background",
+        "target_s": 6.63,
+        "at_target": false,
+        "route_probe_s": 12.41
+      },
+      {
+        "trial": 4,
+        "mode": "background",
+        "target_s": 6.66,
+        "at_target": false,
+        "route_probe_s": 14.52
+      },
+      {
+        "trial": 4,
+        "mode": "any",
+        "target_s": 12.43,
+        "at_target": true,
+        "route_probe_s": 12.48
+      }
+    ]
+  },
+  "status_queries": {
+    "date_utc": "2026-12-21",
+    "system": "One running minimal ninit QEMU/KVM guest with the updated PID 1 and separate loggers. The host was building other test systems.",
+    "client_sources": {
+      "before": "sha256-HRs/GMJdLpgw4/M4fs2NtN8SIbiS2fj17o5K7aNsnOc=",
+      "after": "sha256-L56Jj9xtIukjyTSLX4wBBcYYlJWyLp2IjJs2tqF4EH8="
+    },
+    "method": "Copied both built systemctl scripts and ninitctl binaries to the guest. Adjusted the ninitctl path in each script to use the paired client. Ran benchmarks/status.sh with both clients in the same VM. Timings are wall microseconds per batch of ten sequential calls, measured using Bash EPOCHREALTIME in the guest.",
+    "order": "Before then after on odd trials, reversed on even trials. Within each version, target then service then pid then quiet.",
+    "validation": "Compared stdout, stderr and exit status for 100 queries including aliases, unknown units, multiple units and multiple properties before timing. All matched.",
+    "batch_size": 10,
+    "samples": {
+      "target": {
+        "args": "--no-pager show multi-user.target --property=ActiveState",
+        "before_us": [
+          300214,
+          305062,
+          295818,
+          297602,
+          291025,
+          310754
+        ],
+        "after_us": [
+          46535,
+          49142,
+          51483,
+          49235,
+          52169,
+          46701
+        ]
+      },
+      "service": {
+        "args": "--no-pager show dbus.service --property=ActiveState",
+        "before_us": [
+          358798,
+          354818,
+          369615,
+          364592,
+          369390,
+          362103
+        ],
+        "after_us": [
+          50240,
+          49424,
+          46721,
+          47285,
+          49534,
+          50310
+        ]
+      },
+      "pid": {
+        "args": "show -p MainPID --value dbus.service",
+        "before_us": [
+          50736,
+          51242,
+          49938,
+          48553,
+          47719,
+          49838
+        ],
+        "after_us": [
+          49256,
+          49985,
+          50486,
+          49993,
+          49469,
+          50430
+        ]
+      },
+      "quiet": {
+        "args": "is-active -q dbus.service",
+        "before_us": [
+          51111,
+          51032,
+          49173,
+          48032,
+          51694,
+          50055
+        ],
+        "after_us": [
+          51350,
+          51260,
+          49917,
+          47735,
+          51685,
+          48955
+        ]
+      }
+    }
+  },
+  "waiters": {
+    "date_utc": "2026-12-21",
+    "snapshots": {
+      "before": "sha256-L56Jj9xtIukjyTSLX4wBBcYYlJWyLp2IjJs2tqF4EH8=",
+      "after": "sha256-Pb0Esu/yQLjNV7ZtfG3suDOqbJttCkroRdwl0sQz6aQ="
+    },
+    "system": "Minimal ninit VM, separate loggers and default DHCP wait. The host was building test systems concurrently. These guests include the status query changes.",
+    "method": "Ran benchmarks/waiters.py with each VM driver. Sampled /proc 10 s after target and DHCP readiness. Userspace counts include the test shell. Kthread and user counts are independent of the earlier boot samples. PSS covers only the foreground processes and their direct children waiting for tty2 through tty6 and watching the forked DHCP daemon. It excludes unit-supervise, the DHCP daemon itself and all other processes.",
+    "order": "After then before on odd pairs, reversed on even pairs.",
+    "columns": [
+      "kernel_tasks",
+      "user_tasks",
+      "unclassified_tasks",
+      "waiter_processes",
+      "tty_pss_kib",
+      "dhcp_wait_pss_kib"
+    ],
+    "before": [
+      [
+        89,
+        72,
+        0,
+        12,
+        8660,
+        2466
+      ],
+      [
+        90,
+        72,
+        0,
+        12,
+        8647,
+        2464
+      ],
+      [
+        87,
+        72,
+        0,
+        12,
+        8647,
+        2504
+      ],
+      [
+        89,
+        72,
+        0,
+        12,
+        8660,
+        2489
+      ]
+    ],
+    "after": [
+      [
+        90,
+        66,
+        0,
+        6,
+        604,
+        130
+      ],
+      [
+        90,
+        66,
+        0,
+        6,
+        604,
+        130
+      ],
+      [
+        91,
+        66,
+        0,
+        6,
+        600,
+        134
+      ],
+      [
+        90,
+        66,
+        0,
+        6,
+        601,
+        135
+      ]
+    ]
+  },
+  "nar_rewrite": {
+    "date_utc": "2026-12-21",
+    "snapshot": "sha256-wMGAN1jjxf456Gd+oEZtaoCQa+ZdMQnACevOLKL6j/8=",
+    "scope": "Additional trials of the ninit build-time reference filter. These follow the SSH rebuild experiment and use local desktop packages from the store. Their Nixpkgs revisions can differ from the SSH test. Other build jobs were running.",
+    "method": "Took old and new paths from existing replacement derivations, with the original output mapped to the realised replacement. Generated the sed script before timing. Each standalone timing uses a pre-dumped NAR as input and /dev/null as output. Each pipeline timing includes nix-store --dump, filtering, and nix-store --restore in a new directory on tmpfs. No activation or Nix evaluation is included.",
+    "order": "Six pairs for the filter and four pairs for the pipeline per package. Sed first on odd trials and Rust first on even trials.",
+    "validation": "Compared the outputs of both filters and the NAR dumped from every restored tree byte-for-byte to the sed reference, outside the timed interval.",
+    "samples": {
+      "firefox-unwrapped-159.0": {
+        "bytes": 404394000,
+        "pairs": [
+          [
+            "/nix/store/szk89wvk3qhcsbqbhkmnnfrpfysgwl4x-firefox-unwrapped-159.0",
+            "/nix/store/dkzaa3s2vak744hlm6hqnwm6nk45zwl5-firefox-unwrapped-159.0"
+          ],
+          [
+            "/nix/store/0d4kfdqyigyldxkwd9jh9x9al5m7jhah-dbus-1.16.2-lib",
+            "/nix/store/km5plyfrvmf74095nim3ddp512qkxlfk-dbus-1.16.2-lib"
+          ],
+          [
+            "/nix/store/74a960jwvw6l13bbgyy59wljv1j6zcf6-gtk+3-3.24.52",
+            "/nix/store/rb1q1jny4mdn50kzxlsxnabrj0isdlq2-gtk+3-3.24.52"
+          ],
+          [
+            "/nix/store/kkm2sggi7p3m8z90mkkhkpv2bp0r6d1l-at-spi2-core-2.60.7",
+            "/nix/store/33y7iapyr8pc93fj67krn3y7pqhmfmxw-at-spi2-core-2.60.7"
+          ]
+        ],
+        "filter_ms": {
+          "sed": [
+            1731.021,
+            1740.014,
+            1728.302,
+            1719.584,
+            1731.466,
+            1740.69
+          ],
+          "rust": [
+            85.087,
+            89.186,
+            86.174,
+            84.55,
+            84.68,
+            86.694
+          ]
+        },
+        "pipeline_ms": {
+          "sed": [
+            2221.46,
+            2264.335,
+            1950.119,
+            1886.238
+          ],
+          "rust": [
+            266.463,
+            278.247,
+            272.202,
+            275.069
+          ]
+        }
+      },
+      "gtk4-4.22.5": {
+        "bytes": 31854824,
+        "pairs": [
+          [
+            "/nix/store/g53zsj7w1ng75r0d19ij2qgvqqk5lz22-gtk4-4.22.5",
+            "/nix/store/lmkv5fd29wparhnrka83skmjya7q0yx6-gtk4-4.22.5"
+          ],
+          [
+            "/nix/store/853ksbwqbycjqkr67x0fm5k5wihvynjk-gst-plugins-bad-1.26.11",
+            "/nix/store/zjqzf32xp5k5wrkrrqh7v14m5c3r031c-gst-plugins-bad-1.26.11"
+          ],
+          [
+            "/nix/store/rl36arkf7m39sip2q9a18gprhsl7sb7d-cups-2.4.19-lib",
+            "/nix/store/4129msg6vwadf7awbbpr3j1di83557jj-cups-2.4.19-lib"
+          ],
+          [
+            "/nix/store/zjcn1m549qrsczk38zrr9qgl2lj1licq-tinysparql-3.11.1",
+            "/nix/store/x0rahf8i8sxnjpq0yjnjzcad5n5jxqc5-tinysparql-3.11.1"
+          ]
+        ],
+        "filter_ms": {
+          "sed": [
+            121.308,
+            120.316,
+            125.526,
+            118.542,
+            118.403,
+            122.714
+          ],
+          "rust": [
+            7.749,
+            7.825,
+            7.616,
+            7.454,
+            7.93,
+            8.031
+          ]
+        },
+        "pipeline_ms": {
+          "sed": [
+            334.089,
+            150.019,
+            153.987,
+            150.713
+          ],
+          "rust": [
+            47.46,
+            46.116,
+            56.225,
+            53.187
+          ]
+        }
+      },
+      "qtbase-6.12.0": {
+        "bytes": 90802384,
+        "pairs": [
+          [
+            "/nix/store/12sd69v2zqs0x4xys6af45hcck74mjhl-qtbase-6.12.0",
+            "/nix/store/kgrc6vkqam9pwih7qv2q8x8xj7d54pns-qtbase-6.12.0"
+          ],
+          [
+            "/nix/store/lymi4f7x5f54mwc8hhj5cpg0n8z82jaz-gtk+3-3.24.52",
+            "/nix/store/aax7vacgbqgdncy54bjyjwpx79qjyn8h-gtk+3-3.24.52"
+          ],
+          [
+            "/nix/store/mwyp302dp3vc6r5dysnv3zb4m5py9gl5-cups-2.4.19-lib",
+            "/nix/store/g5ckrhxb44vl3z5wylavzarnwk04pkmr-cups-2.4.19-lib"
+          ],
+          [
+            "/nix/store/qbv74lpzb7i6zkv1kd3wzm7i758vmn1v-dbus-1.16.2-lib",
+            "/nix/store/v2izc2205y7hfcrisi09dckm23b2y277-dbus-1.16.2-lib"
+          ],
+          [
+            "/nix/store/v4nqzy8gwl5n71mlbygi9vpplbp4ww7w-dbus-1.16.2-dev",
+            "/nix/store/0ad26virraj6dhwmg49bvzdjx0877y03-dbus-1.16.2-dev"
+          ],
+          [
+            "/nix/store/wjwvwflfn09jks2gq6w470cf4qn6cbx1-at-spi2-core-2.62.0",
+            "/nix/store/kpr9kq89h1brr3nqchn7qq689xd7br1r-at-spi2-core-2.62.0"
+          ],
+          [
+            "/nix/store/zggzlya34znb4dmz2hg9lwyb41fqrwdj-systemd-262",
+            "/nix/store/aba6jx1gksxjzma1cd6y6jv9pp9k8pzi-sd-shim____"
+          ]
+        ],
+        "filter_ms": {
+          "sed": [
+            698.168,
+            695.93,
+            701.206,
+            709.79,
+            696.889,
+            693.847
+          ],
+          "rust": [
+            21.697,
+            19.962,
+            20.093,
+            19.961,
+            20.334,
+            20.965
+          ]
+        },
+        "pipeline_ms": {
+          "sed": [
+            1035.839,
+            776.424,
+            779.928,
+            766.218
+          ],
+          "rust": [
+            124.032,
+            123.174,
+            126.106,
+            122.427
+          ]
+        }
+      }
+    }
+  }
+}

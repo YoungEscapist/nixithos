@@ -1,6 +1,6 @@
 <p align="center"><img width="196" src="branding/nixithos.png" alt=""></p>
 <h1 align="center">NixithOS</h1>
-<p align="center"><strong>Одна конфигурация. Пять систем инициализации. Выбирай сам.</strong></p>
+<p align="center"><strong>Одна конфигурация. Шесть систем инициализации. Выбирай сам.</strong></p>
 <p align="center">
   <a href="https://github.com/YoungEscapist/nixithos/releases/latest"><b>Скачать ISO ↗</b></a> ·
   <a href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261220/nixithos-tour.mp4">Демо</a> ·
@@ -49,6 +49,7 @@ qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 5G -vga virtio \
 | `runit` | runsvdir и runsv | `runit.boot` |
 | `openrc` | OpenRC | `openrc.boot` |
 | `finit` | [Finit](docs/finit.md), экспериментально | `finit.boot` |
+| [`ninit`](https://github.com/YoungEscapist/ninit) | [PID 1 на Rust с проверками Rattle](docs/ninit.md), экспериментально | `ninit.boot` |
 
 [Проверки на двух каналах](docs/compatibility.md) · [Замеры в QEMU](docs/benchmarks.md) · [Ограничения совместимости](docs/ru/status.md)
 
@@ -78,7 +79,7 @@ sudo nixith update
 
 ## Проверки на Rattle
 
-На x86-64 Linux команда `nix-build -A verified` собирает [проверки на Rattle](pkgs/nixith-verified/README.md) для планов переключения, порядка запуска служб, лимитов перезапуска, пробной загрузки и очистки снимков. Опция `nixithos.verifiedRestart = true;` подключает правила Rattle к перезапуску служб. В обоих live-образах уже есть `nixith-verified` и включена таблица Rattle. После установки по умолчанию действуют встроенные правила.
+На x86-64 Linux команда `nix-build -A verified` собирает [проверки на Rattle](pkgs/nixith-verified/README.md) для планов переключения, порядка запуска служб, лимитов перезапуска, пробной загрузки и очистки снимков. Опция `nixithos.verifiedRestart = true;` подключает правила Rattle к перезапуску служб. В обоих live-образах уже есть `nixith-verified` и включена таблица Rattle. После установки по умолчанию действуют встроенные правила. Исключение — экспериментальный ninit.
 
 ## Сборка и участие
 

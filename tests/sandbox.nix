@@ -31,6 +31,7 @@
 
       systemd.tmpfiles.rules = [
         "d /var/lib/sb-rw 0755 root root -"
+        "d /var/lib/sb-optional 0755 root root -"
         "d /var/lib/sb-bindsrc 0755 root root -"
         "d /var/secret 0755 root root -"
         "f /var/secret/key 0644 root root - top"
@@ -42,7 +43,11 @@
       ];
 
       systemd.services = {
-        sb-tmp = unit (out "tmp" // { PrivateTmp = true; }) (sh "sb-tmp" ''
+        sb-tmp = unit (out "tmp" // {
+          PrivateTmp = true;
+          ExecStartPre = sh "sb-tmp-pre" "touch /tmp/from-pre /var/tmp/pre-var";
+        }) (sh "sb-tmp" ''
+          test -f /tmp/from-pre && test -f /var/tmp/pre-var || exit 1
           touch /tmp/inside /var/tmp/inside-var
           ls /tmp /var/tmp
         '');
@@ -125,13 +130,14 @@
         sb-paths = unit (
           out "paths"
           // {
-            ReadOnlyPaths = [ "/var/lib/sb-rw" ];
+            ReadOnlyPaths = [ "/var/lib/sb-rw" "-+/var/lib/sb-absent" "-+/var/lib/sb-optional" ];
             InaccessiblePaths = [ "/var/secret" ];
             BindReadOnlyPaths = [ "/srv/bound:/mnt" ];
             TemporaryFileSystem = [ "/opt" ];
           }
         ) (sh "sb-paths" ''
           echo "ro: $(${try "touch /var/lib/sb-rw/x"})"
+          echo "optional-ro: $(${try "touch /var/lib/sb-optional/x"})"
           echo "secret: $(${try "cat /var/secret/key"})"
           echo "bound: $(cat /mnt/file 2>/dev/null)"
           echo "bound-rw: $(${try "touch /mnt/x"})"
@@ -251,7 +257,12 @@
     with subtest("PrivateTmp"):
         out = machine.succeed("cat /run/sb-tmp.out")
         assert "inside" in out and "inside-var" in out, out
-        machine.fail("test -e /tmp/inside || test -e /var/tmp/inside-var")
+        machine.fail("test -e /tmp/inside || test -e /var/tmp/inside-var || test -e /tmp/from-pre || test -e /var/tmp/pre-var")
+        links = "/run/units/sb-tmp.service/private-tmp"
+        first = machine.succeed(f"readlink -f {links}/tmp").strip()
+        assert first.startswith("/tmp/systemd-private-") and first.endswith("/tmp"), first
+        machine.succeed("systemctl restart sb-tmp.service")
+        machine.succeed(f"test ! -e {first} && test -f {links}/tmp/from-pre && test -f {links}/var-tmp/inside-var")
         v = verdicts("tmp-bind")
         assert v["data"] == "shared" and v["private"] == "yes" and v["bound-ro"] == "no", v
         machine.fail("test -e /tmp/mine")
@@ -298,6 +309,8 @@
     with subtest("ReadOnlyPaths, InaccessiblePaths, BindReadOnlyPaths, TemporaryFileSystem"):
         v = verdicts("paths")
         assert v["ro"] == "no", v
+        assert v["optional-ro"] == "no", v
+        machine.succeed("test -d /var/lib/sb-optional && test ! -e /var/lib/sb-absent")
         assert v["secret"] == "no", v
         assert v["bound"] == "bound" and v["bound-rw"] == "no", v
         assert v["tmpfs"] == "yes", v

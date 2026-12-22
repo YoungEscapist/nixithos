@@ -5,7 +5,7 @@
   name = "units";
 
   nodes.machine =
-    { pkgs, lib, ... }:
+    { config, pkgs, lib, ... }:
     let
       sleep = "${pkgs.coreutils}/bin/sleep infinity";
       sh = name: text: "${pkgs.writeShellScript name text}";
@@ -19,8 +19,21 @@
         QUOTED="with spaces"
       '';
       environment.etc."t-secret".text = "s3cret";
+      environment.etc."t-runtime".source = "${config.system.build.unitRuntime}/bin/unit-runtime";
+      # Stop at the point where the runtime sources the unit's own data.
+      environment.etc."t-env-probe".text = ''
+        [[ ! -v NIXITH_UNRELATED ]] || exit 1
+        if declare -F stray >/dev/null; then exit 1; fi
+        [[ $UNIT_ACCEPT_INSTANCE == echo && $UNIT_SV_WANT == 1 ]] || exit 1
+        [[ $REMOTE_ADDR == 192.0.2.1 && $REMOTE_PORT == 1234 ]] || exit 1
+        exit 0
+      '';
 
       environment.systemPackages = [ pkgs.socat ];
+      boot.kernelModules = [ "dummy" ];
+      services.udev.extraRules = ''
+        SUBSYSTEM=="net", KERNEL=="nwtest0", ENV{SYSTEMD_WANTS}+="t-udev.service t-hotplug.service"
+      '';
 
       systemd.services = {
         t-simple = {
@@ -40,9 +53,38 @@
             EnvironmentFile = "/etc/t-env-file";
             # $FOO as a word of its own is split, ''${FOO} is not
             ExecStart = "${sh "t-env" ''
+              echo started >> /run/t-env.starts
               printf '%s|' "$@" > /run/t-env.args
               echo "FOO=$FOO FILEVAR=$FILEVAR QUOTED=$QUOTED HOME=''${HOME-unset}" > /run/t-env.out
             ''} $FOO \${FOO} literal\\x20space";
+          };
+        };
+
+        t-present = {
+          wantedBy = [ "dev-null.device" ];
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = sh "t-present" ''echo started >> /run/t-present.starts'';
+          };
+        };
+
+        t-hotplug = {
+          wantedBy = [ "sys-subsystem-net-devices-nwtest0.device" ];
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = sh "t-hotplug" ''echo started >> /run/t-hotplug.starts'';
+          };
+        };
+
+        t-udev.serviceConfig = {
+          Type = "oneshot";
+          ExecStart = sh "t-udev" ''echo started >> /run/t-udev.starts'';
+        };
+
+        t-again = {
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = sh "t-again" ''echo started >> /run/t-again.starts'';
           };
         };
 
@@ -165,6 +207,8 @@
           serviceConfig = {
             Type = "forking";
             PIDFile = "/run/t-forking.pid";
+            # Only the foreground relay can deliver the stop to the daemon.
+            KillMode = "process";
             ExecStart = sh "t-forking" ''
               ${pkgs.util-linux}/bin/setsid ${sleep} &
               echo $! > /run/t-forking.pid
@@ -322,6 +366,23 @@
           serviceConfig.ExecStart = "${pkgs.socat}/bin/socat FD:3 EXEC:${pkgs.coreutils}/bin/cat";
         };
 
+        # Hold the live database until the test has queried both targets.
+        t-brief-lock = lib.mkIf (config.nixithos.init == "s6") {
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = sh "t-brief-lock" ''
+              touch /run/t-brief-lock
+              for i in {1..300}; do
+                test -e /run/t-brief-lock || exit 0
+                sleep 0.1
+              done
+              exit 1
+            '';
+          };
+        };
+        t-quick = {
+          serviceConfig.ExecStart = sh "t-quick" "echo tick >> /run/t-quick.count";
+        };
         # what a timer points at that is not a oneshot (no Type= is "simple"):
         # a batch job that comes and goes, and a daemon that stays
         t-job-simple = {
@@ -479,11 +540,15 @@
       };
 
       systemd.targets.multi-user.wants = [ "t-template@one.service" ];
+      systemd.targets.t-cycle = lib.mkIf (config.nixithos.init == "s6") {
+        description = "Temporary target for status queries";
+      };
     };
 
   testScript =
     { nodes, ... }:
     ''
+    from datetime import timedelta
     init = "${nodes.machine.nixithos.init}"
     machine.start()
     machine.wait_for_unit("multi-user.target")
@@ -492,8 +557,88 @@
         return machine.succeed(f"cat {path}").strip()
 
     with subtest("environment"):
+        machine.succeed(
+            "env 'BASH_FUNC_stray%%=() { :; }' NIXITH_UNRELATED=drop "
+            "UNIT_ACCEPT_INSTANCE=echo UNIT_SV_WANT=1 REMOTE_ADDR=192.0.2.1 REMOTE_PORT=1234 "
+            "/etc/t-runtime up /etc/t-env-probe"
+        )
         assert read("/run/t-env.out") == "FOO=bar baz FILEVAR=from file QUOTED=with spaces HOME=unset", read("/run/t-env.out")
         assert read("/run/t-env.args") == "bar|baz|bar baz|literal space|", read("/run/t-env.args")
+
+    with subtest("active oneshots stay active and plain oneshots remain repeatable"):
+        machine.succeed("systemctl start t-env.service && systemctl start t-env.service")
+        assert read("/run/t-env.starts").splitlines() == ["started"]
+        machine.succeed("systemctl restart t-env.service")
+        assert read("/run/t-env.starts").splitlines() == ["started"] * 2
+        machine.succeed("systemctl stop t-env.service && systemctl start t-env.service")
+        assert read("/run/t-env.starts").splitlines() == ["started"] * 3
+        machine.succeed("systemctl start t-again.service && systemctl start t-again.service")
+        assert read("/run/t-again.starts").splitlines() == ["started"] * 2
+        machine.succeed("systemctl restart t-again.service")
+        assert read("/run/t-again.starts").splitlines() == ["started"] * 3
+
+    if init == "s6":
+        with subtest("status during an s6-rc transaction reflects the last target transition"):
+            machine.wait_until_succeeds("test ! -e /run/units/.booting", timeout=timedelta(seconds=30))
+            # Emulate the interval between taking rc.init's exclusive lock
+            # and publishing .switching. A new start must wait for the swap.
+            machine.succeed(r"""
+              exec 9>>/run/units/.switch-lock
+              flock -x 9
+              : > /run/units/.booting
+              trap 'rm -f /run/units/.booting' EXIT
+              systemctl start t-cycle.target 9>&- &
+              job=$!
+              for i in {1..100}; do
+                pgrep -P "$job" -x flock && break
+                kill -0 "$job" || exit 1
+                sleep 0.02
+              done
+              pgrep -P "$job" -x flock
+              test ! -s /run/units/t-cycle.target/s6-active
+              exec 9>&-
+              wait "$job"
+            """)
+            machine.succeed("systemctl is-active t-cycle.target")
+            machine.succeed("s6-rc -b -d change t-cycle.target")
+            machine.fail("systemctl is-active t-cycle.target")
+            machine.succeed(r"""
+              s6-rc -b -u change t-brief-lock &
+              job=$!
+              for i in {1..300}; do test -e /run/t-brief-lock && break; sleep 0.05; done
+              test -e /run/t-brief-lock || exit 1
+              reached=$(timeout 5 systemctl show multi-user.target --property=ActiveState)
+              stopped=$(timeout 5 systemctl show t-cycle.target --property=ActiveState)
+              rm -f /run/t-brief-lock
+              echo "$reached $stopped"
+              wait "$job" && test "$reached" = ActiveState=active && test "$stopped" = ActiveState=inactive
+            """)
+
+    with subtest("a short foreground job runs once per request"):
+        for count, verb in enumerate(("start", "start", "restart", "start"), 1):
+            machine.succeed(f"timeout 15 systemctl {verb} t-quick.service")
+            machine.wait_until_succeeds(
+                f"test -s /run/t-quick.count && test $(wc -l < /run/t-quick.count) -ge {count} "
+                "&& grep -qx inactive /run/units/t-quick.service/state",
+                timeout=timedelta(seconds=15),
+            )
+            if init != "s6":
+                machine.wait_until_succeeds("grep -q ' idle$' /run/units/.sv/t-quick", timeout=timedelta(seconds=10))
+            assert read("/run/t-quick.count").splitlines() == ["tick"] * count
+
+    with subtest("coldplug, udev wants, duplicate events and a reused device name"):
+        machine.wait_until_succeeds("test -s /run/t-present.starts", timeout=timedelta(seconds=20))
+        assert read("/run/t-present.starts").splitlines() == ["started"]
+        machine.fail("test -f /run/t-hotplug.starts")
+        for count in (1, 2):
+            machine.succeed("ip link add nwtest0 type dummy && udevadm settle")
+            for name in ("t-hotplug", "t-udev"):
+                path = f"/run/{name}.starts"
+                machine.wait_until_succeeds(f"test -s {path} && test $(wc -l < {path}) -ge {count}", timeout=timedelta(seconds=20))
+            machine.succeed("udevadm trigger --action=change /sys/class/net/nwtest0 && udevadm settle")
+            machine.succeed("ip link del nwtest0 && udevadm settle")
+        for name in ("t-hotplug", "t-udev"):
+            assert read(f"/run/{name}.starts").splitlines() == ["started"] * 2
 
     with subtest("user, directories, umask"):
         assert read("/run/t-user/user") == "nobody"
@@ -501,6 +646,25 @@
         machine.succeed("test -e /var/lib/t-user/ok")
         assert machine.succeed("stat -c %U:%a /var/lib/t-user/ok").strip() == "nobody:640"
         assert machine.succeed("stat -c %U /run/t-user").strip() == "nobody"
+
+    with subtest("single systemctl properties agree with a full query"):
+        for name in ("multi-user.target", "t-hooks.service", "t-env.service", "t-no-restart.service"):
+            props = machine.get_unit_info(name)
+            for field in ("ActiveState", "SubState", "MainPID", "ExecMainPID", "LoadState", "Id", "Names"):
+                result = machine.succeed(f"systemctl --no-pager show {name} --property={field}")
+                assert result.strip() == f"{field}={props[field]}", (name, field, result, props)
+        if init == "ninit":
+            for name in ("multi-user.target", "t-hooks.service", "t-env.service"):
+                props = machine.get_unit_info(name)
+                for field in ("ActiveState", "SubState", "MainPID", "ExecMainPID"):
+                    result = machine.succeed(f"ninitctl --query --no-pager show {name} --property={field}")
+                    assert result.strip() == f"{field}={props[field]}"
+            assert machine.succeed("ninitctl --query is-active -q multi-user.target") == ""
+            assert machine.execute("ninitctl --query -q is-failed multi-user.target")[0] == 1
+            for args in ("show -p Description t-hooks", "is-active default.target", "--user is-active t-hooks",
+                         "show t-hooks --property=MainPID,ActiveState", "--quiet pid t-hooks"):
+                status, output = machine.execute(f"ninitctl --query {args}")
+                assert status == 125 and not output.strip(), (args, status, output)
 
     with subtest("ExecStartPre/Post, reload, ExecStop/StopPost"):
         machine.succeed("test -e /run/t-hooks.pre")
@@ -511,6 +675,8 @@
         assert read("/run/t-hooks.stop") == pid
         assert read("/run/t-hooks.stoppost") == "success", read("/run/t-hooks.stoppost")
         machine.fail("systemctl is-active t-hooks")
+        if init == "ninit":
+            assert machine.execute("ninitctl --query is-active t-hooks")[0] == 125
         machine.succeed("systemctl start t-hooks && systemctl is-active t-hooks")
         # the native way stops it too, hooks included
         if init == "runit":
@@ -519,6 +685,11 @@
         elif init == "openrc":
             machine.succeed("rm /run/t-hooks.stop && openrcctl stop --force t-hooks && test -e /run/t-hooks.stop")
             machine.succeed("openrcctl start t-hooks && systemctl is-active t-hooks")
+        elif init == "ninit":
+            machine.succeed("rm /run/t-hooks.stop && ninitctl stop --force t-hooks && test -e /run/t-hooks.stop")
+            machine.succeed("ninitctl start t-hooks && systemctl is-active t-hooks")
+            machine.succeed("ninitctl --query is-active t-hooks | grep -qx active")
+            machine.succeed("test \"$(ninitctl --query show -p MainPID --value t-hooks)\" = \"$(cat /run/t-hooks.post)\"")
         elif init == "dinit":
             machine.succeed("rm /run/t-hooks.stop && dinitctl stop --force t-hooks && test -e /run/t-hooks.stop")
             machine.succeed("dinitctl start t-hooks && systemctl is-active t-hooks")
@@ -556,8 +727,17 @@
         assert read("/run/t-order-b.out") == "yes"
         machine.succeed("systemctl is-active t-forking")
         assert machine.succeed("systemctl show -p MainPID --value t-forking").strip() == read("/run/t-forking.pid")
+        daemon = read("/run/t-forking.pid")
+        relay = machine.succeed(f"pgrep -f '^([^ ]*/)?unit-fork-wait {daemon} [0-9]+$'").strip()
+        assert relay.isdigit(), relay
+        machine.fail(f"pgrep -P {relay}")
         machine.succeed("systemctl stop t-forking")
-        machine.fail("kill -0 $(cat /run/t-forking.pid)")
+        machine.fail(f"kill -0 {daemon} || kill -0 {relay}")
+        machine.succeed("systemctl start t-forking")
+        daemon = read("/run/t-forking.pid")
+        machine.succeed(f"kill -TERM {daemon}")
+        machine.wait_until_fails("systemctl is-active t-forking", timeout=10)
+        machine.fail(f"pgrep -f '^([^ ]*/)?unit-fork-wait {daemon} [0-9]+$'")
 
     if init in ("openrc", "finit"):
         with subtest("try-restart from a restricted caller keeps supervisor privileges"):
@@ -596,6 +776,12 @@
         machine.fail("systemctl is-active t-echo")
         assert machine.succeed("echo back | socat -t 5 - UNIX-CONNECT:/run/t-echo.sock").strip() == "back"
         machine.wait_until_succeeds("systemctl is-active t-echo", timeout=30)
+        # A client can stop a short-lived listener before a periodic poll
+        # first observes it. The next connection must still wake it up.
+        for i in range(3):
+            machine.succeed("systemctl stop t-echo")
+            reply = machine.succeed(f"echo fast{i} | socat -t 5 - UNIX-CONNECT:/run/t-echo.sock")
+            assert reply.strip() == f"fast{i}", (i, reply)
 
     with subtest("Accept=yes sockets"):
         out = machine.succeed("echo hello | socat -t 3 - TCP:127.0.0.1:7007")

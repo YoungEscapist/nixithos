@@ -19,6 +19,7 @@ let
       dinit = config.system.build.dinitInit;
       runit = config.system.build.runitInit;
       openrc = config.system.build.openrcInit;
+      ninit = config.system.build.ninitInit;
       finit = config.system.build.finitInit;
     }
     .${config.nixithos.init};

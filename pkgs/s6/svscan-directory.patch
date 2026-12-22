@@ -1,0 +1,21 @@
+--- a/src/supervision/s6-svscan.c
++++ b/src/supervision/s6-svscan.c
+@@ -577,6 +577,18 @@
+   if (!bitarray_peek(active, i)
+    || sv->pid
+    || tain_future(&sv->start)) return 1 ;
++  /* A rescan may be pending while the old supervisor exits. Do not
++     restart its entry on a replacement directory with the same name:
++     the next scan would terminate the replacement as an old process. */
++  {
++    struct stat st ;
++    if (stat(NAME(i), &st) < 0 || st.st_dev != sv->devino.dev || st.st_ino != sv->devino.ino)
++    {
++      tain_addsec_g(&sv->start, 1) ;
++      tain_earliest1(&start_deadline, &sv->start) ;
++      return 1 ;
++    }
++  }
+   if (sv->peer < max)
+   {
+     fa[j].x.fd2[0] = !is_logger(i) ;

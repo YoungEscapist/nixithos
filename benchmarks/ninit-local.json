@@ -1,0 +1,167 @@
+{
+  "date": "2026-12-21",
+  "host": "Ryzen 7 5800X, Linux x86_64, KVM",
+  "nixpkgs": {
+    "version": "27.05pre-git",
+    "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io="
+  },
+  "notes": "Local development builds. Tests and Nix builds overlapped on the host. Changes during trials included logger shutdown handling and input validation. Separate from CI.",
+  "guest": {
+    "vcpus": 2,
+    "ram_mib": 1536,
+    "profile": "minimal"
+  },
+  "fields": [
+    "uptime_at_multi_user_s",
+    "used_kib_after_10s",
+    "processes_after_10s"
+  ],
+  "boots": {
+    "dinit": [
+      [
+        12.06,
+        256484,
+        158
+      ],
+      [
+        13.8,
+        252636,
+        157
+      ],
+      [
+        13.19,
+        254832,
+        158
+      ]
+    ],
+    "ninit": [
+      [
+        12.53,
+        259052,
+        162
+      ],
+      [
+        12.67,
+        259796,
+        162
+      ],
+      [
+        15.17,
+        253512,
+        161
+      ]
+    ],
+    "ninit_shared_journal": [
+      [
+        12.96,
+        252872,
+        150
+      ],
+      [
+        11.67,
+        256296,
+        149
+      ],
+      [
+        14.16,
+        246480,
+        148
+      ]
+    ]
+  },
+  "unitc_dinit_ms": {
+    "f902059": [
+      224.15,
+      221.08,
+      217.31,
+      207.93,
+      212.13,
+      265.76,
+      243.18,
+      232.57,
+      249.15,
+      231.6,
+      228.13
+    ],
+    "optimized": [
+      191.51,
+      200.6,
+      206.67,
+      197.38,
+      210.17,
+      223.12,
+      222.24,
+      209.04,
+      238.58,
+      209.42,
+      206.27
+    ]
+  },
+  "symbol_scan": {
+    "files": 4066,
+    "matches": 62,
+    "per_file_s": 1.445,
+    "prefilter_s": 0.219,
+    "recheck_s": 0.09
+  },
+  "logger_start_ms": {
+    "1": {
+      "baseline": [
+        4.677193,
+        3.013763,
+        3.654373,
+        3.801453,
+        3.390642
+      ],
+      "builtin": [
+        2.005261,
+        2.280272,
+        2.255402,
+        2.081872,
+        2.251082
+      ],
+      "rust": [
+        0.97771,
+        1.248231,
+        1.201881,
+        1.275971,
+        1.208461
+      ]
+    },
+    "52": {
+      "builtin": [
+        50.756407,
+        49.585876,
+        48.364425,
+        49.009325,
+        49.458705
+      ],
+      "baseline": [
+        70.254111,
+        77.181015,
+        77.173066,
+        77.605076,
+        82.419209
+      ],
+      "rust": [
+        35.188305,
+        33.228364,
+        29.368721,
+        33.727714,
+        32.058703
+      ]
+    }
+  },
+  "ninit_rebuild_seconds": {
+    "full": [
+      26.287,
+      20.383,
+      20.796
+    ],
+    "partial": [
+      20.293,
+      31.742,
+      24.852
+    ]
+  }
+}

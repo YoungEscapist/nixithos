@@ -1,7 +1,8 @@
 /*
  * unit-vt-wait - wait until a virtual console is the one on the screen.
  *
- *   unit-vt-wait ttyN
+ *   unit-vt-wait [--idle FLAG] ttyN [--exec CONSOLE_MARKER COMMAND [ARG ...]]
+ *   unit-vt-wait --idle FLAG
  *
  * What systemd-logind does for the gettys of tty2 and up (autovt): they are
  * started when someone switches to their console, not at boot, so that a
@@ -16,18 +17,45 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/vt.h>
+#include <poll.h>
+#include <stdint.h>
+#include <time.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
+#include "boot-watch.inc"
 
-int main(int argc, char **argv) {
-  if (argc != 2) {
-    fputs("usage: unit-vt-wait ttyN\n", stderr);
-    return 100;
+static int64_t now_ms(void) {
+  struct timespec ts;
+  if (clock_gettime(CLOCK_MONOTONIC, &ts) == -1) return -1;
+  return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+/* Type=idle delays the program for at most five seconds. The service has
+ * already signalled readiness. Removing the flag releases all waiting VTs. */
+static void wait_idle(const char *flag) {
+  int64_t start = now_ms();
+  if (start < 0) return;
+  struct pollfd watch = { .fd = watch_boot_flag(flag), .events = POLLIN };
+  while (access(flag, F_OK) == 0) {
+    int64_t now = now_ms();
+    if (now < start || now - start >= 5000) break;
+    int left = (int)(5000 - (now - start));
+    if (watch.fd < 0 && left > 100) left = 100;
+    int rc = poll(&watch, 1, left);
+    if (rc < 0 && errno == EINTR) continue;
+    if (rc < 0) break;
+    if (rc > 0) {
+      close(watch.fd);
+      watch.fd = -1;
+    }
   }
-  const char *name = argv[1];
+  if (watch.fd >= 0) close(watch.fd);
+}
+
+static int wait_active(const char *name) {
   if (strncmp(name, "/dev/", 5) == 0) name += 5;
   if (strncmp(name, "tty", 3) != 0) return 0;
   char *end;
@@ -37,10 +65,40 @@ int main(int argc, char **argv) {
   int fd = open("/dev/tty0", O_RDWR | O_NOCTTY | O_CLOEXEC);
   if (fd < 0) return 0;
   for (;;) {
-    if (ioctl(fd, VT_WAITACTIVE, (int)n) == 0) return 0;
+    if (ioctl(fd, VT_WAITACTIVE, (int)n) == 0) {
+      close(fd);
+      return 1;
+    }
     if (errno != EINTR) {
       fprintf(stderr, "unit-vt-wait: VT_WAITACTIVE %ld: %s\n", n, strerror(errno));
+      close(fd);
       return 0;
     }
   }
+}
+
+int main(int argc, char **argv) {
+  const char *flag = NULL;
+  if (argc >= 3 && !strcmp(argv[1], "--idle")) {
+    flag = argv[2];
+    argc -= 2;
+    argv += 2;
+  }
+  if (!(flag && argc == 1) && argc != 2 && (argc < 5 || strcmp(argv[2], "--exec"))) {
+    fputs("usage: unit-vt-wait [--idle FLAG] [ttyN [--exec CONSOLE_MARKER COMMAND [ARG ...]]]\n", stderr);
+    return 100;
+  }
+  if (flag) wait_idle(flag);
+  if (argc == 1) return 0;
+  int active = wait_active(argv[1]);
+  if (argc == 2) return 0;
+
+  if (active && argv[3][0]) {
+    int fd = open(argv[3], O_CREAT | O_WRONLY | O_CLOEXEC | O_NOFOLLOW, 0666);
+    if (fd >= 0) close(fd);
+    else perror("unit-vt-wait: console marker");
+  }
+  execv(argv[4], argv + 4);
+  perror("unit-vt-wait: exec");
+  return 203;
 }

@@ -46,6 +46,9 @@ jobs:
           echo "PREFIX=$prefix" >> "$GITHUB_ENV"
       - name: Installer
         run: cd "$RUNNER_TEMP/src" && nix-build -A "${PREFIX}tests.installer-ui" --no-out-link
+      - name: Check dependency replacement and unit links
+        if: ${{ !cancelled() }}
+        run: cd "$RUNNER_TEMP/src" && nix-build -A "${PREFIX}tests.replacement-checks" -A "${PREFIX}tests.unit-links" --no-out-link
       - name: Boot s6
         if: ${{ !cancelled() }}
         run: cd "$RUNNER_TEMP/src" && nix-build -A "${PREFIX}tests.boot" --no-out-link
@@ -61,3 +64,6 @@ jobs:
       - name: Boot finit
         if: ${{ !cancelled() }}
         run: cd "$RUNNER_TEMP/src" && nix-build -A "${PREFIX}finit.boot" --no-out-link
+      - name: Boot experimental ninit
+        if: ${{ !cancelled() }}
+        run: cd "$RUNNER_TEMP/src" && nix-build -A "${PREFIX}ninit.boot" --no-out-link

@@ -215,26 +215,46 @@ let
   native = variant pkgs;
   inherit (native) cleanPkgs libsystemdShim;
 
+  # Both checks need only the paths. The plain reference graph avoids
+  # materialising the NAR metadata for every path in the structured export.
+  withClosure = root: attrs: attrs // {
+    exportReferencesGraph = [ "graph" root ];
+    preferLocalBuild = true;
+    allowSubstitutes = false;
+  };
+  readClosure = ''
+    # Each record is a path, a deriver line, a count and that many references.
+    # Read each path once, including roots without any references.
+    awk '
+      {
+        print
+        if (getline <= 0 || getline <= 0 || $0 !~ /^[0-9]+$/) exit 1
+        n = $0
+        for (i = 0; i < n; i++) if (getline <= 0) exit 1
+      }
+      END { if (!NR) exit 1 }
+    ' graph > store-paths
+  '';
+
   # Every symbol a program imports from libsystemd or libudev has to exist in
   # what takes their place: such programs are linked with immediate binding
   # and would not even start otherwise.  The text is empty if all is well.
   symbolCheck =
     unreplaced:
     pkgs.runCommand "systemd-library-replacement-check"
-      {
+      (withClosure unreplaced {
         nativeBuildInputs = [
           pkgs.buildPackages.binutils-unwrapped
           pkgs.buildPackages.findutils
           pkgs.buildPackages.gnugrep
           pkgs.buildPackages.gawk
         ];
-        closure = pkgs.closureInfo { rootPaths = [ unreplaced ]; };
         elogindLib = "${lib.getLib cleanPkgs.elogind}/lib/libelogind.so.0";
         shimLib = "${libsystemdShim}/lib/libsystemd.so.0";
         eudevLib = "${cleanPkgs.eudev}/lib/libudev.so.1";
-        preferLocalBuild = true;
-      }
+      })
       ''
+        ${readClosure}
         { nm -D --defined-only --with-symbol-versions "$elogindLib"
           nm -D --defined-only --with-symbol-versions "$shimLib"; } \
           | awk 'NF == 3 { sub(/@@/, "@", $3); print $3; sub(/@.*/, "", $3); print $3 }' | sort -u > have-sd
@@ -242,29 +262,37 @@ let
           | awk '{ sub(/@@/, "@", $3); print $3; sub(/@.*/, "", $3); print $3 }' | sort -u > have-udev
 
         cat > scan <<'EOF'
+        set -eo pipefail
         for file; do
           needed=$(readelf -d "$file" 2>/dev/null | grep -E 'NEEDED.*lib(systemd|udev)\.so') || continue
-          nm -D --undefined-only --with-symbol-versions "$file" 2>/dev/null | awk '{ print $2 }' > "$TMPDIR/want.$$"
-          case $needed in
-            *libsystemd*)
-              grep -E '^sd_' "$TMPDIR/want.$$" | sort -u | comm -23 - have-sd | sed "s|^|$file: |" ;;
-          esac
-          case $needed in
-            *libudev*)
-              grep -E '^udev_' "$TMPDIR/want.$$" | sort -u | comm -23 - have-udev | sed "s|^|$file: |" ;;
-          esac
+          # Never interpolate a filename into a sed program. Check the
+          # symbols of both libraries in one pass through nm's output.
+          nm -D --undefined-only --with-symbol-versions "$file" |
+            file="$file" needed="$needed" awk '
+              FILENAME == "have-sd"   { sd[$1] = 1; next }
+              FILENAME == "have-udev" { udev[$1] = 1; next }
+              $2 ~ /^sd_/ && ENVIRON["needed"] ~ /libsystemd/ && !($2 in sd) ||
+              $2 ~ /^udev_/ && ENVIRON["needed"] ~ /libudev/ && !($2 in udev) {
+                print ENVIRON["file"] ": " $2
+              }
+            ' have-sd have-udev -
         done
         EOF
-        sed -i 's/^        //' scan
 
-        while read -r path; do
-          [ -d "$path" ] && find "$path" -type f \( -perm -u+x -o -name '*.so*' \) -print0
-        done < $closure/store-paths | xargs -0 -r -n 64 -P 8 sh scan > problems || true
+        # Store paths have no newlines. Below the roots arbitrary filenames
+        # are allowed, so keep NUL delimiters through the entire pipeline.
+        set -o pipefail
+        tr '\n' '\0' < store-paths |
+          find -files0-from - -type f \( -perm -u+x -o -name '*.so*' \) -print0 |
+          xargs -0 -r -n 128 -P 8 bash -c '
+          set -eo pipefail
+          sh ${../pkgs/filter-libraries.sh} "$@" | xargs -0 -r bash scan
+        ' scan-batch > problems
 
         if [ -s problems ]; then
           {
             echo "These programs need symbols that elogind's libsystemd and eudev's libudev do not provide:"
-            sort -u problems | head -n 100
+            sort -u problems | sed -n '1,100p'
             echo
             echo "Build those packages without systemd (s6.systemdPackages = \"rebuild\", or an"
             echo "overlay for just them), or keep the systemd libraries (\"keep\")."
@@ -279,16 +307,12 @@ let
   forbiddenCheck =
     replaced:
     pkgs.runCommand "forbidden-dependencies-check"
-      {
-        closure = pkgs.closureInfo { rootPaths = [ replaced ]; };
-        regexes = config.system.forbiddenDependenciesRegexes;
-        preferLocalBuild = true;
-      }
+      (withClosure replaced { })
       ''
-        set -f
+        ${readClosure}
         : > found
-        for regex in $regexes; do
-          grep -E -- "$regex" $closure/store-paths >> found || true
+        for regex in ${lib.escapeShellArgs config.system.forbiddenDependenciesRegexes}; do
+          grep -E -- "$regex" store-paths >> found || test $? = 1
         done
         if [ -s found ]; then
           { echo "The system closure contains the following disallowed paths:"; cat found; } > $out

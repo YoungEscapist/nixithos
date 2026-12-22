@@ -34,7 +34,12 @@ final: prev: {
   skawarePackages = prev.skawarePackages.overrideScope (
     _: sprev: {
       s6 = sprev.s6.overrideAttrs (old: {
-        patches = (old.patches or [ ]) ++ [ ./s6/ftrigrd-list.patch ];
+        patches = (old.patches or [ ]) ++ [
+          ./s6/ftrigrd-list.patch
+          # A down service can get a new directory under the same name
+          # during s6-rc-update. See tests/s6-rescan.nix.
+          ./s6/svscan-directory.patch
+        ];
       });
     }
   );

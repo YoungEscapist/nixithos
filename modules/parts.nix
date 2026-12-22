@@ -124,6 +124,7 @@ let
     ./runit
     ./openrc
     ./finit
+    ./ninit
     ./compat/units.nix
     ./compat/base-units.nix
     ./compat/package-units.nix

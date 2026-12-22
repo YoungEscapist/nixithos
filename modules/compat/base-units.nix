@@ -28,6 +28,13 @@ let
     shopt -s nullglob
     rc=0
     declare -A seen
+    modules=()
+    load_batch() {
+      # --all still processes each module in order and applies the blacklist.
+      # Limit argv size for generated configurations with long module lists.
+      ${pkgs.kmod}/bin/modprobe -ab -- "''${modules[@]}" || rc=1
+      modules=()
+    }
     for dir in /etc/modules-load.d /run/modules-load.d; do
       for file in "$dir"/*.conf; do
         name=''${file##*/}
@@ -35,10 +42,12 @@ let
         seen[$name]=1
         while read -r module _; do
           [[ -z $module || $module == \#* || $module == \;* ]] && continue
-          ${pkgs.kmod}/bin/modprobe -ab -- "$module" || rc=1
+          modules+=("$module")
+          if (( ''${#modules[@]} >= 128 )); then load_batch; fi
         done < "$file"
       done
     done
+    if (( ''${#modules[@]} )); then load_batch; fi
     exit $rc
   '';
 

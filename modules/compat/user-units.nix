@@ -170,14 +170,16 @@ in
       };
     };
 
-    system.build.userUnits = generateUnits {
+    system.build.userUnits = (generateUnits {
       type = "user";
       inherit (cfg) units;
       upstreamUnits = [ ];
       upstreamWants = [ ];
       packages = config.systemd.packages;
       package = config.systemd.package;
-    };
+    }).overrideAttrs (old: {
+      buildCommand = builtins.readFile ./unit-links.sh + old.buildCommand;
+    });
 
     environment.etc."systemd/user".source = config.system.build.userUnits;
   };
