@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>NixithOS — NixOS без systemd</title>
-<meta name="description" content="NixithOS запускает модули NixOS без systemd. Выбирай одну из пяти систем инициализации и обновляй систему через nixith update.">
+<meta name="description" content="NixithOS запускает модули NixOS без systemd. Выбирай одну из шести систем инициализации и обновляй систему через nixith update.">
 <link rel="icon" type="image/png" href="../favicon.png">
 <link rel="canonical" href="https://nixithos.org/ru/">
 <link rel="alternate" hreflang="en" href="https://nixithos.org/">
 <link rel="alternate" hreflang="ru" href="https://nixithos.org/ru/">
 <meta property="og:title" content="NixithOS — NixOS без systemd">
 <meta property="og:type" content="website">
-<meta property="og:description" content="NixithOS запускает модули NixOS без systemd. Выбирай одну из пяти систем инициализации и обновляй систему через nixith update.">
+<meta property="og:description" content="NixithOS запускает модули NixOS без systemd. Выбирай одну из шести систем инициализации и обновляй систему через nixith update.">
 <link rel="stylesheet" href="../fonts.css">
 <link rel="stylesheet" href="../style.css">
 <script defer src="../site.js"></script>
@@ -36,7 +36,7 @@
       <div>
         <p class="eyebrow">Linux / x86_64</p>
         <h1>NixOS без <br>systemd</h1>
-        <p class="lead">Сохрани модули NixOS, выбери одну из пяти систем инициализации и пересобирай службы по отдельности через <code>nixith</code>.</p>
+        <p class="lead">Сохрани модули NixOS, выбери одну из шести систем инициализации и пересобирай службы по отдельности через <code>nixith</code>.</p>
         <div class="actions">
           <a class="btn primary" href="#download">Скачать ISO <svg width="18" height="18" aria-hidden="true" viewBox="0 0 18 18"><path d="M9 2v12m-5-5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a>
           <a class="btn ghost" href="https://github.com/YoungEscapist/nixithos">Исходный код</a>
@@ -46,12 +46,13 @@
         <p class="prompt">Выбери систему инициализации</p>
         <div class="diagram">
           <img class="mark" src="../img/mark.png" width="640" height="640" alt="">
-          <svg class="wires" viewBox="0 0 120 240" preserveAspectRatio="none" fill="none" aria-hidden="true">
-            <path d="M0 120H18L60 24H120"/>
-            <path d="M0 120H36L64 72H120"/>
-            <path d="M0 120H120"/>
-            <path d="M0 120H36L64 168H120"/>
-            <path d="M0 120H18L60 216H120"/>
+          <svg class="wires" viewBox="0 0 120 288" preserveAspectRatio="none" fill="none" aria-hidden="true">
+            <path d="M0 144H14L57 24H120"/>
+            <path d="M0 144H28L65 72H120"/>
+            <path d="M0 144H44L72 120H120"/>
+            <path d="M0 144H44L72 168H120"/>
+            <path d="M0 144H28L65 216H120"/>
+            <path d="M0 144H14L57 264H120"/>
           </svg>
           <div class="inits" role="group" aria-label="Пример настройки">
             <button type="button" aria-pressed="true" data-name="s6" data-pid="s6-svscan">s6</button>
@@ -59,6 +60,7 @@
             <button type="button" aria-pressed="false" data-name="runit" data-pid="runit">runit</button>
             <button type="button" aria-pressed="false" data-name="openrc" data-pid="openrc-init">OpenRC</button>
             <button type="button" aria-pressed="false" data-name="finit" data-pid="finit">Finit</button>
+            <button type="button" aria-pressed="false" data-name="ninit" data-pid="ninit">ninit</button>
           </div>
         </div>
         <div class="sample" aria-live="polite">
@@ -76,8 +78,8 @@
         <table>
           <thead><tr><th scope="col"></th><th scope="col">NixOS</th><th scope="col">NixithOS</th></tr></thead>
           <tbody>
-            <tr><td>PID 1</td><td>systemd</td><td>s6-svscan, dinit, runit, openrc-init или finit</td></tr>
-            <tr><td>Службы</td><td>systemd-юниты</td><td>сервисы s6, dinit, runit, OpenRC или Finit, созданные <code>unitc</code></td></tr>
+            <tr><td>PID 1</td><td>systemd</td><td>s6-svscan, dinit, runit, openrc-init, finit или ninit</td></tr>
+            <tr><td>Службы</td><td>systemd-юниты</td><td>сервисы s6, dinit, runit, OpenRC, Finit или ninit, созданные <code>unitc</code></td></tr>
             <tr><td>Сеансы</td><td>systemd-logind</td><td>elogind</td></tr>
             <tr><td>Пересборка</td><td><code>nixos-rebuild switch</code></td><td><code>nixith switch</code>, можно частично через <code>--only</code></td></tr>
             <tr><td>Загрузчик</td><td>systemd-boot, GRUB</td><td>systemd-boot, GRUB, rEFInd, Limine</td></tr>
@@ -144,7 +146,7 @@
       <div class="split">
         <div>
           <h3>glibc + GNU</h3>
-          <p>Оставь вариант по умолчанию, если нужны рабочий стол, выбор из пяти систем инициализации, шифрование диска и <code>nixith update</code>.</p>
+          <p>Оставь вариант по умолчанию, если нужны рабочий стол, выбор из шести систем инициализации, шифрование диска и <code>nixith update</code>.</p>
         </div>
         <div>
           <h3>musl + BusyBox</h3>
@@ -163,9 +165,10 @@
           <a href="../img/welcome.webp" aria-current="false">Приветствие</a>
           <a href="../img/tui-channel.webp" aria-current="false">Канал обновлений</a>
           <a href="../img/tui-desktop.webp" aria-current="false">Рабочий стол</a>
+          <a href="../img/tui-kernel.webp" aria-current="false">Ядро</a>
           <a href="../img/tui-init.webp" aria-current="false">Система инициализации</a>
           <a href="../img/tui-profile.webp" aria-current="false">Профиль пакетов</a>
-          <a class="tour" href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261220/nixithos-tour.mp4">Скачать обзор · MP4</a>
+          <a class="tour" href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261220/nixithos-tour.mp4">Обзор от 20 декабря · MP4</a>
         </div>
       </div>
       <div class="choices">
@@ -210,8 +213,9 @@
         <div class="choice">
           <h3>Ядро</h3>
           <ul>
-            <li>Linux 6.18 <span>LTS</span></li>
-            <li>Linux 7.3 <span>новейшее</span></li>
+            <li>Linux 6.18.70 <span>LTS · Live</span></li>
+            <li>Linux 7.4 <span>отдельная ветка</span></li>
+            <li>Ядро канала <span>7.3.10 stable</span></li>
             <li>Linux 6.12 <span>LTS</span></li>
             <li>Linux 6.6 <span>LTS</span></li>
             <li>Zen</li>
@@ -226,28 +230,39 @@
             <li>runit</li>
             <li>OpenRC</li>
             <li>Finit <span>экспериментально</span></li>
+            <li>ninit <span>экспериментально</span></li>
           </ul>
         </div>
       </div>
+      <p class="note">В полной установке теперь можно выбрать <a href="https://github.com/YoungEscapist/ninit">ninit</a>. Этот экспериментальный менеджер запускает независимые службы параллельно. По умолчанию выбран s6. <a href="https://github.com/YoungEscapist/nixithos/blob/main/docs/ru/manual.md#службы-и-init">Как попробовать ninit и вернуться к прежней системе</a></p>
     </section>
 
     <section id="download">
       <div class="sec-head">
         <h2>Скачать NixithOS</h2>
-        <p>Выпуск 26.11-20261221. Оба образа поддерживают UEFI и BIOS. Для musl загрузи образ в режиме UEFI. В полной установке доступны 26.11 stable и 27.05 unstable. Для второго канала нужен интернет.</p>
+        <p>Выпуск 26.11-20261222. В установщике видны версии ядер и рабочих столов. Для Linux 7.4 может потребоваться долгая сборка из исходников. Оба образа поддерживают UEFI и BIOS. Для musl загрузи образ в режиме UEFI. В полной установке доступны 26.11 stable и 27.05 unstable. Для второго канала нужен интернет.</p>
       </div>
       <div class="edition">
         <div><h3>Консольный образ</h3><p>Сразу открывает установщик</p></div>
-        <a class="btn primary" href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261221/nixithos-26.11-x86_64-linux.iso">Скачать ISO · 1,48 ГиБ</a>
+        <a class="btn primary" href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261222/nixithos-26.11-x86_64-linux.iso">Скачать ISO · 1,55 ГиБ</a>
       </div>
       <div class="edition">
         <div><h3>IWC + Caelestia</h3><p>Экспериментальный рабочий стол · прямая загрузка</p></div>
-        <a class="btn primary" href="https://download.nixithos.org/nixithos/26.11-20261221/nixithos-graphical-26.11-x86_64-linux.iso">Скачать ISO · 2,10 ГиБ</a>
+        <a class="btn primary" href="https://download.nixithos.org/nixithos/26.11-20261222/nixithos-graphical-26.11-x86_64-linux.iso">Скачать ISO · 2,16 ГиБ</a>
       </div>
+      <details>
+        <summary>Графический ISO с GitHub по частям</summary>
+        <p>Если зеркало недоступно, скачай <a href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261222/nixithos-graphical-26.11-x86_64-linux.iso.part00">part00</a> и <a href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261222/nixithos-graphical-26.11-x86_64-linux.iso.part01">part01</a> в один каталог. Объедини их в указанном порядке и проверь SHA-256 готового ISO.</p>
+        <pre class="term">cat nixithos-graphical-26.11-x86_64-linux.iso.part00 nixithos-graphical-26.11-x86_64-linux.iso.part01 &gt; nixithos-graphical-26.11-x86_64-linux.iso</pre>
+      </details>
       <details>
         <summary>Проверка ISO по SHA-256</summary>
         <p>Сохрани образ и SHA256SUMS в отдельный каталог. В Linux выполни в нём команду ниже. Рядом с именем ISO должна появиться отметка OK.</p>
         <pre class="term">sha256sum --ignore-missing -c SHA256SUMS</pre>
+        <dl class="checksums">
+          <dt>Консольный ISO</dt><dd><code>4232fc51924ec7f487bf59eeec638487a2bf3ea998151b313c1be9f90c1b2bf3</code></dd>
+          <dt>Графический ISO</dt><dd><code>cfd755697819e4a69743273dd16927d648bd0b29a9ab54d81e3569920b53a312</code></dd>
+        </dl>
       </details>
       <details>
         <summary>Сборка из исходников и запуск в QEMU</summary>
@@ -255,12 +270,12 @@
         <pre class="term">nix-build -A iso
 qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 5G -vga virtio -nic none -boot d -cdrom result/iso/*.iso</pre>
       </details>
-      <p class="resources"><a href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261221/SHA256SUMS">SHA256SUMS</a><a href="https://github.com/YoungEscapist/nixithos/releases/latest">О релизе</a><a href="https://github.com/YoungEscapist/nixithos/releases">Все релизы</a></p>
+      <p class="resources"><a href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261222/SHA256SUMS">SHA256SUMS</a><a href="https://github.com/YoungEscapist/nixithos/releases/tag/26.11-20261222">О релизе</a><a href="https://github.com/YoungEscapist/nixithos/releases">Все релизы</a></p>
     </section>
     <section id="tests">
       <div class="sec-head">
         <h2>Проверки загрузки</h2>
-        <p>GitHub Actions проверяет загрузку с пятью системами инициализации на обоих каналах.</p>
+        <p>GitHub Actions проверяет загрузку с шестью системами инициализации на обоих каналах.</p>
       </div>
       <div class="actions">
         <a class="btn ghost" href="https://github.com/YoungEscapist/nixithos/blob/main/docs/compatibility.md">Матрица проверок</a>

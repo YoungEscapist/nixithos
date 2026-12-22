@@ -3,7 +3,7 @@
 <p align="center"><strong>One configuration. Six init systems. Your choice.</strong></p>
 <p align="center">
   <a href="https://github.com/YoungEscapist/nixithos/releases/latest"><b>Download ISO ↗</b></a> ·
-  <a href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261220/nixithos-tour.mp4">Demo</a> ·
+  <a href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261220/nixithos-tour.mp4">December 20 demo</a> ·
   <a href="https://nixithos.org/">Website</a> ·
   <a href="docs/manual.md">Handbook</a> ·
   <a href="https://github.com/YoungEscapist/nixithos/discussions">Discussions</a> ·
@@ -17,6 +17,8 @@ NixithOS runs NixOS modules with your choice of PID 1. Choose an init system, a 
 
 ## Try it without installing
 
+**[Release 26.11-20261222](https://github.com/YoungEscapist/nixithos/releases/tag/26.11-20261222)**. The installer shows desktop and kernel versions. For a full install, choose [experimental ninit](docs/manual.md#services-and-init) or keep the default s6. Live media run Linux 6.18.70 LTS. The separate Linux 7.4 option may require a long build from source.
+
 Download the [console ISO and SHA256SUMS](https://github.com/YoungEscapist/nixithos/releases/latest) into a clean directory. On Linux with KVM, this starts a VM without any host disks or network access.
 
 ```sh
@@ -25,8 +27,8 @@ qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 5G -vga virtio \
   -nic none -boot d -cdrom nixithos-26.11-x86_64-linux.iso
 ```
 
-* **Console** opens the installer. Press F1 for the manual or F10 for a shell. Preview a plan with `nixith-installer --dry`.
-* [**Graphical ISO · 2.10 GiB**](https://download.nixithos.org/nixithos/26.11-20261221/nixithos-graphical-26.11-x86_64-linux.iso) starts IWC with Caelestia. Download the single ISO and verify it with the same SHA256SUMS file. Use its name after `-cdrom`. Press Enter to open the installer or Space then Enter to explore. Super+Enter opens a terminal.
+* [**Console ISO · 1.55 GiB**](https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261222/nixithos-26.11-x86_64-linux.iso) opens the installer. Press F1 for the manual or F10 for a shell. Preview a plan with `nixith-installer --dry`.
+* [**Graphical ISO · 2.16 GiB**](https://download.nixithos.org/nixithos/26.11-20261222/nixithos-graphical-26.11-x86_64-linux.iso) starts IWC with Caelestia. Download the single ISO and verify it with the same SHA256SUMS file. Use its name after `-cdrom`. Press Enter to open the installer or Space then Enter to explore. Super+Enter opens a terminal.
 * **26.11 stable** is the default. **27.05 unstable** requires networking. Extra packages may need a download on either channel. rEFInd is available on 26.11 with UEFI.
 
 Automatic partitioning erases the selected disk during a real install. [Disk layout, LUKS2 and btrfs](docs/installer-disk.md) · [Developer, gaming and custom profiles](docs/profiles.md)

@@ -69,14 +69,14 @@ nav { margin-left:auto; gap: 32px; color: var(--sub) }
 .prompt { color:#bac7cb; font-size: 16px }
 .diagram { display:grid; grid-template-columns: 48% 1fr 28%; align-items:center; margin:20px 0 24px }
 .mark { width:100%; height:auto; mix-blend-mode: screen }
-.inits { display:grid; grid-template-rows:repeat(5,48px); align-items:center }
+.inits { display:grid; grid-template-rows:repeat(6,48px); align-items:center }
 .inits button { position:relative; font:500 16px var(--mono); color:#c1cdcf; text-align:left; height:40px; padding-left:24px; border-radius:8px; border:1px solid #ffffff21 }
 .inits button::before { content:""; position:absolute; width:8px; height:8px; border-radius:50%; top:calc(50% - 4px); left:-5px; background:#748284 }
 .inits button:hover { color:white; background:#ffffff0f }
 .inits button[aria-pressed=true] { color:var(--mint); background:#78e1d312; border-color:var(--mint) }
 .inits button[aria-pressed=true]::before { background:var(--mint) }
 .inits button:focus-visible { outline-color:white }
-.wires { width:100%; height:240px }
+.wires { width:100%; height:288px }
 .wires path { stroke:#536063; stroke-width:1; vector-effect:non-scaling-stroke }
 .wires path.active,.wires:not(:has(.active)) path:first-child { stroke:var(--mint); stroke-width:2 }
 .sample { min-height: 44px; border-top:1px solid #ffffff26; padding-top:20px; justify-content:space-between; gap:8px 20px; flex-wrap:wrap; font-size:14px }
@@ -117,6 +117,8 @@ figure img { display:block; width:100%; height:auto; border-radius:12px; border:
 ul { padding:0 }
 .edition { justify-content:space-between; gap:20px; padding:24px 0; border-top:1px solid var(--line) }
 .edition p { margin-top:4px }
+.checksums { margin-top:20px }
+.checksums dd { margin:2px 0 12px; overflow-wrap:anywhere; font-size:14px }
 details { border-top:1px solid var(--line); padding:20px 0 }
 summary { font-weight:500 }
 details p,.resources,.tests,details .term { margin-top:20px }
