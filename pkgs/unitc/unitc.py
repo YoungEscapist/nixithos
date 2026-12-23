@@ -656,6 +656,7 @@ class Loader:
         self.entries = set(os.listdir(unit_dir))
         self.cache = {}
         self.aliases = {}
+        self.list_descriptions = {}
         for e in sorted(self.entries):
             if not is_unit_name(e):
                 continue
@@ -715,7 +716,16 @@ class Loader:
         if os.path.isdir(path):
             return None
         with open(path, encoding="utf-8", errors="replace") as f:
-            return f.read()
+            text = f.read()
+            # Match systemctl's last literal Description= in the fragment.
+            # Parsed settings include drop-ins and resolve specifiers. Leave
+            # unusual line endings, encoding and tabs to the original reader.
+            if f.newlines in (None, "\n") and "\0" not in text and "\ufffd" not in text:
+                desc = next((line.removeprefix("Description=") for line in reversed(text.split("\n"))
+                             if line.startswith("Description=")), "")
+                if "\t" not in desc:
+                    self.list_descriptions[name] = desc or name
+            return text
 
     def _dropins(self, name):
         if name + ".d" not in self.entries:
@@ -2754,9 +2764,12 @@ def emit_finit(args, ctx, em, boot_atoms):
             script += [
                 "settled() {",
                 "\tmkdir -p %s; echo \"$1\" > %s/%s" % (results, results, ident(name)),
-                "\tSERVICE_NAME=%s setsid -f %s -c %s settle $$ < /dev/null > /dev/null 2>&1" % (ident(name), sq(args.bash), sq(
-                    "while kill -0 $1; do sleep 0.02; done; "
-                    "for (( i = 0; i < 20; i++ )); do [[ -e %ssuccess || -e %sfailure ]] && break; sleep 0.05; done; exec %s task"
+                "\tSERVICE_NAME=%s setsid -w %s -c %s settle $$ < /dev/null > /dev/null 2>&1" % (ident(name), sq(args.bash), sq(
+                    # Finit reaps the task and kills its remaining process group.
+                    # Enter the new session before backgrounding the waiter.
+                    # With setsid -f the task can exit before the child calls setsid().
+                    "{ while kill -0 $1; do sleep 0.02; done; "
+                    "for (( i = 0; i < 20; i++ )); do [[ -e %ssuccess || -e %sfailure ]] && break; sleep 0.05; done; exec %s task; } &"
                     % (outcome, outcome, settle))),
                 "}"]
         if hard:
@@ -2776,9 +2789,21 @@ def emit_finit(args, ctx, em, boot_atoms):
                 script.append('export UNIT_SV_READY_FD=$1')
             if a["files"].get("producer-for"):
                 close_ready = 'eval "exec $UNIT_SV_READY_FD>&-"; ' if notified else ""
-                script.append('exec > >(%sexec 3>/dev/null; exec %s log %s)' %
-                              (close_ready, sq(args.logger), sq(name)))
-                script.append("exec 2>&1")
+                # Finit can start the replacement while the previous s6-log
+                # is still releasing its POSIX lock. Keep the pipe reader
+                # alive meanwhile. s6-setlock execs the logger with the
+                # lock held by the same PID. No extra process stays around.
+                lock = sq(os.path.join(args.finit_log_dir, name, "lock"))
+                script += [
+                    "exec > >(",
+                    "  %sexec 3>/dev/null 2>>%s" % (close_ready, sq(args.catchall_log)),
+                    "  set -- %s log %s" % (sq(args.logger), sq(name)),
+                    "  lock=%s" % lock,
+                    '  if [[ -f $lock ]] && command -v s6-setlock >/dev/null; then',
+                    '    exec s6-setlock -t 5000 "$lock" "$@"',
+                    '  fi',
+                    '  exec "$@"',
+                    ") 2>&1"]
                 # A rollback can add the former logger task back to this
                 # running producer's conditions. Keep that condition set
                 # across reloads or Finit will stop the producer on rollback.
@@ -3021,6 +3046,8 @@ def main():
     ap.add_argument("--runtime", required=True, help="path of the unit runtime script")
     ap.add_argument("--shared-journal", action="store_true", help="use ninit-journal for system services")
     ap.add_argument("--logger", help="optional system logger launcher, same log command as --runtime")
+    ap.add_argument("--finit-log-dir", default="/var/log/s6",
+                    help="(Finit) log directory used by the system logger")
     ap.add_argument("--bash", required=True)
     ap.add_argument("--default", default="default.target")
     ap.add_argument("--fdholder", default="unit-fdholder", help="name of the fd holder service")
@@ -3225,22 +3252,26 @@ def main():
     # a shell can read.  One line per unit:
     #   unit  kind  type  rank  boot(0/1)  main atom  atoms  start set
     index = []
+    listing = []
     for name, u in sorted(units.items()):
         start = sorted({a for n in closures[name] for a in units[n].atoms})
+        unit_type = service_type(u) if u.kind == "service" else u.kind
+        enabled = "1" if name in boot else "0"
         index.append("\t".join([
-            name,
-            u.kind,
-            service_type(u) if u.kind == "service" else u.kind,
-            str(max(rank[a] for a in u.atoms)),
-            "1" if name in boot else "0",
-            u.atom,
-            " ".join(u.atoms),
-            " ".join(start),
+            name, u.kind, unit_type, str(max(rank[a] for a in u.atoms)),
+            enabled, u.atom, " ".join(u.atoms), " ".join(start),
+        ]))
+        # Most read-only queries need neither ranks nor dependency closures.
+        # An empty last column asks the client to read the fragment itself.
+        listing.append("\t".join([
+            name, u.kind, unit_type, enabled, u.atom, loader.list_descriptions.get(name, ""),
         ]))
     for alias in sorted(loader.aliases):
         target = loader.canonical(alias)
         if target in units:
             index.append("\t".join([alias, "alias", target, "0", "0", units[target].atom, "", ""]))
+            listing.append("\t".join([alias, "alias", target, "", "", ""]))
+    write(os.path.join(args.out, "listing.tsv"), "\n".join(listing) + "\n")
     write(os.path.join(args.out, "index.tsv"), "\n".join(index) + "\n")
     # deps.tsv: what each unit pulls in, for `nixith why` (who wants whom).
     # One line per unit that pulls anything:  unit  requires  wants  binds

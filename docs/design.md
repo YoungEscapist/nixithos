@@ -79,6 +79,14 @@ scan succeeds. Shutdown can still proceed during the retry interval.
 `nix-build --no-out-link -A tests.s6-rescan` exercises these cases in a
 private scan directory.
 
+**Reading supervisor state.** The systemctl shim handles common read
+requests before Bash parses the start and stop functions. For s6 services
+it loads a Bash builtin linked to the same libs6 as s6-svstat. Each query
+checks the supervisor lock and reads the current status. Only the code is
+loaded once, so a later lookup sees a restart. If loading fails, the shim
+uses s6-svstat. Run `nix-build --no-out-link -A tests.s6-status` to compare
+both readers during a service lifecycle.
+
 ## Units → s6-rc
 
 `modules/compat/units.nix` generates the unit directory with NixOS's stock
@@ -95,11 +103,32 @@ standard targets and early services that systemd ships itself are defined in
 | `source-boot/`, `source/` | s6-rc sources for the two databases |
 | `unit-data/<unit>` | the unit's data: bash variables and functions for `unit-runtime` |
 | `index.tsv` | unit → type, rank, s6-rc service names, what to start along with it |
+| `listing.tsv` | static fields for systemctl queries, including the fragment description |
 | `ranks.tsv` | the rank of every s6-rc service |
 | `switch.tsv` | hashes and flags for `switch-to-configuration` |
 | `devices.tsv` | which units to start when a device appears |
 | `manifest.json` | all of the above in one file |
 | `report.txt` | everything that was ignored or simplified |
+
+The optional `listing.tsv` lets `show`, `is-active`, `is-failed`, `is-enabled`,
+`is-system-running`, `list-units` and `list-unit-files` skip the start sets.
+Listings also skip most unit files. The index contains no runtime state.
+The client looks beside the resolved `index.tsv` so it ignores stale
+links in a user manager after a rollback. Older databases use the original
+index. Dynamic instances still use their own index. An empty description
+field tells the client to read the fragment directly. Run `nix-build --no-out-link -A tests.listing` to
+compare both paths on the same user database.
+
+On ninit, the Rust client can answer system-wide `list-units` and
+`list-unit-files`. In C and C.UTF-8 it reads the table in its original
+order. For other locales it runs the same `sort` as the shell, keyed
+on the unit name. It reads service and supervisor state at request
+time and asks PID 1 for targets and devices. It buffers output until it
+has checked that the database still belongs to the same generation.
+The shell handles user managers, dynamic instances, old databases,
+unavailable locales and switches in progress.
+`nix-build --no-out-link -A tests.ninit-listing` checks the native
+output against the shell on the same unit states.
 
 The s6-rc service name is the unit name without `.service` (`sshd`); other
 types keep the full name (`multi-user.target`). Early services carry systemd
@@ -116,6 +145,12 @@ Our own directives (all `X-…`, systemd ignores them):
   the s6 protocol on descriptor N (`s6-socklog -d 3`, `dbus-daemon
   --print-address=3`);
 - `X-Fsck=yes` in `[Mount]`: check the file system before mounting.
+
+**Service readiness.** When a non-root helper sends `READY=1`,
+`systemd-notify` waits while the receiver checks its cgroup in `/proc`.
+It sends `BARRIER=1` with a pipe descriptor on the same socket. The wait
+is limited to one second and `--no-block` skips it. Run
+`nix-build --no-out-link -A tests.notify-ready` to check both modes.
 
 ### What unit-runtime does
 
@@ -784,7 +819,9 @@ polkit, `libseat` and desktops talk to. The options are the stock ones,
 - When the last session closes, elogind removes `/run/user/UID`. The user
   service manager (below) must be stopped by that moment, so while it runs
   `user-manager` turns on a *temporary* linger for the user and turns it off
-  afterwards (`loginctl enable-linger`).
+  afterwards. An explicit `loginctl enable-linger` refreshes the linger
+  file. The manager checks its timestamp after logout and again at the
+  end of cleanup so a later request survives the temporary session.
 
 ## User services
 

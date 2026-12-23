@@ -284,5 +284,37 @@
         machine.succeed("loginctl disable-linger alice")
         machine.wait_until_fails("test -d /run/user-managers/user-1000", timeout=90)
         machine.wait_until_fails("pgrep -u alice", timeout=30)
+
+    with subtest("enable-linger during cleanup survives the old session"):
+        base = "/run/user-managers"
+        marker = f"{base}/.sessions/1000.templinger"
+        stopping = f"{base}/.sessions/1000.stopping"
+        gone = f"{base}/.gone-1000"
+        manager = f"{base}/user-1000"
+        machine.wait_until_fails(f"test -e {stopping}", timeout=60)
+        machine.send_key("alt-f3")
+        machine.wait_until_tty_matches("3", "login: ")
+        machine.send_chars("alice\n")
+        machine.wait_until_tty_matches("3", "Password: ")
+        machine.send_chars("wonderland\n")
+        machine.wait_until_succeeds(f"test -e {marker} && test -s /run/user/1000/hello.out", timeout=60)
+        # Hold teardown open while the directory is already out of the scan.
+        child = machine.succeed(f"s6-svstat -o pid {manager}").strip()
+        assert int(child) > 1
+        supervisor = int(machine.succeed(f"ps -o ppid= -p {child}").strip())
+        assert supervisor > 1
+        machine.succeed(f"grep -qx s6-supervise /proc/{supervisor}/comm && test /proc/{supervisor}/cwd -ef {manager}")
+        machine.succeed(f"kill -STOP {supervisor}")
+        try:
+            machine.send_chars("exit\n")
+            machine.wait_until_succeeds(f"test -e {stopping} && test -d {gone}", timeout=30)
+            machine.succeed("loginctl enable-linger alice")
+        finally:
+            machine.succeed(f"kill -CONT {supervisor}")
+        machine.wait_until_fails(f"test -e {stopping}", timeout=60)
+        machine.succeed(f"test -e /var/lib/elogind/linger/alice && test ! -e {marker}")
+        machine.wait_until_succeeds(f"test -d {manager} && pgrep -u alice -f 'sleep infinity'", timeout=40)
+        machine.succeed("loginctl disable-linger alice")
+        machine.wait_until_fails(f"test -d {manager} || test -e {stopping} || pgrep -u alice", timeout=90)
   '';
 }

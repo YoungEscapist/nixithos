@@ -224,6 +224,7 @@ let
         # path in them through the database of the running configuration
         unitc \
           ${lib.optionalString (config.nixithos.init == "ninit" && config.nixithos.sharedJournal) "--shared-journal"} \
+          ${lib.optionalString (config.nixithos.init == "finit") "--finit-log-dir ${lib.escapeShellArg (toString cfg.logging.directory)}"} \
           --init ${config.nixithos.init} \
           --units "$units" \
           --out "$out" \

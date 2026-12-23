@@ -153,8 +153,23 @@ templinger_on() {
   fi
 }
 
+# Both elogind and our loginctl touch the linger file on every enable,
+# even if the user already lingers. A later request belongs to the user.
+# Check again after stop_manager: the old directory and the last process
+# may both disappear before the asynchronous cleanup has finished.
+permanent_linger() {
+  local user=$1 marker=$SESSIONS/$2.templinger
+  lingering "$user" || return 1
+  [[ -e $marker ]] || return 0
+  [[ /var/lib/elogind/linger/$user -nt $marker ||
+     /var/lib/systemd/linger/$user -nt $marker ]] || return 1
+  rm -f "$marker"
+  return 0
+}
+
 templinger_off() {
   local user=$1 uid=$2
+  permanent_linger "$user" "$uid" && return 0
   if [[ -e $SESSIONS/$uid.templinger ]]; then
     rm -f "$SESSIONS/$uid.templinger"
     loginctl disable-linger "$user" 2> /dev/null
@@ -300,7 +315,7 @@ cmd_supervise() {
       fi
       name=$(id -nu "$uid" 2>/dev/null) || name=
       # Temporary lingering set up for a session does not count.
-      if lingering "$name" && [[ ! -e $SESSIONS/$uid.templinger ]]; then
+      if permanent_linger "$name" "$uid"; then
         [[ -e $SESSIONS/$uid.idle ]] && rm -f "$SESSIONS/$uid.idle"
         continue
       fi

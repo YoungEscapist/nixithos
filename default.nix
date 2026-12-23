@@ -233,6 +233,11 @@ in
     replacement-checks = import ./tests/replacement-checks.nix { inherit eval; };
     unit-links = import ./tests/unit-links.nix { pkgs = hostPkgs; };
     s6-rescan = import ./tests/s6-rescan.nix { inherit nixpkgs system; };
+    s6-status = import ./tests/s6-status.nix { inherit nixpkgs system; };
+    listing = import ./tests/listing.nix { inherit nixpkgs system; };
+    ninit-listing = import ./tests/ninit-listing.nix { inherit nixpkgs system; };
+    notify-ready = import ./tests/notify-ready.nix { inherit nixpkgs system; };
+    finit-settle = import ./tests/finit-settle.nix { pkgs = hostPkgs; };
     signed-channel = import ./tests/signed-channel.nix { pkgs = hostPkgs; };
     update = import ./tests/update.nix { pkgs = hostPkgs; };
     # the same boot and units, with the nodes built from nixpkgs' unmodified

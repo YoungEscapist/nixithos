@@ -261,7 +261,7 @@ units=("${args[@]:1}")
 # --------------------------------------------------------------------------
 # the index
 
-declare -A I_KIND I_TYPE I_RANK I_BOOT I_ATOM I_ATOMS I_START ALIAS ATOM_UNIT INSTANCES
+declare -A I_DESC I_KIND I_TYPE I_RANK I_BOOT I_ATOM I_ATOMS I_START ALIAS ATOM_UNIT INSTANCES
 # user@UID.service and user-UID.slice: logind's and systemd's way of saying
 # "the manager of that user is there"; here, the user's own s6-svscan
 declare -A VIRT_UID
@@ -275,6 +275,21 @@ read_index() {
       I_KIND[$unit]=$kind I_TYPE[$unit]=$type I_RANK[$unit]=$rank I_BOOT[$unit]=$boot
       I_ATOM[$unit]=$atom I_ATOMS[$unit]=$atoms I_START[$unit]=$start
       [[ -n $atom && -z ${ATOM_UNIT[$atom]-} ]] && ATOM_UNIT[$atom]=$unit
+      [[ $unit == "${2-}" ]] && return 0
+    fi
+  done < "$1"
+}
+
+# Like read_index, for commands which need no ranks or dependency lists.
+# Unit state and runtime instances still come from the live manager.
+read_listing() {
+  local unit kind type boot atom desc
+  while IFS=$'\t' read -r unit kind type boot atom desc; do
+    if [[ $kind == alias ]]; then
+      ALIAS[$unit]=$type
+    else
+      I_KIND[$unit]=$kind I_TYPE[$unit]=$type I_BOOT[$unit]=$boot
+      I_ATOM[$unit]=$atom I_DESC[$unit]=$desc
       [[ $unit == "${2-}" ]] && return 0
     fi
   done < "$1"
@@ -294,7 +309,22 @@ load_index() {
         [[ $only == *.* ]] || only+=.service
       fi ;;
   esac
-  read_index "$DB/index.tsv" "$only"
+  local index=$DB/index.tsv listing= current=
+  case $verb in
+    list-units|list-unit-files|show|is-active|is-failed|is-enabled|is-system-running)
+      # A user manager replaces its table links one by one. A rollback to
+      # an older generation can leave a stale listing.tsv in that directory.
+      # Look beside the actual index, including when falling back.
+      if [[ ! -L $index ]] || resolve_link current "$index"; then
+        index=${current:-$index}
+        listing=${index%/*}/listing.tsv
+      fi ;;
+  esac
+  if [[ -n $listing && -s $listing && -r $listing ]]; then
+    read_listing "$listing" "$only"
+  else
+    read_index "$index" "$only"
+  fi
   if [[ -n $only && -n ${I_KIND[$only]-} ]]; then
     index_loaded=1
     return 0
@@ -420,6 +450,17 @@ sv_status() {
   return 0
 }
 
+# Load once, but take a fresh snapshot for every lookup. Keep the
+# command line client for shells without loadable builtins.
+s6_status_builtin=
+have_s6_status() {
+  if [[ -z $s6_status_builtin ]]; then
+    s6_status_builtin=no
+    enable -f '@s6StatusBuiltin@' nixith_svstat 2>/dev/null && s6_status_builtin=yes
+  fi
+  [[ $s6_status_builtin == yes ]]
+}
+
 # longrun? (as opposed to something that runs to completion)
 is_longrun() {
   case ${I_KIND[$1]} in timer|path|automount) return 0 ;; esac
@@ -483,7 +524,11 @@ unit_state_raw() {
       (( sv_up )) && up=true
       (( sv_ready )) && ready=true
     else
-      read -r up ready <<< "$(s6-svstat -o up,ready "$SCAN/${I_ATOM[$u]}" 2>/dev/null)"
+      if have_s6_status; then
+        builtin nixith_svstat "$SCAN/${I_ATOM[$u]}" || { up=; ready=; }
+      else
+        read -r up ready <<< "$(s6-svstat -o up,ready "$SCAN/${I_ATOM[$u]}" 2>/dev/null)"
+      fi
     fi
     if [[ $up == true ]]; then
       local kind=${I_KIND[$u]}
@@ -541,7 +586,7 @@ unit_state_raw() {
 }
 
 main_pid() {
-  local u=$1 found= sv_up sv_ready sv_pid sv_svpid sv_phase
+  local u=$1 found= s6_pid sv_up sv_ready sv_pid sv_svpid sv_phase
   if is_longrun "$u"; then
     [[ -r $STATE/$u/mainpid ]] && found=$(< "$STATE/$u/mainpid")
     if [[ -z $found ]]; then
@@ -549,13 +594,105 @@ main_pid() {
         sv_status "${I_ATOM[$u]}"
         found=$sv_pid
       else
-        found=$(s6-svstat -o pid "$SCAN/${I_ATOM[$u]}" 2>/dev/null)
+        if have_s6_status; then
+          builtin nixith_svstat "$SCAN/${I_ATOM[$u]}" pid && found=$s6_pid
+        else
+          found=$(s6-svstat -o pid "$SCAN/${I_ATOM[$u]}" 2>/dev/null)
+        fi
       fi
     fi
   fi
   [[ $found == -1 ]] && found=
   printf -v "$2" '%s' "$found"
 }
+
+# Answer frequent read requests before Bash parses the service control
+# functions. More complex show requests continue through do_show below.
+need_units() { (( ${#units[@]} )) || die "$verb: missing unit name"; }
+
+if (( opt_user && ! USER_MANAGER )); then
+  # no manager for this user (not in a session, or user services are off)
+  case $verb in
+    is-active|is-failed|status) exit 3 ;;
+    # (whether a unit is enabled is a matter of its files, as with systemd:
+    # answered from the system's database of user units, below)
+    is-enabled) ;;
+    daemon-reload|reset-failed|import-environment|set-environment|unset-environment|show-environment) exit 0 ;;
+    *) die "Failed to connect to bus: no service manager is running for this user" ;;
+  esac
+fi
+
+# Polling a single state or PID is common. Avoid fetching descriptions,
+# paths and timestamps for unrelated properties.
+show_one() {
+  local u=$1 prop=$2 value
+  case $prop in
+    ActiveState) unit_state "$u"; value=$active_state ;;
+    SubState) unit_state "$u"; value=$sub_state ;;
+    MainPID|ExecMainPID) main_pid "$u" value; value=${value:-0} ;;
+    LoadState) value=loaded ;;
+    Id|Names) value=$u ;;
+    *) return 1 ;;
+  esac
+  if (( opt_value )); then echo "$value"; else echo "$prop=$value"; fi
+}
+
+case $verb in
+  is-active)
+    need_units; load_index
+    rc=3
+    for u in "${units[@]}"; do
+      if resolve "$u"; then unit_state "$unit"; else active_state=inactive; fi
+      (( opt_quiet )) || echo "$active_state"
+      [[ $active_state == active ]] && rc=0
+    done
+    exit $rc ;;
+  is-failed)
+    need_units; load_index
+    rc=1
+    for u in "${units[@]}"; do
+      if resolve "$u"; then unit_state "$unit"; else active_state=inactive; fi
+      (( opt_quiet )) || echo "$active_state"
+      [[ $active_state == failed ]] && rc=0
+    done
+    exit $rc ;;
+  is-enabled)
+    need_units
+    rc=1
+    for u in "${units[@]}"; do
+      if resolve "$u"; then
+        if [[ ${I_BOOT[$unit]} == 1 ]]; then st=enabled; rc=0; else st=static; rc=0; fi
+      else
+        st=not-found
+      fi
+      (( opt_quiet )) || echo "$st"
+    done
+    exit $rc ;;
+  is-system-running)
+    load_index; load_rc
+    if (( rc_busy )) || [[ -e $STATE/.booting ]]; then st=starting; rc=1
+    else
+      st=running; rc=0
+      for u in "${!I_KIND[@]}"; do unit_state "$u"; [[ $active_state == failed ]] && { st=degraded; rc=1; break; }; done
+    fi
+    (( opt_quiet )) || echo "$st"
+    exit $rc ;;
+  list-unit-files)
+    load_index
+    (( opt_no_legend )) || printf '%-44s %s\n' "UNIT FILE" STATE
+    for u in $(printf '%s\n' "${!I_KIND[@]}" | sort); do
+      [[ -n $opt_type && ${I_KIND[$u]} != "$opt_type" ]] && continue
+      st=static
+      [[ ${I_BOOT[$u]} == 1 ]] && st=enabled
+      printf '%-44s %s\n' "$u" "$st"
+    done
+    exit $? ;;
+  show)
+    if (( ${#units[@]} == 1 && ${#opt_props[@]} == 1 )) &&
+       resolve "${units[0]}" && show_one "$unit" "${opt_props[0]}"; then
+      exit 0
+    fi ;;
+esac
 
 # Set fragment, desc and file_state in the caller. A listing can have
 # hundreds of units. Read each file once and keep the last Description=.
@@ -1266,21 +1403,6 @@ unit_environment() {
   echo "${out[*]-}"
 }
 
-# Polling a single state or PID is common. Avoid fetching descriptions,
-# paths and timestamps for unrelated properties.
-show_one() {
-  local u=$1 prop=$2 value
-  case $prop in
-    ActiveState) unit_state "$u"; value=$active_state ;;
-    SubState) unit_state "$u"; value=$sub_state ;;
-    MainPID|ExecMainPID) main_pid "$u" value; value=${value:-0} ;;
-    LoadState) value=loaded ;;
-    Id|Names) value=$u ;;
-    *) return 1 ;;
-  esac
-  if (( opt_value )); then echo "$value"; else echo "$prop=$value"; fi
-}
-
 do_show() {
   local u=$1 pid
   if (( ${#opt_props[@]} == 1 )) && show_one "$u" "${opt_props[0]}"; then
@@ -1355,7 +1477,8 @@ list_units() {
     (( opt_failed )) && [[ $active_state != failed ]] && continue
     [[ -n $opt_state && $active_state != "$opt_state" && $sub_state != "$opt_state" ]] && continue
     if (( ! opt_all && ! opt_failed )) && [[ -z $opt_state && $active_state == inactive ]]; then continue; fi
-    unit_metadata "$u"
+    desc=${I_DESC[$u]-}
+    [[ -n $desc ]] || unit_metadata "$u"
     printf '%-44s %-7s %-10s %-10s %s\n' "$u" loaded "$active_state" "$sub_state" "$desc"
   done
 }
@@ -1455,8 +1578,6 @@ power() {
   exec s6-linux-init-hpr "$flag"
 }
 
-need_units() { (( ${#units[@]} )) || die "$verb: missing unit name"; }
-
 # --no-block: the request is made, and not waited for (a job that is queued
 # is all it is under systemd; here the same command runs on its own, out of
 # the way of whoever asked, and out of the control group they are in).
@@ -1472,18 +1593,6 @@ detach() {
     echo "$!" 2>/dev/null > /sys/fs/cgroup/cgroup.procs
   )
 }
-
-if (( opt_user && ! USER_MANAGER )); then
-  # no manager for this user (not in a session, or user services are off)
-  case $verb in
-    is-active|is-failed|status) exit 3 ;;
-    # (whether a unit is enabled is a matter of its files, as with systemd:
-    # answered from the system's database of user units, below)
-    is-enabled) ;;
-    daemon-reload|reset-failed|import-environment|set-environment|unset-environment|show-environment) exit 0 ;;
-    *) die "Failed to connect to bus: no service manager is running for this user" ;;
-  esac
-fi
 
 case $verb in
   help)
@@ -1584,45 +1693,6 @@ EOF
       if resolve "$u"; then show_status "$unit" || rc=$?; else echo "Unit $unit could not be found." >&2; rc=4; fi
     done
     exit $rc ;;
-  is-active)
-    need_units; load_index
-    rc=3
-    for u in "${units[@]}"; do
-      if resolve "$u"; then unit_state "$unit"; else active_state=inactive; fi
-      (( opt_quiet )) || echo "$active_state"
-      [[ $active_state == active ]] && rc=0
-    done
-    exit $rc ;;
-  is-failed)
-    need_units; load_index
-    rc=1
-    for u in "${units[@]}"; do
-      if resolve "$u"; then unit_state "$unit"; else active_state=inactive; fi
-      (( opt_quiet )) || echo "$active_state"
-      [[ $active_state == failed ]] && rc=0
-    done
-    exit $rc ;;
-  is-enabled)
-    need_units
-    rc=1
-    for u in "${units[@]}"; do
-      if resolve "$u"; then
-        if [[ ${I_BOOT[$unit]} == 1 ]]; then st=enabled; rc=0; else st=static; rc=0; fi
-      else
-        st=not-found
-      fi
-      (( opt_quiet )) || echo "$st"
-    done
-    exit $rc ;;
-  is-system-running)
-    load_index; load_rc
-    if (( rc_busy )) || [[ -e $STATE/.booting ]]; then st=starting; rc=1
-    else
-      st=running; rc=0
-      for u in "${!I_KIND[@]}"; do unit_state "$u"; [[ $active_state == failed ]] && { st=degraded; rc=1; break; }; done
-    fi
-    (( opt_quiet )) || echo "$st"
-    exit $rc ;;
   show)
     load_index
     if (( ${#units[@]} == 0 )); then
@@ -1658,15 +1728,6 @@ EOF
     for u in "${!INSTANCES[@]}"; do instance_stop "$u" || result=1; done
     exit "$result" ;;
   list-units) list_units ;;
-  list-unit-files)
-    load_index
-    (( opt_no_legend )) || printf '%-44s %s\n' "UNIT FILE" STATE
-    for u in $(printf '%s\n' "${!I_KIND[@]}" | sort); do
-      [[ -n $opt_type && ${I_KIND[$u]} != "$opt_type" ]] && continue
-      st=static
-      [[ ${I_BOOT[$u]} == 1 ]] && st=enabled
-      printf '%-44s %s\n' "$u" "$st"
-    done ;;
   list-timers)
     load_index
     (( opt_no_legend )) || printf '%-36s %-10s %s\n' UNIT ACTIVE LAST

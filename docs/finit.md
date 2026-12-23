@@ -20,6 +20,11 @@ runs the same units: `systemctl`, `journalctl`, the logs, the user managers
   The service's run script starts its logger directly. The compiler omits
   the empty logger task that could delay the first connection to a socket.
   The logger still receives the service's standard output and error streams.
+  On restart the old logger may still hold its log directory lock.
+  For an existing lock file the run script uses `s6-setlock` to wait up to
+  five seconds in the pipe reader, then execs the logger in place. The
+  service can write to the pipe while it waits. Logger errors go to
+  `/run/uncaught-logs/services`.
   The run script sets the completion condition used by older databases so
   Finit can keep the service running on rollback.
 - **Dependencies.** Finit starts a stanza once all of its conditions are
@@ -42,6 +47,12 @@ runs the same units: `systemctl`, `journalctl`, the logs, the user managers
   halted again, and `service/X/ready` is in flux while Finit reads its
   configuration again. Long lists are split into barrier tasks, because a
   Finit 4.17 condition field holds 192 bytes.
+  Finit cleans up a finished task’s process group before publishing the
+  outcome. The task starts a new session synchronously with `setsid -w`,
+  then backgrounds the waiter inside that session. This keeps the waiter
+  alive until it can publish the completion condition. The check
+  `nix-build --no-out-link -A tests.finit-settle` exercises both successful
+  and failed tasks under concurrent group cleanup.
 - **Control.** `finitctl` answers what `dinitctl` is asked by `systemctl`, the
   runtime and `switch-to-configuration`: `list`, `status`, `start`, `stop`,
   `restart` (synchronous; `--no-wait` keeps Finit's asynchronous request),

@@ -11,6 +11,7 @@
   lib,
   runCommand,
   runCommandCC,
+  callPackage,
   rustc,
   replaceVarsWith,
   runtimeShell,
@@ -85,6 +86,7 @@ let
       // lib.optionalAttrs (name == "systemctl") {
         finit = "${nixithos.finit}";
         unitc = instanceCompiler;
+        s6StatusBuiltin = "${callPackage ./s6-status.nix { }}/lib/s6-status.so";
         realpathBuiltin = "${bash}/lib/bash/realpath";
       }
       // lib.optionalAttrs (name == "systemd-analyze") {
@@ -102,6 +104,8 @@ let
     ln -s ${script "systemctl"} "$out/libexec/systemctl"
     cp ${../ninit/query.rs} query.rs
     cp ${./systemctl.rs} systemctl.rs
+    cp ${./listing.rs} listing.rs
+    export SYSTEMCTL_BASH=${bash}/bin/bash SYSTEMCTL_SORT=${lib.getBin coreutils}/bin/sort
     SYSTEMCTL_SHELL="$out/libexec/systemctl" rustc --edition 2021 -O -C strip=symbols \
       systemctl.rs -o "$out/bin/systemctl"
   '';

@@ -108,6 +108,21 @@
     machine.succeed("rm /run/control-stopped && finitctl stop --no-wait control-probe && test ! -e /run/control-stopped")
     machine.wait_until_succeeds("test -e /run/control-stopped")
     machine.succeed("finitctl stop control-probe && rm /run/control-ready && finitctl start control-probe && test -e /run/control-ready && systemctl is-active control-probe.service")
+
+    with subtest("the replacement logger waits for the previous writer"):
+        machine.succeed("systemctl stop control-probe.service")
+        # s6-log uses a POSIX write lock. Hold a conflicting lock until the
+        # service has written both lines and announced readiness.
+        machine.succeed(
+            "timeout 10 flock --fcntl /var/log/s6/control-probe/lock -c "
+            "'touch /run/control-locked; while test -e /run/control-locked; do sleep 0.02; done' "
+            "</dev/null >/dev/null 2>&1 &"
+        )
+        machine.wait_until_succeeds("test -e /run/control-locked", timeout=5)
+        machine.succeed("systemctl start control-probe.service && systemctl is-active control-probe.service")
+        machine.fail("flock --fcntl -n /var/log/s6/control-probe/lock true")
+        machine.succeed("rm /run/control-locked")
+        check_log()
     machine.shutdown()
   '';
 }

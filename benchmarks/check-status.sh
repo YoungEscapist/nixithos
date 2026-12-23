@@ -40,4 +40,22 @@ compare list-units --type=service --state=active
 compare list-unit-files
 compare --user is-active dbus.service
 compare cat dbus
+compare is-system-running
+compare is-active
+compare is-enabled
+compare is-failed
+compare is-active dbus no-such-unit.service
+compare is-failed -q dbus no-such-unit.service
+compare is-enabled dbus no-such-unit.service
+compare --user is-enabled dbus.service
+compare show --property=ActiveState dbus
+compare show -p ActiveState --value no-such-unit.service
+compare show -P SubState dbus
+compare show -P Id dbus
+compare show -p Names dbus
+compare show -P LoadState default.target
+compare show -P ExecMainPID dbus
+compare list-unit-files --no-legend --type=service
+compare list-unit-files --no-legend --type=timer
+compare list-units --no-legend --failed
 echo "NIXITH_IDENTICAL $runs"

@@ -1,6 +1,7 @@
 // The ninit systemctl entry point. Keep the general shim as an executable
 // named systemctl for its recursive calls and pass every argument through
 // unchanged on fallback, even when it cannot be decoded as UTF-8.
+mod listing;
 mod query;
 use std::env;
 use std::os::unix::process::CommandExt;
@@ -12,7 +13,9 @@ fn main() {
     if root.join(".db/ninit").is_dir() {
         let args = env::args_os().skip(1).map(|s| s.into_string());
         if let Ok(words) = args.collect::<Result<Vec<_>, _>>() {
-            if let Some(result) = query::query(root, &words) {
+            if let Some(result) =
+                query::query(root, &words).or_else(|| listing::query(root, &words))
+            {
                 process::exit(result);
             }
         }

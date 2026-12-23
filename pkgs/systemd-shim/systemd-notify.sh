@@ -4,6 +4,9 @@
 PATH=@path@:$PATH
 RUNTIME=@runtime@
 
+# Only non-root helpers need to remain visible for the cgroup check.
+flags=()
+if (( UID != 0 )); then flags=(--wait); fi
 msgs=()
 while (( $# )); do
   case $1 in
@@ -14,8 +17,9 @@ while (( $# )); do
     --pid) msgs+=("MAINPID=$PPID") ;;
     --pid=*) msgs+=("MAINPID=${1#*=}") ;;
     --booted) exit 1 ;;   # "was the system booted with systemd?"
-    --uid=*|--no-block|--exec|--fd=*|--fdname=*) ;;
-    -h|--help) echo "systemd-notify [--ready] [--status=TEXT] [--pid[=PID]] [VARIABLE=VALUE…]"; exit 0 ;;
+    --no-block) flags=() ;;
+    --uid=*|--exec|--fd=*|--fdname=*) ;;
+    -h|--help) echo "systemd-notify [--no-block] [--ready] [--status=TEXT] [--pid[=PID]] [VARIABLE=VALUE…]"; exit 0 ;;
     --) shift; msgs+=("$@"); break ;;
     -*) ;;
     *) msgs+=("$1") ;;
@@ -23,4 +27,4 @@ while (( $# )); do
   shift
 done
 (( ${#msgs[@]} )) || exit 0
-exec unit-sdnotify "${msgs[@]}"
+exec unit-sdnotify "${flags[@]}" "${msgs[@]}"
