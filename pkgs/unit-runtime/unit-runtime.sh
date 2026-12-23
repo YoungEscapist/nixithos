@@ -1599,6 +1599,14 @@ cmd_run() {
     '@vtWait@' "${idle[@]}"
   fi
 
+  # Hand tty1 back after the Type=idle wait, before agetty, ly or greetd
+  # resets the keyboard. Leave serial consoles and inactive VTs alone.
+  case $U_UNIT:${U_TTY-} in
+    *:/dev/tty1|*:/dev/tty0|display-manager.service:*|greetd.service:*)
+      if [[ $scope == system && -e /run/nixith-splash ]]; then
+        /run/booted-system/boot-splash quit || :
+      fi ;;
+  esac
   (( ${#vt[@]} )) || console_mark
   child_setup "$privileged"
   export PATH=$u_path

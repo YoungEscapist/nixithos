@@ -2,6 +2,7 @@
 
 targetRoot=/mnt-root
 console=tty1
+bootSplashPid=
 verbose="@verbose@"
 
 info() {
@@ -29,6 +30,8 @@ fi
 export LVM_SUPPRESS_FD_WARNINGS=true
 
 fail() {
+    # Give the console back before either a panic or an interactive prompt.
+    if [ -n "$bootSplashPid" ]; then nixith-splash quit || :; fi
     if [ -n "$panicOnFail" ]; then exit 1; fi
 
     @preFailCommands@
@@ -639,6 +642,8 @@ eval "exec $logOutFd>&- $logErrFd>&-"
 # https://www.freedesktop.org/wiki/Software/systemd/RootStorageDaemons/
 for pid in $(pgrep -v -f '^@'); do
     [ "$pid" -eq "$$" ] && continue
+    # Keep only our own splash through switch_root, never an arbitrary name.
+    [ "$pid" = "$bootSplashPid" ] && continue
     # ash's -e follows the procfs magic link. A kernel thread has no
     # executable, so avoid spawning readlink for every such PID. Keep
     # the original check on the remaining processes before signalling.

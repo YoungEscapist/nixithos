@@ -205,6 +205,7 @@ in
   # The test suite: all of these pass.
   tests = lib.mapAttrs (_: runTest) {
     boot = ./tests/boot.nix;
+    boot-splash = ./tests/boot-splash.nix;
     units = ./tests/units.nix;
     switch = ./tests/switch.nix;
     login = ./tests/login.nix;

@@ -468,6 +468,10 @@ false;` возвращает имя NixOS.
 `share/icons/hicolor` и `share/pixmaps` (на него ссылается `LOGO=nixithos` в
 os-release) и фоны меню загрузки ISO.
 
+Чтобы включить [анимацию снежинки при загрузке](ru/manual.md#снежинка-при-загрузке),
+задайте `nixithos.bootSplash.enable = true;`. Заставка работает в скриптовом
+initrd без Plymouth.
+
 ## ISO: живая система и установка
 
 ```console

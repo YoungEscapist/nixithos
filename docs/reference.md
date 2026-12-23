@@ -476,6 +476,9 @@ The mark also exists as pictures (`nixithos.branding.artwork`): the
 `nixithos` icon in `share/icons/hicolor` and `share/pixmaps` (referred to by
 `LOGO=nixithos` in os-release) and the backgrounds of the ISO's boot menu.
 
+Set `nixithos.bootSplash.enable = true;` to [animate the snowflake at boot](manual.md#boot-animation).
+The animation runs in the scripted initrd without Plymouth.
+
 ## ISO: live system and installation
 
 ```console

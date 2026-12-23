@@ -219,6 +219,27 @@ assembler. `nixith bootstrap graph` exports the compiler's derivation
 graph. `nixith bootstrap rebuild` builds the compiler with binary
 substitution disabled and can take considerably longer.
 
+## Boot animation
+
+On a full NixithOS installation the animation is off by default. To enable it,
+add this line inside the configuration block in `/etc/nixith/configuration.nix`.
+
+```nix
+nixithos.bootSplash.enable = true;
+```
+
+Run `sudo nixith boot` and reboot. A hexagon appears on the first console
+(`tty1`), then the snowflake grows outwards. The login prompt takes over as
+soon as it is ready, even if the animation is still running.
+
+- Press **Esc** to see the current boot messages. To skip the animation for
+  one boot, append `nosplash` to the kernel command line in the boot menu.
+- With `boot.initrd.luks.devices`, the animation starts after unlocking and
+  mounting the disks so the passphrase prompt stays visible.
+- The animation needs a TrueColor framebuffer at `/dev/fb0` with `tty1`
+  active. Otherwise boot continues in text mode. The serial console stays
+  available.
+
 ## Services and init
 
 `nixithos.init` selects s6 (default), dinit, runit, OpenRC,

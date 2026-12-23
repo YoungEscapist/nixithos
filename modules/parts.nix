@@ -139,6 +139,7 @@ let
     ./system/fstab-units.nix
     ./system/hardening.nix
     ./system/tmpfiles.nix
+    ./system/boot/splash.nix
     ./system/boot/stage-1.nix
     ./system/boot/stage-2.nix
     ./services/udev.nix
