@@ -232,6 +232,7 @@ in
   // {
     replacement-checks = import ./tests/replacement-checks.nix { inherit eval; };
     unit-links = import ./tests/unit-links.nix { pkgs = hostPkgs; };
+    s6-rescan = import ./tests/s6-rescan.nix { inherit nixpkgs system; };
     signed-channel = import ./tests/signed-channel.nix { pkgs = hostPkgs; };
     update = import ./tests/update.nix { pkgs = hostPkgs; };
     # the same boot and units, with the nodes built from nixpkgs' unmodified

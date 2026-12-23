@@ -1,21 +1,158 @@
+diff --git a/src/supervision/s6-supervise.c b/src/supervision/s6-supervise.c
+index 7d6106e..b91656c 100644
+--- a/src/supervision/s6-supervise.c
++++ b/src/supervision/s6-supervise.c
+@@ -806,4 +806,20 @@ int main (int argc, char const *const *argv)
+   if (argc < 2) strerr_dieusage(100, USAGE) ;
+   if (chdir(argv[1]) < 0) strerr_diefu2sys(111, "chdir to ", argv[1]) ;
++  /* Private argument from s6-svscan. The name can be repointed between
++     the scanner's stat and our chdir. The cwd now pins the directory. */
++  if (argc == 3 && !strncmp(argv[2], "--devino=", 9))
++  {
++    char const *s = argv[2] + 9 ;
++    struct stat st ;
++    dev_t dev ;
++    ino_t ino ;
++    size_t n = dev_scan(s, &dev) ;
++    if (!n || s[n] != ':') strerr_dieusage(100, USAGE) ;
++    s += n + 1 ;
++    n = ino_scan(s, &ino) ;
++    if (!n || s[n]) strerr_dieusage(100, USAGE) ;
++    if (stat(".", &st) < 0) strerr_diefu1sys(111, "stat .") ;
++    if (st.st_dev != dev || st.st_ino != ino) _exit(0) ;
++  }
+   servicename = argv[1] ;
+   {
+diff --git a/src/supervision/s6-svscan.c b/src/supervision/s6-svscan.c
+index 80acc38..b15cbe4 100644
 --- a/src/supervision/s6-svscan.c
 +++ b/src/supervision/s6-svscan.c
-@@ -577,6 +577,18 @@
-   if (!bitarray_peek(active, i)
-    || sv->pid
-    || tain_future(&sv->start)) return 1 ;
-+  /* A rescan may be pending while the old supervisor exits. Do not
-+     restart its entry on a replacement directory with the same name:
-+     the next scan would terminate the replacement as an old process. */
+@@ -325,5 +325,6 @@ static int killthem_iter (void *data, void *aux)
+ static inline void killthem (unsigned int *what)
+ {
+-  if (*what & 16 || !(*what & 7)) return ;
++  /* Defer pruning until a successful scan, never a full shutdown. */
++  if (!(*what & 7) || ((*what & 16) && !(*what & 1))) return ;
+   genset_iter(services, &killthem_iter, what) ;
+   *what &= ~7 ;
+@@ -356,4 +357,5 @@ static void remove_service (service *sv)
+   else if (sv->p >= 0) close(sv->p) ;
+   avltreen_delete(by_devino, &sv->devino) ;
++  if (sv - SERVICE(0) == special) special = max ;
+   genset_delete(services, sv - SERVICE(0)) ;
+ }
+@@ -503,4 +505,5 @@ static void scan (unsigned int *what)
+   DIR *dir = opendir(".") ;
+   char tmpactive[bitarray_div8(max)] ;
++  unsigned int retry = 0 ;
+   tain_add_g(&scan_deadline, &scantto) ;
+   memset(tmpactive, 0, bitarray_div8(max)) ;
+@@ -527,34 +530,33 @@ static void scan (unsigned int *what)
+     }
+     i = check(d->d_name, max, tmpactive) ;
+-    if (i < 0)
+-    {
+-      dir_close(dir) ;
+-      set_scan_timeout(-i) ;
+-      return ;
+-    }
+-    if (i < max)
++    if (i >= 0 && i < max)
+     {
+       char logname[len + 5] ;
+       memcpy(logname, d->d_name, len) ;
+       memcpy(logname + len, "/log", 5) ;
+-      if (check(logname, i, tmpactive) < 0)
+-      {
+-        genset_delete(services, i) ;
+-        dir_close(dir) ;
+-        set_scan_timeout(-i) ;
+-        return ;
+-      }
++      i = check(logname, i, tmpactive) ;
++    }
++    if (i < 0)
++    {
++      retry = -i ;
++      break ;
+     }
+   }
+-  dir_close(dir) ;
+-  if (errno)
++  if (!retry && errno)
+   {
+     strerr_warnwu1sys("readdir .") ;
+-    set_scan_timeout(5) ;
+-    return ;
++    retry = 5 ;
++  }
++  dir_close(dir) ;
++  /* A failed logger lookup does not invalidate its producer. Keep the
++     last complete active set, discarding unstarted entries via the usual
++     cleanup so the inode index and any pipe ends stay consistent. */
++  if (retry) set_scan_timeout(retry) ;
++  else
++  {
++    memcpy(active, tmpactive, bitarray_div8(max)) ;
++    *what &= ~16 ;
+   }
+-  memcpy(active, tmpactive, bitarray_div8(max)) ;
+   genset_iter(services, &remove_deadinactive_iter, 0) ;
+-  *what &= ~16 ;
+ }
+
+@@ -569,5 +571,6 @@ static int start_iter (void *data, void *aux)
+   service *sv = data ;
+   uint32_t i = sv - SERVICE(0) ;
+-  char const *const cargv[3] = { "s6-supervise", NAME(i), 0 } ;
++  char identity[sizeof "--devino=" - 1 + DEV_FMT + INO_FMT] = "--devino=" ;
++  char const *const cargv[4] = { "s6-supervise", NAME(i), identity, 0 } ;
+   cspawn_fileaction fa[2] =
+   {
+@@ -577,7 +580,27 @@ static int start_iter (void *data, void *aux)
+   size_t j = 0 ;
+
+-  if (!bitarray_peek(active, i)
+-   || sv->pid
+-   || tain_future(&sv->start)) return 1 ;
++  if (!bitarray_peek(active, i) || sv->pid) return 1 ;
++  /* start() resets the shared deadline. Keep each future restart pending
++     even if another child or a rescan woke us first. */
++  if (tain_future(&sv->start))
++  {
++    tain_earliest1(&start_deadline, &sv->start) ;
++    return 1 ;
++  }
 +  {
 +    struct stat st ;
++    size_t n = sizeof "--devino=" - 1 ;
++    /* Never restart an old entry on a replacement at the same name.
++       Recheck in s6-supervise after chdir, before touching any files. */
 +    if (stat(NAME(i), &st) < 0 || st.st_dev != sv->devino.dev || st.st_ino != sv->devino.ino)
 +    {
 +      tain_addsec_g(&sv->start, 1) ;
 +      tain_earliest1(&start_deadline, &sv->start) ;
 +      return 1 ;
 +    }
++    n += dev_fmt(identity + n, sv->devino.dev) ;
++    identity[n++] = ':' ;
++    identity[n + ino_fmt(identity + n, sv->devino.ino)] = 0 ;
 +  }
    if (sv->peer < max)
    {
-     fa[j].x.fd2[0] = !is_logger(i) ;
+@@ -597,6 +620,7 @@ static int start_iter (void *data, void *aux)
+   {
+     strerr_warnwu2sys("spawn s6-supervise for ", NAME(i)) ;
+-    tain_addsec_g(&start_deadline, 10) ;
+-    return 0 ;
++    tain_addsec_g(&sv->start, 10) ;
++    tain_earliest1(&start_deadline, &sv->start) ;
++    return 1 ;
+   }
+   avltreen_insert(by_pid, i) ;
+@@ -769,4 +793,5 @@ int main (int argc, char const *const *argv)
+     names = name_storage ;
+     active = active_storage ;
++    memset(active, 0, bitarray_div8(max)) ;
+
+     tain_now_set_stopwatch_g() ;

@@ -554,7 +554,8 @@ DWR Rattle стартует при входе на tty1, IWC можно запу
 $ nix-build -A configs.vm.vm        # система в QEMU
 $ ./result/bin/run-six-vm           # вход: root / root
 
-$ nix-build -A tests.boot           # тесты: каждая загружает VM и проверяет
+$ nix-build -A tests.s6-rescan      # перезапуск наблюдателей s6 во временном каталоге
+$ nix-build -A tests.boot           # следующие тесты запускают ВМ
 $ nix-build -A tests.units          #   поведение юнитов по одному свойству
 $ nix-build -A tests.switch         #   переключение конфигурации на лету
 $ nix-build -A tests.login          #   вход с консоли и по ssh

@@ -66,6 +66,19 @@ over it.
 
 While booting is in progress, `/run/units/.booting` exists.
 
+**Supervisor restarts during a rescan.** `s6-rc-update` can replace a service
+directory while keeping its name. The local s6 patch checks the device and
+inode before spawning `s6-supervise` and passes them in a private
+`--devino=` argument. The supervisor checks its working directory again
+after `chdir`, before creating control files. The service name passed to
+`run` and `finish` stays the same.
+
+Each pending restart contributes to the next wake-up time. If a logger
+lookup fails, the scanner retains the previous active set until a complete
+scan succeeds. Shutdown can still proceed during the retry interval.
+`nix-build --no-out-link -A tests.s6-rescan` exercises these cases in a
+private scan directory.
+
 ## Units → s6-rc
 
 `modules/compat/units.nix` generates the unit directory with NixOS's stock

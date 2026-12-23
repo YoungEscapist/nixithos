@@ -563,7 +563,8 @@ You need Nix. It downloads or builds everything else.
 $ nix-build -A configs.vm.vm        # the system in QEMU
 $ ./result/bin/run-six-vm           # login: root / root
 
-$ nix-build -A tests.boot           # tests: each boots a VM and checks
+$ nix-build -A tests.s6-rescan      # supervisor restarts in a temporary directory
+$ nix-build -A tests.boot           # the following tests boot VMs
 $ nix-build -A tests.units          #   the behaviour of units, one property at a time
 $ nix-build -A tests.switch         #   switching the configuration live
 $ nix-build -A tests.login          #   logging in on the console and over ssh

@@ -58,8 +58,9 @@ final: prev: {
       s6 = sprev.s6.overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ [
           ./s6/ftrigrd-list.patch
-          # A down service can get a new directory under the same name
-          # during s6-rc-update. See tests/s6-rescan.nix.
+          # Keep supervisor restarts bound to the scanned directory, even
+          # across overlapping restarts and failed logger lookups during
+          # s6-rc-update. See tests.s6-rescan.
           ./s6/svscan-directory.patch
         ];
       });
