@@ -108,16 +108,28 @@ let
     done < /etc/vconsole.conf
 
     rc=0
-    # (only the consoles that exist: a machine with no VT has none of them)
-    ttys=
-    for tty in /dev/tty0 /dev/tty1 /dev/tty2 /dev/tty3 /dev/tty4 /dev/tty5 /dev/tty6; do
-      [ -c "$tty" ] && ttys="$ttys $tty"
-    done
-    [ -n "$ttys" ] || exit 0
+    if [[ ''${1-} == --tty1-font ]]; then
+      # The handoff runs after the renderer has restored text mode.
+      # Do not change the keyboard layout or touch other consoles again.
+      ttys=/dev/tty1
+    else
+      # (only the consoles that exist: a machine with no VT has none of them)
+      ttys=
+      for tty in /dev/tty0 /dev/tty1 /dev/tty2 /dev/tty3 /dev/tty4 /dev/tty5 /dev/tty6; do
+        [ -c "$tty" ] && ttys="$ttys $tty"
+      done
+      [ -n "$ttys" ] || exit 0
 
-    for tty in $ttys; do kbd_mode -u -C "$tty" 2>/dev/null || true; done
-    if [ -n "$keymap" ]; then
-      loadkeys -q -u -C /dev/tty0 "$keymap" $toggle || rc=1
+      for tty in $ttys; do kbd_mode -u -C "$tty" 2>/dev/null || true; done
+      if [ -n "$keymap" ]; then
+        loadkeys -q -u -C /dev/tty0 "$keymap" $toggle || rc=1
+      fi
+
+      # setfont can return success without installing a font in KD_GRAPHICS.
+      # Remember to retry even if Escape removes the splash flag before login.
+      if [[ -n $font && -e /run/nixith-splash ]]; then
+        : > /run/nixith-splash-font
+      fi
     fi
     if [ -n "$font" ]; then
       # fonts by name: those of console.packages are in /etc/kbd
@@ -145,6 +157,10 @@ in
     # where the driver came after vconsole-setup.
     services.udev.extraRules = ''
       ACTION=="add", SUBSYSTEM=="vtconsole", KERNEL=="vtcon*", RUN+="${vconsoleSetup}"
+    '';
+
+    system.systemBuilderCommands = lib.mkIf (config.nixithos.bootSplash.enable && !config.boot.isContainer) ''
+      ln -s ${vconsoleSetup} "$out/boot-splash-font"
     '';
 
     systemd.targets = {

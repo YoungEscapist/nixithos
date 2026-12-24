@@ -1603,8 +1603,14 @@ cmd_run() {
   # resets the keyboard. Leave serial consoles and inactive VTs alone.
   case $U_UNIT:${U_TTY-} in
     *:/dev/tty1|*:/dev/tty0|display-manager.service:*|greetd.service:*)
-      if [[ $scope == system && -e /run/nixith-splash ]]; then
-        /run/booted-system/boot-splash quit || :
+      if [[ $scope == system ]]; then
+        if [[ -e /run/nixith-splash ]]; then
+          /run/booted-system/boot-splash quit || :
+        fi
+        if [[ -e /run/nixith-splash-font ]]; then
+          rm -f /run/nixith-splash-font
+          /run/booted-system/boot-splash-font --tty1-font || :
+        fi
       fi ;;
   esac
   (( ${#vt[@]} )) || console_mark

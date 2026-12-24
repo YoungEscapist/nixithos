@@ -9,6 +9,10 @@
       imports = [ ./configs/minimal-node.nix ];
       nixithos.bootSplash.enable = true;
       networking.useDHCP = false;
+      # A non-default font makes a lost console setup visible after KD_GRAPHICS.
+      console.font = "ter-v24n";
+      console.packages = [ pkgs.terminus_font ];
+      environment.systemPackages = [ pkgs.kbd ];
       # Test machines default to loglevel=7, which masks deferred fbcon
       # takeover by writing kernel messages to the screen.
       boot.consoleLogLevel = lib.mkOverride 1 3;
@@ -41,6 +45,13 @@
         marker = machine.shared_dir / "shown"
         retry(lambda _: marker.exists(), timeout=timedelta(seconds=30))
 
+    def check_console_font() -> None:
+        # The 12x24 Terminus font includes Cyrillic. Check the first VT, not
+        # only the other consoles that remained in text mode throughout boot.
+        font = machine.succeed("showconsolefont -i -C /dev/tty1").strip()
+        assert font == "12x24x512", font
+        machine.succeed("test ! -e /run/nixith-splash-font")
+
     with subtest("the snowflake survives switch_root and yields to login"):
         start_with_splash()
         machine.screenshot("snowflake")
@@ -54,6 +65,7 @@
             assert 0.24 < (b - t) / min(w, h) < 0.33, box
         (machine.shared_dir / "shown").unlink()
         machine.wait_until_tty_matches("1", "login: ")
+        check_console_font()
         machine.succeed("test ! -e /run/nixith-splash && ! pgrep -x nixith-splash")
         machine.screenshot("login")
         machine.send_chars("root\n")
@@ -66,6 +78,7 @@
         start_with_splash()
         machine.send_key("esc")
         machine.wait_until_tty_matches("1", "login: ")
+        check_console_font()
         machine.succeed("test -e /run/splash-dismissed")
         machine.succeed("test ! -e /run/nixith-splash && ! pgrep -x nixith-splash")
         machine.shutdown()
