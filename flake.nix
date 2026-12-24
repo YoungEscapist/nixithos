@@ -46,6 +46,7 @@
       #   };
       nixosModules.default = import ./modules/default.nix;
       nixosModules.s6 = self.nixosModules.default;
+      nixosModules.rednix = import ./profiles/rednix;
 
       overlays.default = import ./pkgs/overlay.nix;
       overlays.no-systemd = import ./pkgs/no-systemd.nix;
@@ -69,6 +70,10 @@
       } // lib.optionalAttrs (system == "x86_64-linux") {
         nixith-verified = (tree system).verified;
       });
+
+      devShells = forAllSystems (system:
+        lib.mapAttrs' (name: shell: lib.nameValuePair "rednix-${name}" shell)
+          (tree system).rednix);
 
       checks = forAllSystems (system: (tree system).tests);
     };

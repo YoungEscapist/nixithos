@@ -59,7 +59,7 @@ class Terminal:
         return ["".join(row) for row in self.screen]
 
 
-def install_plan(binary, directory, unstable=False, musl=False):
+def install_plan(binary, directory, unstable=False, musl=False, rednix=False):
     if not musl:
         channel = "UNSTABLE" if unstable else "STABLE"
         versions = json.loads(os.environ["NIXITH_VERSIONS_" + channel])
@@ -161,7 +161,17 @@ def install_plan(binary, directory, unstable=False, musl=False):
             press()
             wait_for("No extra profile")
             wait_for("developer")
-            press(b"\x1b[B\r" if unstable else b"\r")
+            wait_for("rednix")
+            if rednix:
+                # Locate it by name so adding a profile after rednix does not change this plan.
+                rows = terminal.display
+                first = next(i for i, row in enumerate(rows) if "No extra profile" in row)
+                target = next(i for i, row in enumerate(rows) if "rednix" in row)
+                press(b"\x1b[B" * (target - first))
+                wait_for("Local diagnostics")
+                press()
+            else:
+                press(b"\x1b[B\r" if unstable else b"\r")
         wait_for("Simulated disk")
         if musl:
             press(b"\x1b[F\r")
@@ -208,7 +218,8 @@ def install_plan(binary, directory, unstable=False, musl=False):
         assert f'system.stateVersion = "{release}";' in plan
         assert any("a copy of " in line and line.endswith("/" + pin) for line in plan.splitlines())
         assert 'boot.loader.systemd-boot.enable = true;' in plan
-        assert ("./profiles/developer" in plan) == unstable
+        assert ("./profiles/developer" in plan) == (unstable and not rednix)
+        assert ("./profiles/rednix" in plan) == rednix
         assert ("nixithos.desktop.plasma.enable = true;" in plan) == unstable
         assert (f"boot.kernelPackages = pkgs.{newest};" in plan) == unstable
         assert "mkfs.btrfs" in plan and "/dev/example" in plan
@@ -230,4 +241,6 @@ if __name__ == "__main__":
             install_plan(sys.argv[1], directory, unstable)
     with tempfile.TemporaryDirectory() as directory:
         install_plan(sys.argv[1], directory, musl=True)
+    with tempfile.TemporaryDirectory() as directory:
+        install_plan(sys.argv[1], directory, rednix=True)
     print("PASS: musl + BusyBox and encrypted UEFI plans, channel pins and loaders for 26.11 stable and 27.05 unstable")

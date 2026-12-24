@@ -112,6 +112,32 @@ fn profiles() -> impl Iterator<Item = &'static str> {
         .filter(|s| !s.is_empty())
 }
 
+fn profile_choice(name: &'static str, lang: Lang) -> Choice<'static> {
+    let builtin = option_env!("NIXITH_BUILTIN_PROFILES")
+        .unwrap_or("")
+        .split('|')
+        .any(|item| item == name);
+    let mut choice = Choice::from(name);
+    if builtin {
+        choice.detail = match name {
+            "developer" => lang.t(
+                "Git, ripgrep, jq, GNU Make, GCC and Python 3.",
+                "Git, ripgrep, jq, GNU Make, GCC и Python 3.",
+            ),
+            "gaming" => lang.t(
+                "MangoHud, Gamescope and SuperTuxKart. Steam is optional and installed separately.",
+                "MangoHud, Gamescope и SuperTuxKart. Steam можно установить отдельно.",
+            ),
+            "rednix" => lang.t(
+                "Local diagnostics. Read logs with lnav and jq, inspect files with Exiv2 and watch processes with htop.",
+                "Локальная диагностика. Читайте журналы в lnav и jq, изучайте файлы в Exiv2 и следите за процессами в htop.",
+            ),
+            _ => "",
+        };
+    }
+    choice
+}
+
 impl Plan {
     fn profile_name(&self) -> &'static str {
         std::iter::once("")
@@ -413,7 +439,7 @@ impl Plan {
                 let mut options = vec![Choice::from(
                     l.t("No extra profile", "Без дополнительного профиля"),
                 )];
-                options.extend(profiles().map(Choice::from));
+                options.extend(profiles().map(|name| profile_choice(name, l)));
                 self.profile = ui.menu(
                     title,
                     l.t("Optional module added to the installed system. Extra packages may need a network connection.",

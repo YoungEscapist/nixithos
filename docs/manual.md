@@ -41,7 +41,7 @@ opens fuzzel in both sessions. In IWC, Super+D switches between tiling and
 the canvas. With console login, DWR Rattle starts on tty1. Start IWC with
 `nixithos-iwc-session`.
 
-Choose an optional profile before disk setup. Developer adds Git, ripgrep, jq, Make, GCC and Python. Gaming adds MangoHud, Gamescope and SuperTuxKart. Packages may require a download.
+Choose an optional profile before disk setup. Developer adds Git, ripgrep, jq, Make, GCC and Python. Gaming adds MangoHud, Gamescope and SuperTuxKart. The rednix profile provides tools for reading local logs, checking file metadata and watching processes. Packages may require a download.
 
 The summary shows the target disk before confirmation. Automatic
 partitioning erases the entire selected disk. On UEFI it creates the EFI

@@ -31,6 +31,9 @@
 let
   muslPayload = import ../../musl/installer.nix { inherit (stdenv.hostPlatform) system; };
   names = builtins.attrNames profiles;
+  # A custom ISO may replace a built-in module under the same name.
+  standard = import ../../profiles;
+  builtinsInUse = lib.filter (name: profiles.${name} == (standard.${name} or null)) names;
   validName = name: builtins.match "[a-z][a-z0-9_-]{0,47}" name != null;
   installProfile = name: path: ''
     dest="$out/libexec/nixith-installer/profiles/${name}"
@@ -115,6 +118,7 @@ rustPlatform.buildRustPackage {
 
   env = {
     NIXITH_PROFILES = lib.concatStringsSep "|" names;
+    NIXITH_BUILTIN_PROFILES = lib.concatStringsSep "|" builtinsInUse;
     NIXITH_STABLE = "${stablePkgs.lib.trivial.release} ${stablePkgs.lib.trivial.codeName} (stable)";
     NIXITH_UNSTABLE = "${unstablePkgs.lib.trivial.release} ${unstablePkgs.lib.trivial.codeName} (unstable)";
     NIXITH_VERSIONS_STABLE = versions stablePkgs;

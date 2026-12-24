@@ -196,6 +196,12 @@ in
   nixith = (eval { modules = [ ]; }).config.system.build.nixith;
   verified = import ./pkgs/nixith-verified { pkgs = hostPkgs; };
 
+  # Try one profile group without installing it, e.g. nix-shell -A rednix.logs.
+  rednix = lib.mapAttrs (name: packages: hostPkgs.mkShellNoCC {
+    name = "rednix-${name}";
+    inherit packages;
+  }) (import ./profiles/rednix/groups.nix hostPkgs);
+
   # A separate, strict target userland. Build tools stay on the Nix host.
   musl = import ./musl {
     inherit nixpkgs system;
@@ -220,6 +226,7 @@ in
     containers = ./tests/containers.nix;
     snapshots = ./tests/snapshots.nix;
     installer-disk = ./tests/installer-disk.nix;
+    rednix = ./tests/rednix.nix;
     timesync = ./tests/timesync.nix;
     # an installed system: GRUB (BIOS) and Limine (UEFI) start s6 and reboot
     bootloader = ./tests/bootloader.nix;
