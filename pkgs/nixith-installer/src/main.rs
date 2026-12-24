@@ -3,6 +3,7 @@ mod choices;
 mod disk;
 mod network;
 mod plan;
+mod security;
 mod ui;
 
 use std::{
@@ -70,6 +71,7 @@ struct Plan {
     init: usize,
     unfree: usize,
     profile: usize,
+    security: security::Selection,
     target: Option<disk::Target>,
     network: network::Network,
 }
@@ -120,6 +122,13 @@ fn profile_choice(name: &'static str, lang: Lang) -> Choice<'static> {
     let mut choice = Choice::from(name);
     if builtin {
         choice.detail = match name {
+            "cybersecurity" => {
+                choice.label = lang.t("Cybersecurity", "Кибербезопасность");
+                lang.t(
+                    "Incident response tools based on RedNix. Choose groups for detection, logs, file integrity, backups and more. No services are started.",
+                    "Профиль на основе RedNix для реагирования на инциденты. Выберите группы для анализа событий, проверки файлов и восстановления данных. Службы не запускаются.",
+                )
+            }
             "developer" => lang.t(
                 "Git, ripgrep, jq, GNU Make, GCC and Python 3.",
                 "Git, ripgrep, jq, GNU Make, GCC и Python 3.",
@@ -167,6 +176,7 @@ impl Plan {
             init: 0,
             unfree: 0,
             profile: 0,
+            security: security::Selection::new(),
             target: None,
             network: network::Network::default(),
         }
@@ -440,13 +450,23 @@ impl Plan {
                     l.t("No extra profile", "Без дополнительного профиля"),
                 )];
                 options.extend(profiles().map(|name| profile_choice(name, l)));
-                self.profile = ui.menu(
-                    title,
-                    l.t("Optional module added to the installed system. Extra packages may need a network connection.",
-                        "Дополнительный модуль установленной системы. Для загрузки пакетов может потребоваться сеть."),
-                    &options,
-                    self.profile,
-                )??;
+                loop {
+                    self.profile = ui.menu(
+                        title,
+                        l.t("Optional module added to the installed system. Extra packages may need a network connection.",
+                            "Дополнительный модуль установленной системы. Для загрузки пакетов может потребоваться сеть."),
+                        &options,
+                        self.profile,
+                    )??;
+                    if !self.security.applies(self.profile_name()) {
+                        break;
+                    }
+                    match self.security.choose(ui)? {
+                        Ok(()) => break,
+                        Err(Nav::Back) => continue,
+                        Err(nav) => return Err(nav.into()),
+                    }
+                }
             }
             17 => {
                 self.target = Some(disk::select(
@@ -549,11 +569,12 @@ impl Plan {
                 (
                     l.t("Profile", "Профиль"),
                     if self.profile == 0 {
-                        "—"
+                        "—".into()
+                    } else if self.security.applies(self.profile_name()) {
+                        self.security.summary(l)
                     } else {
-                        self.profile_name()
-                    }
-                    .into(),
+                        self.profile_name().into()
+                    },
                 ),
                 (
                     l.t("Unfree packages", "Несвободные пакеты"),
@@ -721,6 +742,7 @@ impl Plan {
                 .into(),
             ),
             ("NI_PROFILE", self.profile_name().into()),
+            ("NI_SECURITY_GROUPS", self.security.ids(self.profile_name())),
             ("NI_UNFREE", flag(self.unfree == 1).into()),
             ("NI_NM_KEEP", self.network.kept_files()),
         ])

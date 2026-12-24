@@ -43,6 +43,17 @@ the canvas. With console login, DWR Rattle starts on tty1. Start IWC with
 
 Choose an optional profile before disk setup. Developer adds Git, ripgrep, jq, Make, GCC and Python. Gaming adds MangoHud, Gamescope and SuperTuxKart. The rednix profile provides tools for reading local logs, checking file metadata and watching processes. Packages may require a download.
 
+Choose **Cybersecurity** for the extended RedNix-based profile. All 11 groups
+start selected. Use the arrow keys to see their commands, Space to toggle a
+group and A to select or clear all. Confirm at least one group with Enter.
+Esc discards pending changes and returns to the profile picker. Review the
+selected groups before confirming the disk.
+
+Run `nixith-security` to list installed commands, `nixith-security logs` for one
+installed group, or `nixith-security --check` to check the commands on PATH.
+On the Cybersecurity live ISO, F2 opens a shell with the full set of 75 tools.
+The profile starts no services. Supply ClamAV signatures separately.
+
 The summary shows the target disk before confirmation. Automatic
 partitioning erases the entire selected disk. On UEFI it creates the EFI
 system partition at `/boot` and an ext4 or btrfs root. The optional LUKS2

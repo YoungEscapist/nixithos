@@ -34,6 +34,9 @@ let
   # A custom ISO may replace a built-in module under the same name.
   standard = import ../../profiles;
   builtinsInUse = lib.filter (name: profiles.${name} == (standard.${name} or null)) names;
+  # Custom profiles with the same name must keep the usual single-step UI.
+  securityGroups = lib.optionalAttrs (lib.elem "cybersecurity" builtinsInUse)
+    (import ../../profiles/cybersecurity/catalog.nix);
   validName = name: builtins.match "[a-z][a-z0-9_-]{0,47}" name != null;
   installProfile = name: path: ''
     dest="$out/libexec/nixith-installer/profiles/${name}"
@@ -119,6 +122,7 @@ rustPlatform.buildRustPackage {
   env = {
     NIXITH_PROFILES = lib.concatStringsSep "|" names;
     NIXITH_BUILTIN_PROFILES = lib.concatStringsSep "|" builtinsInUse;
+    NIXITH_SECURITY_GROUPS = builtins.toJSON securityGroups;
     NIXITH_STABLE = "${stablePkgs.lib.trivial.release} ${stablePkgs.lib.trivial.codeName} (stable)";
     NIXITH_UNSTABLE = "${unstablePkgs.lib.trivial.release} ${unstablePkgs.lib.trivial.codeName} (unstable)";
     NIXITH_VERSIONS_STABLE = versions stablePkgs;
@@ -133,6 +137,10 @@ rustPlatform.buildRustPackage {
     install -m644 ${./musl.sh} "$out/libexec/nixith-installer/musl.sh"
     patchShebangs "$out/libexec"
     ${lib.concatStringsSep "\n" (lib.mapAttrsToList installProfile profiles)}
+    ${lib.optionalString (securityGroups != { }) ''
+      printf '%s\n' ${lib.escapeShellArgs (builtins.attrNames securityGroups)} \
+        > "$out/libexec/nixith-installer/security-groups"
+    ''}
     install -Dm644 ${../../lib/nixpkgs.json} "$out/share/nixith-installer/pins/nixpkgs.json"
     install -Dm644 ${../../lib/nixpkgs-unstable.json} "$out/share/nixith-installer/pins/nixpkgs-unstable.json"
     mkdir -p "$out/share/nixith-installer/screenshots"

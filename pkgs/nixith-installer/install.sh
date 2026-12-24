@@ -51,6 +51,7 @@ set -euo pipefail
 : "${NI_NM_KEEP:=}"          # NetworkManager profiles to keep, a file a line
 : "${NI_DRY:=0}"
 : "${NI_PROFILE:=}"
+: "${NI_SECURITY_GROUPS:=}"  # comma-separated group IDs, empty uses the profile defaults
 root=/mnt
 
 step() { echo "::step $1 $2"; }
@@ -80,6 +81,21 @@ if [ -n "$NI_PROFILE" ]; then
     profile_dir=$(dirname "${BASH_SOURCE[0]}")/profiles/$NI_PROFILE
     [ -r "$profile_dir/default.nix" ] || fail "Unknown installation profile: $NI_PROFILE"
     profile_import="./profiles/$NI_PROFILE"
+fi
+
+# Accept only group IDs from this build of the built-in profile.
+security_groups=()
+if [ -n "$NI_SECURITY_GROUPS" ]; then
+    catalog=$(dirname "${BASH_SOURCE[0]}")/security-groups
+    [[ "$NI_PROFILE" == cybersecurity && -r "$catalog" ]] || fail "No security groups for this profile"
+    [[ "$NI_SECURITY_GROUPS" =~ ^[a-z]+(,[a-z]+)*$ ]] || fail "Invalid security group list"
+    IFS=, read -ra security_groups <<< "$NI_SECURITY_GROUPS"
+    seen=,
+    for group in "${security_groups[@]}"; do
+        grep -Fxq -- "$group" "$catalog" || fail "Unknown security group"
+        [[ "$seen" != *",$group,"* ]] || fail "Duplicate security group"
+        seen+="$group,"
+    done
 fi
 
 # (goes into configuration.nix as it is)
@@ -171,6 +187,11 @@ config() {
     ];
 
 EOF
+    if (( ${#security_groups[@]} )); then
+        printf '  nixithos.profiles.cybersecurity.groups = ['
+        printf ' "%s"' "${security_groups[@]}"
+        printf ' ];\n\n'
+    fi
     if [ "$NI_FIRMWARE" = bios ]; then
         cat << EOF
   # The boot loader: GRUB.

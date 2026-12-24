@@ -31,7 +31,11 @@ qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 5G -vga virtio \
 * [**Графический ISO · 2,16 ГиБ**](https://download.nixithos.org/nixithos/26.11-20261222/nixithos-graphical-26.11-x86_64-linux.iso) запускает IWC и Caelestia. Скачай готовый образ, проверь его по тому же файлу SHA256SUMS и подставь его имя после `-cdrom`. Enter открывает установщик, пробел и Enter оставляют рабочий стол. Super+Enter открывает терминал.
 * **26.11 stable** выбран по умолчанию. **27.05 unstable** требует сети. На обоих каналах для дополнительных пакетов может понадобиться интернет. rEFInd доступен только на 26.11 с UEFI.
 
-При настоящей установке автоматическая разметка стирает выбранный диск. [Разметка, LUKS2 и btrfs](docs/ru/installer-disk.md) · [Профили developer, gaming, rednix и свои модули](docs/profiles.md)
+При настоящей установке автоматическая разметка стирает выбранный диск. [Разметка, LUKS2 и btrfs](docs/ru/installer-disk.md) · [Профили cybersecurity, developer, gaming, rednix и свои модули](docs/profiles.md)
+
+В текущих исходниках есть [профиль «Кибербезопасность»](docs/profiles.md#кибербезопасность).
+Для live-образа со всеми 75 инструментами выполни `nix-build -A cybersecurity-iso`.
+В опубликованных выше ISO этого профиля ещё нет.
 
 ## Как это работает
 

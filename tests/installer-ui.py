@@ -59,7 +59,7 @@ class Terminal:
         return ["".join(row) for row in self.screen]
 
 
-def install_plan(binary, directory, unstable=False, musl=False, rednix=False):
+def install_plan(binary, directory, unstable=False, musl=False, profile=None, subset=False):
     if not musl:
         channel = "UNSTABLE" if unstable else "STABLE"
         versions = json.loads(os.environ["NIXITH_VERSIONS_" + channel])
@@ -162,16 +162,32 @@ def install_plan(binary, directory, unstable=False, musl=False, rednix=False):
             wait_for("No extra profile")
             wait_for("developer")
             wait_for("rednix")
-            if rednix:
-                # Locate it by name so adding a profile after rednix does not change this plan.
+            wait_for("Cybersecurity")
+            if profile:
                 rows = terminal.display
                 first = next(i for i, row in enumerate(rows) if "No extra profile" in row)
-                target = next(i for i, row in enumerate(rows) if "rednix" in row)
+                target = next(i for i, row in enumerate(rows) if profile in row.lower())
                 press(b"\x1b[B" * (target - first))
-                wait_for("Local diagnostics")
+                wait_for({"rednix": "Local diagnostics", "developer": "GNU Make",
+                          "cybersecurity": "Incident response"}[profile])
+            press()
+            if profile == "cybersecurity":
+                wait_for("Cybersecurity · RedNix")
+                wait_for("Tools 75/75")
+                wait_for("getfacl")
+                press(b"a\r")
+                wait_for("Select at least one group")
+                if subset:
+                    press(b" \x1b[F ")
+                    wait_for("Tools 13/75")
+                    wait_for("pidstat")
+                else:
+                    # Esc discards unconfirmed changes and returns to the profile picker.
+                    press(b"\x1b")
+                    wait_for("No extra profile")
+                    press()
+                    wait_for("Tools 75/75")
                 press()
-            else:
-                press(b"\x1b[B\r" if unstable else b"\r")
         wait_for("Simulated disk")
         if musl:
             press(b"\x1b[F\r")
@@ -192,6 +208,8 @@ def install_plan(binary, directory, unstable=False, musl=False, rednix=False):
         if not musl:
             wait_for(f"{plasma} / ly" if unstable else "No desktop / Console login")
             wait_for(f"{kernel if unstable else lts} / systemd-boot")
+            if profile == "cybersecurity":
+                wait_for("Cybersecurity · 13 (access, system)" if subset else "Cybersecurity · 75")
         press()
         wait_for("Run the dry installation plan?")
         press(b"\x1b[B\r")
@@ -218,8 +236,16 @@ def install_plan(binary, directory, unstable=False, musl=False, rednix=False):
         assert f'system.stateVersion = "{release}";' in plan
         assert any("a copy of " in line and line.endswith("/" + pin) for line in plan.splitlines())
         assert 'boot.loader.systemd-boot.enable = true;' in plan
-        assert ("./profiles/developer" in plan) == (unstable and not rednix)
-        assert ("./profiles/rednix" in plan) == rednix
+        for name in ("developer", "rednix", "cybersecurity"):
+            assert (f"./profiles/{name}" in plan) == (profile == name)
+        if profile == "cybersecurity":
+            ids = "access system" if subset else (
+                "access archives backup data detection files integrity logs packages recovery system"
+            )
+            groups = " ".join(f'"{name}"' for name in ids.split())
+            assert f"nixithos.profiles.cybersecurity.groups = [ {groups} ];" in plan
+        else:
+            assert "nixithos.profiles.cybersecurity" not in plan
         assert ("nixithos.desktop.plasma.enable = true;" in plan) == unstable
         assert (f"boot.kernelPackages = pkgs.{newest};" in plan) == unstable
         assert "mkfs.btrfs" in plan and "/dev/example" in plan
@@ -238,9 +264,11 @@ def install_plan(binary, directory, unstable=False, musl=False, rednix=False):
 if __name__ == "__main__":
     for unstable in (False, True):
         with tempfile.TemporaryDirectory() as directory:
-            install_plan(sys.argv[1], directory, unstable)
+            install_plan(sys.argv[1], directory, unstable, profile="developer" if unstable else None)
+        with tempfile.TemporaryDirectory() as directory:
+            install_plan(sys.argv[1], directory, unstable, profile="cybersecurity", subset=unstable)
     with tempfile.TemporaryDirectory() as directory:
         install_plan(sys.argv[1], directory, musl=True)
     with tempfile.TemporaryDirectory() as directory:
-        install_plan(sys.argv[1], directory, rednix=True)
+        install_plan(sys.argv[1], directory, profile="rednix")
     print("PASS: musl + BusyBox and encrypted UEFI plans, channel pins and loaders for 26.11 stable and 27.05 unstable")

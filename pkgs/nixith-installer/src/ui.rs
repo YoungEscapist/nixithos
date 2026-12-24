@@ -97,6 +97,16 @@ pub enum Nav {
 
 const ACCENT: Color = Color::Cyan;
 
+enum Menu<'a> {
+    Select,
+    Search,
+    Info,
+    Checklist {
+        checked: &'a mut [bool],
+        sizes: &'a [usize],
+    },
+}
+
 pub struct Ui {
     terminal: Terminal<CrosstermBackend<Stdout>>,
     pub lang: Lang,
@@ -213,7 +223,7 @@ impl Ui {
                     Choice::from(l.t("Exit to shell", "Выйти в консоль")),
                 ];
                 let selected =
-                    self.menu_inner(l.t("Exit?", "Выйти?"), "", &buttons, 0, false, false)?;
+                    self.menu_inner(l.t("Exit?", "Выйти?"), "", &buttons, 0, Menu::Info)?;
                 Ok((selected == Ok(1)).then_some(Nav::Quit))
             }
             KeyCode::F(1) => {
@@ -246,8 +256,7 @@ impl Ui {
             message,
             &[Choice::from(l.t("OK", "ОК"))],
             0,
-            false,
-            false,
+            Menu::Info,
         )?;
         Ok(())
     }
@@ -294,7 +303,7 @@ impl Ui {
         items: &[Choice<'_>],
         selected: usize,
     ) -> Result<std::result::Result<usize, Nav>> {
-        self.menu_inner(title, intro, items, selected, false, true)
+        self.menu_inner(title, intro, items, selected, Menu::Select)
     }
 
     pub fn search(
@@ -304,7 +313,21 @@ impl Ui {
         items: &[Choice<'_>],
         selected: usize,
     ) -> Result<std::result::Result<usize, Nav>> {
-        self.menu_inner(title, intro, items, selected, true, true)
+        self.menu_inner(title, intro, items, selected, Menu::Search)
+    }
+
+    pub fn checklist(
+        &mut self,
+        title: &str,
+        items: &[Choice<'_>],
+        checked: &mut [bool],
+        sizes: &[usize],
+    ) -> Result<std::result::Result<(), Nav>> {
+        debug_assert_eq!(items.len(), checked.len());
+        debug_assert_eq!(items.len(), sizes.len());
+        Ok(self
+            .menu_inner(title, "", items, 0, Menu::Checklist { checked, sizes })?
+            .map(|_| ()))
     }
 
     fn menu_inner(
@@ -313,9 +336,9 @@ impl Ui {
         intro: &str,
         items: &[Choice<'_>],
         selected: usize,
-        search: bool,
-        global: bool,
+        mut mode: Menu<'_>,
     ) -> Result<std::result::Result<usize, Nav>> {
+        let search = matches!(mode, Menu::Search);
         let mut state = ListState::default().with_selected(Some(selected));
         let mut query = String::new();
         let mut current_preview = "";
@@ -337,64 +360,109 @@ impl Ui {
                 current_preview = name;
                 picture = preview(name);
             }
-            let heading = if search {
-                format!("{intro}\n{} {query}", l.t("Filter:", "Поиск:"))
-            } else {
-                intro.to_owned()
-            };
-            self.draw(
-                l.t(
-                    "↑↓ Select   Enter Continue   Esc Back   F1 Manual   F2 Shell   F10 Exit",
-                    "↑↓ Выбор   Enter Далее   Esc Назад   F1 Справка   F2 Консоль   F10 Выход",
-                ),
-                |frame, area| {
-                    let area = section(frame, area, title, &heading);
-                    let rows = matches.iter().map(|(_, item)| ListItem::new(item.label));
-                    let list = List::new(rows)
-                        .highlight_symbol("› ")
-                        .highlight_style(Style::new().fg(ACCENT).add_modifier(Modifier::REVERSED));
-                    let detail = selected_item.map_or("", |item| item.detail);
-                    if area.width >= 55 && (!detail.is_empty() || picture.is_some()) {
-                        let [left, right] = Layout::default()
-                            .direction(Direction::Horizontal)
-                            .constraints([Constraint::Percentage(45), Constraint::Percentage(55)])
-                            .areas(area);
-                        frame.render_stateful_widget(list, left, &mut state);
-                        let height = if picture.is_some() && right.height >= 8 {
-                            right.height / 2
-                        } else {
-                            0
-                        };
-                        let [description, image] =
-                            Layout::vertical([Constraint::Min(0), Constraint::Length(height)])
-                                .areas(right);
-                        frame.render_widget(
-                            Paragraph::new(detail).wrap(Wrap { trim: true }),
-                            description,
-                        );
-                        if let Some(pic) = &picture {
-                            draw_preview(frame, image, pic);
-                        }
+            let mut hint = l.t(
+                "↑↓ Select   Enter Continue   Esc Back   F1 Manual   F2 Shell   F10 Exit",
+                "↑↓ Выбор   Enter Далее   Esc Назад   F1 Справка   F2 Консоль   F10 Выход",
+            );
+            let heading = match &mode {
+                Menu::Search => format!("{intro}\n{} {query}", l.t("Filter:", "Поиск:")),
+                Menu::Checklist { checked, sizes } => {
+                    hint = l.t(
+                        "↑↓ Move   Space Toggle   A All/none   Enter Continue   Esc Back",
+                        "↑↓ Выбор   Пробел Вкл/выкл   A Все/ничего   Enter Далее   Esc Назад",
+                    );
+                    let selected = checked.iter().filter(|&&on| on).count();
+                    if selected == 0 {
+                        l.t(
+                            "Select at least one group.",
+                            "Выберите хотя бы одну группу.",
+                        )
+                        .into()
                     } else {
-                        let height = if detail.is_empty() {
-                            0
-                        } else {
-                            (area.height / 3).min(4)
-                        };
-                        let [list_area, description] =
-                            Layout::vertical([Constraint::Min(0), Constraint::Length(height)])
-                                .areas(area);
-                        frame.render_stateful_widget(list, list_area, &mut state);
-                        frame.render_widget(
-                            Paragraph::new(detail).wrap(Wrap { trim: true }),
-                            description,
-                        );
+                        let count: usize = checked
+                            .iter()
+                            .zip(sizes.iter())
+                            .filter_map(|(&on, &n)| on.then_some(n))
+                            .sum();
+                        format!(
+                            "{} {selected}/{}   ·   {} {count}/{}",
+                            l.t("Groups", "Группы"),
+                            items.len(),
+                            l.t("Tools", "Инструменты"),
+                            sizes.iter().sum::<usize>()
+                        )
                     }
-                },
-            )?;
+                }
+                _ => intro.to_owned(),
+            };
+            self.draw(hint, |frame, area| {
+                let area = section(frame, area, title, &heading);
+                let rows = matches.iter().map(|(index, item)| match &mode {
+                    Menu::Checklist { checked, .. } => {
+                        let mark = if checked[*index] { "[x]" } else { "[ ]" };
+                        ListItem::new(format!("{mark} {}", item.label))
+                    }
+                    _ => ListItem::new(item.label),
+                });
+                let list = List::new(rows)
+                    .highlight_symbol("› ")
+                    .highlight_style(Style::new().fg(ACCENT).add_modifier(Modifier::REVERSED));
+                let detail = selected_item.map_or("", |item| item.detail);
+                if area.width >= 55 && (!detail.is_empty() || picture.is_some()) {
+                    let [left, right] = Layout::default()
+                        .direction(Direction::Horizontal)
+                        .constraints([Constraint::Percentage(45), Constraint::Percentage(55)])
+                        .areas(area);
+                    frame.render_stateful_widget(list, left, &mut state);
+                    let height = if picture.is_some() && right.height >= 8 {
+                        right.height / 2
+                    } else {
+                        0
+                    };
+                    let [description, image] =
+                        Layout::vertical([Constraint::Min(0), Constraint::Length(height)])
+                            .areas(right);
+                    frame.render_widget(
+                        Paragraph::new(detail).wrap(Wrap { trim: true }),
+                        description,
+                    );
+                    if let Some(pic) = &picture {
+                        draw_preview(frame, image, pic);
+                    }
+                } else {
+                    let height = if detail.is_empty() {
+                        0
+                    } else {
+                        (area.height / 3).min(4)
+                    };
+                    let [list_area, description] =
+                        Layout::vertical([Constraint::Min(0), Constraint::Length(height)])
+                            .areas(area);
+                    frame.render_stateful_widget(list, list_area, &mut state);
+                    frame.render_widget(
+                        Paragraph::new(detail).wrap(Wrap { trim: true }),
+                        description,
+                    );
+                }
+            })?;
             let key = Self::key()?;
             let last = matches.len().saturating_sub(1);
             let position = state.selected().unwrap_or(0);
+            if let Menu::Checklist { checked, .. } = &mut mode {
+                match key.code {
+                    KeyCode::Char(' ') => {
+                        checked[position] = !checked[position];
+                        continue;
+                    }
+                    KeyCode::Char('a' | 'A' | 'ф' | 'Ф') => {
+                        let all = checked.iter().all(|&on| on);
+                        checked.fill(!all);
+                        continue;
+                    }
+                    KeyCode::Enter if !checked.iter().any(|&on| on) => continue,
+                    _ => {}
+                }
+            }
             match key.code {
                 KeyCode::Up => state.select(Some(position.saturating_sub(1))),
                 KeyCode::Down => state.select(Some((position + 1).min(last))),
@@ -420,7 +488,7 @@ impl Ui {
                     query.push(c);
                     state.select(Some(0));
                 }
-                _ if global => {
+                _ if !matches!(mode, Menu::Info) => {
                     if let Some(nav) = self.navigate(key)? {
                         return Ok(Err(nav));
                     }

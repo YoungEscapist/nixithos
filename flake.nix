@@ -46,6 +46,7 @@
       #   };
       nixosModules.default = import ./modules/default.nix;
       nixosModules.s6 = self.nixosModules.default;
+      nixosModules.cybersecurity = import ./profiles/cybersecurity;
       nixosModules.rednix = import ./profiles/rednix;
 
       overlays.default = import ./pkgs/overlay.nix;
@@ -60,7 +61,7 @@
 
       packages = forAllSystems (system: {
         vm = (tree system).configs.vm.vm;
-        inherit (tree system) iso installer graphical;
+        inherit (tree system) iso cybersecurity-iso installer graphical;
         musl-initrd = (tree system).musl.initrd;
         musl-disk = (tree system).musl.diskImage;
         musl-boot-disk = (tree system).musl.bootDiskImage;
@@ -72,8 +73,10 @@
       });
 
       devShells = forAllSystems (system:
-        lib.mapAttrs' (name: shell: lib.nameValuePair "rednix-${name}" shell)
-          (tree system).rednix);
+        let
+          shells = prefix: lib.mapAttrs' (name: shell: lib.nameValuePair "${prefix}-${name}" shell);
+        in shells "rednix" (tree system).rednix
+          // shells "cybersecurity" (tree system).cybersecurity);
 
       checks = forAllSystems (system: (tree system).tests);
     };

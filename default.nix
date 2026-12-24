@@ -202,6 +202,16 @@ in
     inherit packages;
   }) (import ./profiles/rednix/groups.nix hostPkgs);
 
+  # Use the same package selection and offline index as the installed profile.
+  cybersecurity =
+    let
+      ids = builtins.attrNames (import ./profiles/cybersecurity/catalog.nix);
+    in lib.genAttrs ([ "all" ] ++ ids) (name: hostPkgs.mkShellNoCC {
+      name = "cybersecurity-${name}";
+      packages = import ./profiles/cybersecurity/packages.nix hostPkgs
+        (if name == "all" then ids else [ name ]);
+    });
+
   # A separate, strict target userland. Build tools stay on the Nix host.
   musl = import ./musl {
     inherit nixpkgs system;
@@ -227,6 +237,7 @@ in
     snapshots = ./tests/snapshots.nix;
     installer-disk = ./tests/installer-disk.nix;
     rednix = ./tests/rednix.nix;
+    cybersecurity = ./tests/cybersecurity.nix;
     timesync = ./tests/timesync.nix;
     # an installed system: GRUB (BIOS) and Limine (UEFI) start s6 and reboot
     bootloader = ./tests/bootloader.nix;
@@ -382,6 +393,7 @@ in
 
   # the installation/live ISO (images/iso.nix)
   iso = image.config.system.build.isoImage;
+  cybersecurity-iso = (eval { modules = [ ./images/cybersecurity.nix ]; }).config.system.build.isoImage;
   graphical = (eval { modules = [ ./images/graphical.nix ]; }).config.system.build.isoImage;
   installer = image.config.system.build.nixithInstaller;
 
