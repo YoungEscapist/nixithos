@@ -6,7 +6,6 @@ let
   ids = builtins.attrNames catalog;
   tools = lib.concatMap (id: builtins.attrNames catalog.${id}.tools) ids;
   commands = lib.concatMap (id: builtins.attrValues catalog.${id}.tools) ids;
-  base = lib.concatLists (builtins.attrValues (import ../profiles/rednix/groups.nix pkgs));
   # Evaluate with no base packages so a command already in the VM cannot hide an omission.
   packages = groups:
     let
@@ -52,7 +51,6 @@ in
 
   testScript =
     assert lib.allUnique tools && lib.allUnique commands;
-    assert lib.all (pkg: lib.elem (toString pkg) all) base;
     assert builtins.length all == builtins.length tools + 1; # offline index
     assert subset == packages [ "logs" ];
     assert lib.elem (toString pkgs.lnav) subset;

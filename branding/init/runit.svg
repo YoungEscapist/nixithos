@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560">
+  <title>runit</title>
+  <g fill="none" stroke="#edf9f7" stroke-width="34" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#78e5ae" d="M225 214L307 289L225 364"/>
+    <path d="M392 361V238M392 298Q395 233 456 233
+             M510 237V307Q510 364 561 364Q620 364 620 297M620 237V361
+             M697 361V237M697 303Q697 234 756 234Q807 234 807 291V361
+             M885 237V361
+             M972 185V313Q972 361 1019 361H1032M939 240H1022"/>
+    <circle cx="885" cy="174" r="20" fill="#78e5ae" stroke="none"/>
+  </g>
+</svg>

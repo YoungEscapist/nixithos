@@ -33,7 +33,7 @@ pub const DESKTOPS: &[Item] = &[
         name_ru: "IWC",
         en: "Built on DWR Rattle with Lua configuration, tiling and an infinite floating canvas. Super+Enter opens foot and Super+Space opens the launcher. Included on this image.",
         ru: "Композитор на базе DWR Rattle с настройками Lua, тайлингом и бесконечным холстом. Super+Enter открывает foot, Super+Space запускает меню программ. Есть на образе.",
-        preview: "",
+        preview: "iwc",
     },
     Item {
         id: "iwc-caelestia",
@@ -41,7 +41,7 @@ pub const DESKTOPS: &[Item] = &[
         name_ru: "IWC + Caelestia",
         en: "IWC on DWR Rattle with Caelestia. Super+A opens the dashboard and Super+Shift+Space opens the Caelestia launcher.",
         ru: "IWC на базе DWR Rattle с Caelestia. Super+A открывает панель, Super+Shift+Space запускает меню Caelestia.",
-        preview: "",
+        preview: "iwc-caelestia",
     },
     Item {
         id: "gnome",
@@ -81,7 +81,7 @@ pub const DESKTOPS: &[Item] = &[
         name_ru: "DWR Rattle",
         en: "Tiling Wayland compositor with Dwindle, master and monocle layouts. Super+Enter opens foot and Super+Space opens fuzzel. Included on this image.",
         ru: "Тайловый композитор Wayland с раскладками Dwindle, master и monocle. Super+Enter открывает foot, Super+Space запускает fuzzel. Есть на образе.",
-        preview: "",
+        preview: "dwr",
     },
     Item {
         id: "none",
@@ -109,6 +109,14 @@ pub const LOGINS: &[Item] = &[
         en: "A plain text greeter that remembers the last user and session.",
         ru: "Простой текстовый вход, который помнит последнего пользователя и сеанс.",
         preview: "dm-greetd",
+    },
+    Item {
+        id: "sddm",
+        name: "SDDM",
+        name_ru: "SDDM",
+        en: "Graphical login on Wayland. Choose a user and a desktop session before signing in.",
+        ru: "Графический вход на Wayland. Перед входом можно выбрать пользователя и сеанс рабочего стола.",
+        preview: "dm-sddm",
     },
     Item {
         id: "none",
@@ -256,7 +264,7 @@ pub const INITS: &[Item] = &[
         name_ru: "s6",
         en: "s6-linux-init as PID 1 and s6-rc running the services: what NixithOS was built on, and the most tested. Each service has its own supervisor and logger.",
         ru: "s6-linux-init как PID 1 и s6-rc, который запускает службы: то, на чём построена NixithOS, и самое проверенное. У каждой службы свой надзиратель и свой логгер.",
-        preview: "",
+        preview: "init-s6",
     },
     Item {
         id: "dinit",
@@ -264,7 +272,7 @@ pub const INITS: &[Item] = &[
         name_ru: "dinit",
         en: "dinit as PID 1 and service manager: one small program that knows what a service requires from what it only comes after, as systemd does. The same units, systemctl and logs as with s6.",
         ru: "dinit как PID 1 и менеджер служб: одна небольшая программа, которая, как systemd, отличает то, что службе нужно, от того, после чего она лишь идёт. Те же юниты, systemctl и журналы, что и с s6.",
-        preview: "",
+        preview: "init-dinit",
     },
     Item {
         id: "runit",
@@ -272,7 +280,7 @@ pub const INITS: &[Item] = &[
         name_ru: "runit",
         en: "runit as PID 1, with runsv supervising each service. The same NixOS units, systemctl and logs; user services run on s6.",
         ru: "runit как PID 1, runsv следит за каждой службой. Те же юниты NixOS, systemctl и журналы; пользовательские службы работают на s6.",
-        preview: "",
+        preview: "init-runit",
     },
     Item {
         id: "openrc",
@@ -280,7 +288,7 @@ pub const INITS: &[Item] = &[
         name_ru: "OpenRC",
         en: "OpenRC as PID 1 and service manager, with parallel startup ordered by dependencies. The same NixOS units, systemctl and logs; user services run on s6.",
         ru: "OpenRC как PID 1 и менеджер служб, с параллельным запуском по зависимостям. Те же юниты NixOS, systemctl и журналы; пользовательские службы работают на s6.",
-        preview: "",
+        preview: "init-openrc",
     },
     Item {
         id: "finit",
@@ -288,7 +296,7 @@ pub const INITS: &[Item] = &[
         name_ru: "Finit",
         en: "Experimental. Finit manages system services; user units run on s6.",
         ru: "Экспериментально. Finit управляет системными службами, пользовательские службы запускает s6.",
-        preview: "",
+        preview: "init-finit",
     },
     Item {
         id: "ninit",
@@ -296,7 +304,7 @@ pub const INITS: &[Item] = &[
         name_ru: "ninit (экспериментально)",
         en: "Rust PID 1 with a precomputed service graph and Rattle policy checks. Test in a VM. User services run on s6.",
         ru: "PID 1 на Rust с заранее рассчитанным графом служб и проверками на Rattle. Для испытаний в ВМ. Службы пользователя работают на s6.",
-        preview: "",
+        preview: "init-ninit",
     },
 ];
 

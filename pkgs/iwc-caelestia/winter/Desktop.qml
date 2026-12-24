@@ -16,18 +16,23 @@ Scope {
         onFileChanged: reload()
         onLoaded: { try { desktop.pointer = JSON.parse(text()) } catch (_) {} }
     }
-    readonly property var defaults: ({minimap:true,clock:true,countdown:true,music:true,calendar:false,system:false,uptime:false,year:false,density:2,side:0,places:{}})
+    readonly property var defaults: ({minimap:true,clock:true,music:true,calendar:false,system:false,uptime:false,year:false,density:2,side:0,places:{}})
     property var prefs: defaults
-    readonly property var cards: ["clock","countdown","music","calendar","system","uptime","year"]
+    readonly property var cards: ["clock","music","calendar","system","uptime","year"]
+    readonly property var labels: ({
+        snow: "Снег поверх окон", clock: "Часы и дата", music: "Текущий трек",
+        calendar: "Календарь", system: "CPU и память", uptime: "Время работы",
+        year: "Прогресс года", minimap: "Миникарта холста", settings: "Готово"
+    })
     function corner(key) {
-        return prefs.places?.[key] ?? (key==="minimap" ? 3 : cards.indexOf(key)>2 ? 1 : prefs.side)
+        return prefs.places?.[key] ?? (key==="minimap" ? 3 : ["clock","music"].includes(key) ? prefs.side : 1)
     }
     readonly property string home: Quickshell.env("HOME")
     function action(name) {
         const p = Object.assign({}, prefs)
         switch (name) {
             case "settings": editing = !editing; return
-            case "minimap": case "calendar": case "system": case "uptime": case "year": case "clock": case "countdown": case "music": p[name] = !p[name]; break
+            case "minimap": case "calendar": case "system": case "uptime": case "year": case "clock": case "music": p[name] = !p[name]; break
             case "snow": p.density = (p.density+1)%4; break
             case "position":
                 p.side = (p.side+1)%4
@@ -58,9 +63,16 @@ Scope {
         onLoaded: {
             try {
                 const p = JSON.parse(text())
-                if (["clock","music","countdown"].every(k => typeof p[k] === "boolean") &&
-                    [p.side,p.density].every(v => Number.isInteger(v) && v>=0 && v<=3))
-                    desktop.prefs = Object.assign({},desktop.defaults,p)
+                // Keep saved positions without restoring retired widgets.
+                const current = Object.assign({}, desktop.defaults, {places: {}})
+                const valid = v => Number.isInteger(v) && v >= 0 && v <= 3
+                for (const k of ["side", "density"])
+                    if (valid(p[k])) current[k] = p[k]
+                for (const k of desktop.cards.concat(["minimap"])) {
+                    if (typeof p[k] === "boolean") current[k] = p[k]
+                    if (valid(p.places?.[k])) current.places[k] = p.places[k]
+                }
+                desktop.prefs = current
             } catch (_) {}
         }
     }
@@ -103,6 +115,7 @@ Scope {
             Widgets {
                 anchors.fill: parent
                 prefs: desktop.prefs
+                names: desktop.cards
                 accent: desktop.accent
             }
         }
@@ -159,19 +172,20 @@ Scope {
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
         WlrLayershell.exclusionMode: ExclusionMode.Ignore
         implicitWidth: 454
-        implicitHeight: 626
+        implicitHeight: frame.height + 32
         color: "transparent"
         onVisibleChanged: if (visible) intro.restart()
         Rectangle {
             id: frame
             anchors.centerIn: parent
-            width: 418; height: 594; radius: 32
+            width: 418; height: options.implicitHeight + 40; radius: 32
             color: "#fa201f2c"
             border.color: "#40fafaff"
             focus: true
             Keys.onEscapePressed: desktop.editing = false
             Spring { id: intro; target: frame; property: "scale"; from: 0.81; to: 1 }
             Column {
+                id: options
                 x: 20; y: 20
                 spacing: 6
                 Text {
@@ -192,7 +206,7 @@ Scope {
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             x: option.last ? (parent.width-width)/2 : 16
-                            text: ["Снег поверх окон","Часы и дата","До Нового года","Текущий трек","Календарь","CPU и память","Время работы","Прогресс года","Миникарта холста","Готово"][option.index]
+                            text: desktop.labels[option.modelData]
                             font.pixelSize: 16
                             font.weight: Font.Medium
                             color: option.last ? "#211f30" : "#fcfaff"

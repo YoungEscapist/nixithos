@@ -10,14 +10,11 @@
 #
 # Each one is nixpkgs' own module for it (services.desktopManager.gnome,
 # programs.niri, ...) plus what a session wants around it: sound through
-# PipeWire, fonts, the programs its default configuration calls.  One is
-# logged into through a display manager on the console, which needs nothing
-# of systemd (GDM and SDDM are not used): ly, or greetd with tuigreet; each
-# shows every session that is installed, so with several desktops there is a
-# choice among them at the login.  Or through none: the console's login, and
-# the session started by hand (dwl's starts by itself on tty1).
+# PipeWire, fonts and the programs its default configuration calls.
+# SDDM shows a graphical greeter on Wayland. ly and greetd with tuigreet
+# offer terminal login. Each can start any installed Wayland session.
 #
-#   nixithos.desktop.displayManager = "ly";   # or "greetd", "none"
+#   nixithos.desktop.displayManager = "ly";   # or "greetd", "sddm", "none"
 {
   config,
   lib,
@@ -169,7 +166,7 @@ let
     what:
     lib.mkEnableOption what
     // {
-      description = "Whether to enable ${what}, logged into through ly.";
+      description = "Whether to enable ${what}, using the chosen display manager.";
     };
 in
 {
@@ -197,12 +194,13 @@ in
       type = lib.types.enum [
         "ly"
         "greetd"
+        "sddm"
         "none"
       ];
       default = if lib.any (name: name != "dwr") enabled then "ly" else "none";
       defaultText = lib.literalMD ''"ly" when a desktop other than DWR is enabled, "none" otherwise'';
       description = ''
-        What to log in through, on tty1: ly, or greetd with tuigreet.  Either
+        Choose ly, greetd with tuigreet, or SDDM on Wayland. Each
         lists every installed session (dwl's too, if that is enabled: then it
         no longer starts by itself on tty1).  With "none", the console's
         login (services.displayManager.autoLogin becomes the console's
@@ -244,6 +242,15 @@ in
           # package ships along with its plain session
           waylandsessions = "${waylandSessions}/share/wayland-sessions";
         };
+      };
+    })
+
+    (lib.mkIf (cfg.displayManager == "sddm") {
+      services.displayManager.sddm = {
+        enable = true;
+        wayland.enable = true;
+        # Use the same filtered session list as the console greeters.
+        settings.Wayland.SessionDir = "${waylandSessions}/share/wayland-sessions";
       };
     })
 

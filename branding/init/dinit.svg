@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560">
+  <title>dinit</title>
+  <!-- Vector version of dinit's doc/dinit-logo.png, recoloured for dark backgrounds.
+       Source and Apache-2.0 terms in README.md and LICENSE-dinit. -->
+  <g transform="translate(160 170) scale(4)" fill="none" stroke="#edf4fa" stroke-width="3.2">
+    <path fill="#edf4fa" stroke="none" d="M7 47L19 8H34L22 47ZM25 47L37 8H40L28 47ZM31 47L43 8H46L34 47Z"/>
+    <path d="M50 45V21H67V11H84V45ZM61 33H68
+             M90 11H107V16H90ZM90 23H107V45H90Z
+             M113 45V21H147V45ZM130 29V45
+             M153 11H170V16H153ZM153 23H170V45H153Z
+             M176 22H184V11H201V22H209V34H201V45H184V34H176Z"/>
+  </g>
+</svg>

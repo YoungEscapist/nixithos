@@ -59,20 +59,22 @@ class Terminal:
         return ["".join(row) for row in self.screen]
 
 
-def install_plan(binary, directory, unstable=False, musl=False, profile=None, subset=False):
+def install_plan(binary, directory, unstable=False, musl=False, profile=None, subset=False,
+                 layout="erase", height=35, width=120, bios=False):
     if not musl:
         channel = "UNSTABLE" if unstable else "STABLE"
         versions = json.loads(os.environ["NIXITH_VERSIONS_" + channel])
         plasma = f"KDE Plasma {versions['plasma']}"
     master, slave = pty.openpty()
-    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 35, 120, 0, 0))
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", height, width, 0, 0))
     tty_before = termios.tcgetattr(slave)
     env = {**os.environ, "LANG": "C.UTF-8", "TERM": "xterm-256color", "TMPDIR": directory}
+    firmware = "bios" if bios else "uefi"
     process = subprocess.Popen(
-        [binary, "--dry", "--firmware=uefi"], stdin=slave, stdout=slave, stderr=slave, env=env
+        [binary, "--dry", f"--firmware={firmware}"], stdin=slave, stdout=slave, stderr=slave, env=env
     )
     output = bytearray()
-    terminal = Terminal(35, 120)
+    terminal = Terminal(height, width)
 
     def wait_for(text):
         until = time.monotonic() + 15
@@ -98,7 +100,9 @@ def install_plan(binary, directory, unstable=False, musl=False, profile=None, su
         press()
         wait_for("Live network settings")
         press()
-        wait_for("musl + BusyBox")
+        # Only UEFI offers a choice of userspace. BIOS continues to the time zone.
+        if not bios:
+            wait_for("musl + BusyBox")
         if musl:
             press(b"\x1b[B\r")
             wait_for("Leave the login empty")
@@ -111,7 +115,8 @@ def install_plan(binary, directory, unstable=False, musl=False, profile=None, su
             wait_for("musl + BusyBox")
             press(b"\x1b[B\r")
         else:
-            press()
+            if not bios:
+                press()
             wait_for("Type a city name")
             press()
             wait_for("System locale")
@@ -136,16 +141,35 @@ def install_plan(binary, directory, unstable=False, musl=False, profile=None, su
             ):
                 wait_for(label)
             assert sum(f"IWC {versions['iwc']}" in row for row in terminal.display) == 2
+            if layout == "split":
+                wait_for("F3 Preview")
+                wait_for("F2 Shell")
+                press(b"\x1bOR")
+                wait_for("Close preview")
+                press(b"\x1b")
+                wait_for("F3 Preview")
+                wait_for("No desktop")
             if unstable:
                 press(b"\x1b[B" * 3 + b"\r")
                 wait_for("greetd (tuigreet)")
-                press()
+                wait_for("SDDM")
+                press(b"\x1b[B\x1b[B\r" if subset else b"\r")
             else:
                 press(b"\x1b[F\r")
             wait_for("Nushell")
             press()
-            wait_for("UEFI boot menu")
-            assert any("rEFInd" in row for row in terminal.display) == (not unstable)
+            if bios:
+                wait_for("BIOS mode")
+                wait_for("GRUB")
+            else:
+                wait_for("UEFI boot menu")
+                assert any("rEFInd" in row for row in terminal.display) == (not unstable)
+            if bios or layout == "split":
+                wait_for("F3 Preview")
+                press(b"\x1bOR")
+                wait_for("Close preview")
+                press(b"\x1b")
+                wait_for("F3 Preview")
             press()
             lts = f"Linux {versions['linuxPackages']} LTS"
             wait_for(lts)
@@ -156,23 +180,32 @@ def install_plan(binary, directory, unstable=False, musl=False, profile=None, su
             press(b"\x1b[B\r" if unstable else b"\r")
             wait_for("Finit")
             wait_for("ninit")
+            wait_for("F3 Logo")
+            if layout == "split":
+                press(b"\x1b[F")
+                wait_for("Rust PID 1")
+                press(b"\x1bOR")
+                wait_for("Close preview")
+                press()
+                wait_for("Rust PID 1")
+                press(b"\x1b[H")
+                wait_for("s6-linux-init")
             press()
             wait_for("Allow unfree packages")
             press()
             wait_for("No extra profile")
             wait_for("developer")
-            wait_for("rednix")
-            wait_for("Cybersecurity")
+            wait_for("cybersecurity")
             if profile:
                 rows = terminal.display
                 first = next(i for i, row in enumerate(rows) if "No extra profile" in row)
                 target = next(i for i, row in enumerate(rows) if profile in row.lower())
                 press(b"\x1b[B" * (target - first))
-                wait_for({"rednix": "Local diagnostics", "developer": "GNU Make",
+                wait_for({"developer": "GNU Make",
                           "cybersecurity": "Incident response"}[profile])
             press()
             if profile == "cybersecurity":
-                wait_for("Cybersecurity · RedNix")
+                wait_for("cybersecurity")
                 wait_for("Tools 75/75")
                 wait_for("getfacl")
                 press(b"a\r")
@@ -194,22 +227,63 @@ def install_plan(binary, directory, unstable=False, musl=False, profile=None, su
             wait_for("Limine UEFI")
         else:
             press(b"\x1b[F\x1b[A\r")
-            wait_for("btrfs")
-            press(b"\x1b[B\r")
-            wait_for("Encrypt the system partition")
-            press(b"\x1b[B\r")
-            wait_for("Enter this passphrase at boot")
-            press()
-            wait_for("Enter a passphrase.")
-            press(b"test-disk-key\twrong-luks-key\r")
-            wait_for("The passphrases differ.")
-            press(b"\x7f" * len("wrong-luks-key") + b"test-disk-key\r")
+            wait_for("Use entire disk")
+            if layout == "split":
+                press(b"\x1b[B\r")
+                wait_for("Use this layout")
+                press()
+                wait_for("Ctrl+U")
+                press(b"*\r")
+                wait_for("Only one partition")
+                press(b"\r\x15" + b"8\t\x1b[C\r")
+                wait_for("8 GiB")
+                press(b"\x1b[B\r10\r")
+                wait_for("10 GiB")
+                press(b"\x1b[B\r512M\r")
+                wait_for("512 MiB")
+                press(b"\x1b[F\r")
+            elif layout == "existing":
+                press(b"\x1b[F\r")
+                wait_for("Use these partitions")
+                press(b"\x1b[F\r")
+                wait_for("Choose both / and /boot")
+                press(b"\r\x1b[H\r\x1b[B\r")
+                wait_for("/boot · keep contents")
+                press(b"\x1b[B\r\x1b[B\x1b[B\r")
+                wait_for("/ · format btrfs")
+                press(b"\x1b[B\r\x1b[B\r")
+                wait_for("Already assigned")
+                press(b"\r\r" + b"\x1b[B" * 3 + b"\r")
+                wait_for("/home · keep contents")
+                press(b"\x1b[F\r")
+            else:
+                press()
+                wait_for("btrfs")
+                press(b"\x1b[B\r")
+                if not bios:
+                    wait_for("Encrypt the system partition")
+                    press(b"\x1b[B\r")
+                    wait_for("Enter this passphrase at boot")
+                    press()
+                    wait_for("Enter a passphrase.")
+                    press(b"test-disk-key\twrong-luks-key\r")
+                    wait_for("The passphrases differ.")
+                    press(b"\x7f" * len("wrong-luks-key") + b"test-disk-key\r")
         wait_for("Review confirmation")
+        if layout == "split":
+            wait_for("swap · 512 MiB")
         if not musl:
-            wait_for(f"{plasma} / ly" if unstable else "No desktop / Console login")
-            wait_for(f"{kernel if unstable else lts} / systemd-boot")
+            dm = "SDDM" if subset else "ly"
+            wait_for(f"{plasma} / {dm}" if unstable else "No desktop / Console login")
+            loader = "GRUB (BIOS)" if bios else "systemd-boot"
+            if width < 80:
+                # The loader may wrap onto the next line.
+                wait_for(kernel if unstable else lts)
+                wait_for(loader)
+            else:
+                wait_for(f"{kernel if unstable else lts} / {loader}")
             if profile == "cybersecurity":
-                wait_for("Cybersecurity · 13 (access, system)" if subset else "Cybersecurity · 75")
+                wait_for("cybersecurity · 13 (access, system)" if subset else "cybersecurity · 75")
         press()
         wait_for("Run the dry installation plan?")
         press(b"\x1b[B\r")
@@ -235,8 +309,13 @@ def install_plan(binary, directory, unstable=False, musl=False, profile=None, su
         pin = "nixpkgs-unstable.json" if unstable else "nixpkgs.json"
         assert f'system.stateVersion = "{release}";' in plan
         assert any("a copy of " in line and line.endswith("/" + pin) for line in plan.splitlines())
-        assert 'boot.loader.systemd-boot.enable = true;' in plan
-        for name in ("developer", "rednix", "cybersecurity"):
+        if bios:
+            assert 'boot.loader.grub.device = "/dev/example";' in plan
+            assert "boot.loader.systemd-boot" not in plan
+            assert "1 MiB BIOS boot partition for GRUB" in plan and "mkfs.fat" not in plan
+        else:
+            assert 'boot.loader.systemd-boot.enable = true;' in plan
+        for name in ("developer", "cybersecurity"):
             assert (f"./profiles/{name}" in plan) == (profile == name)
         if profile == "cybersecurity":
             ids = "access system" if subset else (
@@ -246,10 +325,25 @@ def install_plan(binary, directory, unstable=False, musl=False, profile=None, su
             assert f"nixithos.profiles.cybersecurity.groups = [ {groups} ];" in plan
         else:
             assert "nixithos.profiles.cybersecurity" not in plan
+        if subset:
+            assert 'nixithos.desktop.displayManager = "sddm";' in plan
         assert ("nixithos.desktop.plasma.enable = true;" in plan) == unstable
         assert (f"boot.kernelPackages = pkgs.{newest};" in plan) == unstable
         assert "mkfs.btrfs" in plan and "/dev/example" in plan
-        assert "cryptsetup luksFormat --type luks2" in plan
+        assert ("cryptsetup luksFormat --type luks2" in plan) == (layout == "erase" and not bios)
+        if layout == "split":
+            for line in ("size=8192MiB, type=linux, name=home", "size=10240MiB, type=linux, name=nix",
+                         "size=512MiB, type=swap", "mkfs.btrfs -f /dev/example3",
+                         "mount -t ext4 /dev/example4 /mnt/nix", "mkswap /dev/example5",
+                         'swapDevices = [ { device = "/dev/disk/by-uuid/'):
+                assert line in plan, line
+            assert "snapshots.enable" not in plan
+        if layout == "existing":
+            assert "sfdisk" not in plan and "mkfs.fat" not in plan
+            assert "mkfs.btrfs -f /dev/example2" in plan
+            assert "mount /dev/example3 /mnt/home" in plan
+            assert all("/dev/example2" in line for line in plan.splitlines()
+                       if "wipefs" in line or "mkfs." in line)
         assert "hashedPassword" not in plan
         for secret in ("test-user-pass", "test-disk-key", "wrong-luks-key"):
             assert secret not in plan
@@ -269,6 +363,11 @@ if __name__ == "__main__":
             install_plan(sys.argv[1], directory, unstable, profile="cybersecurity", subset=unstable)
     with tempfile.TemporaryDirectory() as directory:
         install_plan(sys.argv[1], directory, musl=True)
+    for layout in ("split", "existing"):
+        with tempfile.TemporaryDirectory() as directory:
+            install_plan(sys.argv[1], directory, layout=layout)
     with tempfile.TemporaryDirectory() as directory:
-        install_plan(sys.argv[1], directory, profile="rednix")
-    print("PASS: musl + BusyBox and encrypted UEFI plans, channel pins and loaders for 26.11 stable and 27.05 unstable")
+        install_plan(sys.argv[1], directory, layout="split", height=21, width=60)
+    with tempfile.TemporaryDirectory() as directory:
+        install_plan(sys.argv[1], directory, bios=True)
+    print("PASS: desktop previews, SDDM, UEFI disk layouts, musl + BusyBox, release pins and BIOS/UEFI loaders")

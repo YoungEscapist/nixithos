@@ -31,9 +31,11 @@ qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 5G -vga virtio \
 * [**Graphical ISO · 2.16 GiB**](https://download.nixithos.org/nixithos/26.11-20261222/nixithos-graphical-26.11-x86_64-linux.iso) starts IWC with Caelestia. Download the single ISO and verify it with the same SHA256SUMS file. Use its name after `-cdrom`. Press Enter to open the installer or Space then Enter to explore. Super+Enter opens a terminal.
 * **26.11 stable** is the default. **27.05 unstable** requires networking. Extra packages may need a download on either channel. rEFInd is available on 26.11 with UEFI.
 
-Automatic partitioning erases the selected disk during a real install. [Disk layout, LUKS2 and btrfs](docs/installer-disk.md) · [Cybersecurity, developer, gaming, rednix and custom profiles](docs/profiles.md)
+The full installer offers SDDM and fullscreen previews with F3.
+Whole-disk and custom-size layouts erase the disk after confirmation.
+On UEFI, you can reuse GPT partitions and keep `/home`. [Disk layout, LUKS2 and btrfs](docs/installer-disk.md) · [cybersecurity, developer, gaming and custom profiles](docs/profiles.md)
 
-The current source includes a [Cybersecurity profile](docs/profiles.md#cybersecurity).
+The current source includes a [cybersecurity profile](docs/profiles.md#cybersecurity).
 Build a live image with all 75 tools using `nix-build -A cybersecurity-iso`.
 The ISOs linked above predate this profile.
 

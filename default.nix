@@ -196,12 +196,6 @@ in
   nixith = (eval { modules = [ ]; }).config.system.build.nixith;
   verified = import ./pkgs/nixith-verified { pkgs = hostPkgs; };
 
-  # Try one profile group without installing it, e.g. nix-shell -A rednix.logs.
-  rednix = lib.mapAttrs (name: packages: hostPkgs.mkShellNoCC {
-    name = "rednix-${name}";
-    inherit packages;
-  }) (import ./profiles/rednix/groups.nix hostPkgs);
-
   # Use the same package selection and offline index as the installed profile.
   cybersecurity =
     let
@@ -236,7 +230,8 @@ in
     containers = ./tests/containers.nix;
     snapshots = ./tests/snapshots.nix;
     installer-disk = ./tests/installer-disk.nix;
-    rednix = ./tests/rednix.nix;
+    installer-previews = ./tests/installer-previews.nix;
+    installer-swap = ./tests/installer-swap.nix;
     cybersecurity = ./tests/cybersecurity.nix;
     timesync = ./tests/timesync.nix;
     # an installed system: GRUB (BIOS) and Limine (UEFI) start s6 and reboot

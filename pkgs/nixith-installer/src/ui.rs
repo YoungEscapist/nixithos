@@ -1,5 +1,5 @@
+use crate::preview::{Display, Picture};
 use std::io::{self, Stdout};
-use std::path::Path;
 use std::process::Command;
 
 use crossterm::{
@@ -9,7 +9,7 @@ use crossterm::{
 use ratatui::{
     Frame, Terminal,
     backend::CrosstermBackend,
-    layout::{Constraint, Direction, Layout, Rect},
+    layout::{Constraint, Layout, Margin, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Text},
     widgets::{Block, Borders, List, ListItem, ListState, Paragraph, Wrap},
@@ -97,6 +97,28 @@ pub enum Nav {
 
 const ACCENT: Color = Color::Cyan;
 
+// Keep each key and its meaning together, including on an 80 or 60 column VT.
+fn shortcuts(hint: &str, width: u16) -> Vec<Line<'_>> {
+    let width = usize::from(width);
+    if Line::from(hint).width() <= width {
+        return vec![Line::from(hint)];
+    }
+    let mut rows = Vec::new();
+    let mut row = String::new();
+    for item in hint.split("   ") {
+        if !row.is_empty() {
+            if Line::from(row.as_str()).width() + 1 + Line::from(item).width() > width {
+                rows.push(Line::from(std::mem::take(&mut row)));
+            } else {
+                row.push(' ');
+            }
+        }
+        row.push_str(item);
+    }
+    rows.push(Line::from(row));
+    rows
+}
+
 enum Menu<'a> {
     Select,
     Search,
@@ -170,12 +192,19 @@ impl Ui {
                 .borders(Borders::ALL);
             let area = outer.inner(frame.area());
             frame.render_widget(outer, frame.area());
+            let hints = shortcuts(hint, area.width);
             let [body, footer] =
-                Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(area);
-            frame.render_widget(Paragraph::new(hint).style(Style::new().fg(ACCENT)), footer);
-            if body.width >= 86 && body.height >= steps.len() as u16 && !steps.is_empty() {
+                Layout::vertical([Constraint::Min(0), Constraint::Length(hints.len() as u16)])
+                    .areas(area);
+            frame.render_widget(Paragraph::new(hints).style(Style::new().fg(ACCENT)), footer);
+            if selected > 0
+                && body.width >= 86
+                && body.height >= steps.len() as u16
+                && !steps.is_empty()
+            {
                 let [sidebar, main] =
                     Layout::horizontal([Constraint::Length(23), Constraint::Min(0)]).areas(body);
+                let roomy = body.height >= steps.len() as u16 + 6;
                 let items = steps.iter().enumerate().map(|(i, &(en, ru))| {
                     let style = if i == selected {
                         Style::new().fg(ACCENT).add_modifier(Modifier::BOLD)
@@ -183,7 +212,12 @@ impl Ui {
                         Style::default()
                     };
                     ListItem::new(format!(
-                        " {} {}",
+                        "{} {} {}",
+                        if roomy && matches!(i, 0 | 4 | 8 | 12 | 16 | 19) {
+                            "\n"
+                        } else {
+                            ""
+                        },
                         if i == selected { "›" } else { " " },
                         lang.t(en, ru)
                     ))
@@ -343,6 +377,12 @@ impl Ui {
         let mut query = String::new();
         let mut current_preview = "";
         let mut picture = None;
+        let mut display = Display::Cells;
+        let mut zoom = false;
+        let with_preview = items.iter().any(|item| !item.preview.is_empty());
+        if with_preview {
+            display = Display::detect();
+        }
         let l = self.lang;
         loop {
             let needle = query.to_lowercase();
@@ -358,7 +398,7 @@ impl Ui {
             let name = selected_item.map_or("", |item| item.preview);
             if name != current_preview {
                 current_preview = name;
-                picture = preview(name);
+                picture = Picture::load(name);
             }
             let mut hint = l.t(
                 "↑↓ Select   Enter Continue   Esc Back   F1 Manual   F2 Shell   F10 Exit",
@@ -395,8 +435,51 @@ impl Ui {
                 }
                 _ => intro.to_owned(),
             };
+            if picture.is_some() && name != "logo" {
+                hint = if zoom {
+                    l.t(
+                        "F3 / Enter / Esc  Close preview",
+                        "F3 / Enter / Esc  Закрыть просмотр",
+                    )
+                } else if name.starts_with("init-") {
+                    l.t(
+                        "↑↓ Select   F3 Logo   Enter Continue   Esc Back   F1 Help   F2 Shell",
+                        "↑↓ Выбор   F3 Логотип   Enter Далее   Esc Назад   F1 Справка   F2 Консоль",
+                    )
+                } else {
+                    l.t(
+                        "↑↓ Select   F3 Preview   Enter Continue   Esc Back   F1 Help   F2 Shell",
+                        "↑↓ Выбор   F3 Снимок   Enter Далее   Esc Назад   F1 Справка   F2 Консоль",
+                    )
+                };
+            }
+            let mut overlay = None;
+            let mut render = |frame: &mut Frame<'_>, area: Rect| {
+                if let Some(pic) = &picture {
+                    if matches!(display, Display::Cells) {
+                        pic.draw_cells(frame, area);
+                    } else {
+                        overlay = Some(area);
+                    }
+                }
+            };
             self.draw(hint, |frame, area| {
-                let area = section(frame, area, title, &heading);
+                if zoom {
+                    let screen = frame.area();
+                    let [image, footer] =
+                        Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(screen);
+                    frame.render_widget(ratatui::widgets::Clear, screen);
+                    frame.render_widget(
+                        Paragraph::new(format!(
+                            " {}     {hint}",
+                            selected_item.map_or("", |v| v.label)
+                        ))
+                        .style(Style::new().fg(ACCENT)),
+                        footer,
+                    );
+                    render(frame, image);
+                    return;
+                }
                 let rows = matches.iter().map(|(index, item)| match &mode {
                     Menu::Checklist { checked, .. } => {
                         let mark = if checked[*index] { "[x]" } else { "[ ]" };
@@ -407,45 +490,133 @@ impl Ui {
                 let list = List::new(rows)
                     .highlight_symbol("› ")
                     .highlight_style(Style::new().fg(ACCENT).add_modifier(Modifier::REVERSED));
-                let detail = selected_item.map_or("", |item| item.detail);
-                if area.width >= 55 && (!detail.is_empty() || picture.is_some()) {
-                    let [left, right] = Layout::default()
-                        .direction(Direction::Horizontal)
-                        .constraints([Constraint::Percentage(45), Constraint::Percentage(55)])
-                        .areas(area);
-                    frame.render_stateful_widget(list, left, &mut state);
-                    let height = if picture.is_some() && right.height >= 8 {
-                        right.height / 2
-                    } else {
-                        0
-                    };
-                    let [description, image] =
-                        Layout::vertical([Constraint::Min(0), Constraint::Length(height)])
-                            .areas(right);
-                    frame.render_widget(
-                        Paragraph::new(detail).wrap(Wrap { trim: true }),
-                        description,
-                    );
-                    if let Some(pic) = &picture {
-                        draw_preview(frame, image, pic);
+                if name == "logo" && area.width >= 36 && area.height >= 12 {
+                    // The initial language picker has no sidebar. Keep both
+                    // languages, the mark and the release in one visual group.
+                    let height = 16.min(area.height.saturating_sub(9));
+                    let top = (area.height - height - 8) / 2;
+                    let [_, logo, _, text, _, languages, _] = Layout::vertical([
+                        Constraint::Length(top),
+                        Constraint::Length(height),
+                        Constraint::Length(1),
+                        Constraint::Length(3),
+                        Constraint::Length(1),
+                        Constraint::Length(2),
+                        Constraint::Min(0),
+                    ])
+                    .areas(area);
+                    render(frame, logo);
+                    let mut lines = heading.lines().map(Line::from).collect::<Vec<_>>();
+                    if let Some(first) = lines.first_mut() {
+                        first.style = Style::new().fg(ACCENT).add_modifier(Modifier::BOLD);
                     }
-                } else {
-                    let height = if detail.is_empty() {
-                        0
-                    } else {
-                        (area.height / 3).min(4)
-                    };
-                    let [list_area, description] =
-                        Layout::vertical([Constraint::Min(0), Constraint::Length(height)])
-                            .areas(area);
-                    frame.render_stateful_widget(list, list_area, &mut state);
-                    frame.render_widget(
-                        Paragraph::new(detail).wrap(Wrap { trim: true }),
-                        description,
-                    );
+                    frame.render_widget(Paragraph::new(lines).centered(), text);
+                    let choices = languages.inner(Margin {
+                        horizontal: languages.width.saturating_sub(20) / 2,
+                        vertical: 0,
+                    });
+                    frame.render_stateful_widget(list, choices, &mut state);
+                    return;
                 }
+                let area = section(frame, area, title, &heading);
+                let detail = selected_item.map_or("", |item| item.detail);
+                let has_side = with_preview || items.iter().any(|v| !v.detail.is_empty());
+                if !has_side {
+                    frame.render_stateful_widget(list, area, &mut state);
+                    return;
+                }
+                // Give labels enough width to include version numbers. The
+                // description follows the screenshot with a single blank row.
+                let label_width = items
+                    .iter()
+                    .map(|item| Line::from(item.label).width())
+                    .max()
+                    .unwrap_or_default() as u16
+                    + if matches!(mode, Menu::Checklist { .. }) {
+                        7
+                    } else {
+                        3
+                    };
+                let (choices, details) = if area.width >= 67 {
+                    let width = label_width.max(24).min(area.width / 2);
+                    let [choices, _, details] = Layout::horizontal([
+                        Constraint::Length(width),
+                        Constraint::Length(3),
+                        Constraint::Min(0),
+                    ])
+                    .areas(area);
+                    (choices, details)
+                } else {
+                    let [choices, _, details] = Layout::vertical([
+                        Constraint::Length((matches.len() as u16).min(area.height / 2).max(1)),
+                        Constraint::Length(1),
+                        Constraint::Min(0),
+                    ])
+                    .areas(area);
+                    (choices, details)
+                };
+                frame.render_stateful_widget(list, choices, &mut state);
+                let paragraph = Paragraph::new(detail).wrap(Wrap { trim: true });
+                let Some(pic) = &picture else {
+                    let text = Rect {
+                        width: details.width.min(72),
+                        ..details
+                    };
+                    frame.render_widget(paragraph, text);
+                    return;
+                };
+                let rows = if detail.is_empty() || details.is_empty() {
+                    0
+                } else {
+                    paragraph.line_count(details.width) as u16
+                };
+                let gap = u16::from(rows > 0);
+                let max_h = details.height.saturating_sub(rows + gap);
+                if max_h < 3 {
+                    frame.render_widget(paragraph, details);
+                    return;
+                }
+                let space = Rect {
+                    height: max_h,
+                    ..details
+                };
+                let height = pic.rows(space, display);
+                let [image, _, description] = Layout::vertical([
+                    Constraint::Length(height),
+                    Constraint::Length(gap),
+                    Constraint::Min(0),
+                ])
+                .areas(details);
+                render(frame, image);
+                frame.render_widget(paragraph, description);
             })?;
+            let painted = overlay.is_some();
+            if let (Some(area), Some(pic)) = (overlay, &picture)
+                && pic.overlay(area, display).is_err()
+            {
+                display = Display::Cells;
+                self.terminal.clear()?;
+                continue;
+            }
             let key = Self::key()?;
+            if painted {
+                self.terminal.clear()?;
+            }
+            if key.code == KeyCode::Null && with_preview {
+                display = Display::detect();
+            }
+            if zoom {
+                if matches!(key.code, KeyCode::F(3) | KeyCode::Enter | KeyCode::Esc) {
+                    zoom = false;
+                } else if let Some(nav) = self.navigate(key)? {
+                    return Ok(Err(nav));
+                }
+                continue;
+            }
+            if key.code == KeyCode::F(3) && picture.is_some() && name != "logo" {
+                zoom = true;
+                continue;
+            }
             let last = matches.len().saturating_sub(1);
             let position = state.selected().unwrap_or(0);
             if let Menu::Checklist { checked, .. } = &mut mode {
@@ -572,6 +743,11 @@ impl Ui {
                             (InputKind::Options(values), KeyCode::Left) => {
                                 field.selected = (field.selected + values.len() - 1) % values.len()
                             }
+                            (InputKind::Text, KeyCode::Char('u'))
+                                if key.modifiers.contains(KeyModifiers::CONTROL) =>
+                            {
+                                field.value.clear()
+                            }
                             (InputKind::Text | InputKind::Secret, KeyCode::Backspace) => {
                                 // Zero the removed UTF-8 bytes before truncating.
                                 let start = field.value.char_indices().next_back().map(|(i, _)| i);
@@ -606,20 +782,22 @@ impl Drop for Ui {
 }
 
 pub fn section(frame: &mut Frame<'_>, area: Rect, title: &str, intro: &str) -> Rect {
+    let area = area.inner(Margin {
+        horizontal: if area.width >= 80 { 3 } else { 1 },
+        vertical: u16::from(area.height >= 26),
+    });
     let count = if intro.is_empty() {
         0
     } else {
-        intro
-            .lines()
-            .map(|line| {
-                (line.chars().count() as u16)
-                    .div_ceil(area.width.max(1))
-                    .max(1)
-            })
-            .sum::<u16>()
+        Paragraph::new(intro)
+            .wrap(Wrap { trim: true })
+            .line_count(area.width.max(1)) as u16
     };
+    // Give the list the row occupied by the title margin on short terminals.
+    // The footer may need a second line when the terminal is also narrow.
+    let margin = u16::from(area.height >= 18);
     let [header, body] = Layout::vertical([
-        Constraint::Length((count + 2).min(area.height.saturating_sub(1))),
+        Constraint::Length((count + 1 + margin).min(area.height.saturating_sub(1))),
         Constraint::Min(0),
     ])
     .areas(area);
@@ -635,57 +813,17 @@ pub fn section(frame: &mut Frame<'_>, area: Rect, title: &str, intro: &str) -> R
     body
 }
 
-fn preview(name: &str) -> Option<image::RgbImage> {
-    if name.is_empty() {
-        return None;
-    }
-    let dir = option_env!("NIXITH_SCREENSHOTS").unwrap_or("../../branding/screenshots");
-    let path = Path::new(dir).join(format!("{name}.png"));
-    image::open(path)
-        .ok()
-        .map(|img| img.thumbnail(80, 60).to_rgb8())
-}
-
-fn draw_preview(frame: &mut Frame<'_>, area: Rect, source: &image::RgbImage) {
-    if area.is_empty() {
-        return;
-    }
-    let width = area.width.min(50);
-    let height = (area.height * 2).min(width * 5 / 8).max(1);
-    let pic = image::imageops::resize(
-        source,
-        width.into(),
-        height.into(),
-        image::imageops::FilterType::Triangle,
-    );
-    let true_color = std::env::var("COLORTERM")
-        .is_ok_and(|value| matches!(value.as_str(), "truecolor" | "24bit"));
-    let color = |x, y| {
-        let [r, g, b] = pic.get_pixel(x, y).0;
-        if true_color {
-            Color::Rgb(r, g, b)
-        } else {
-            const COLORS: [Color; 8] = [
-                Color::Black,
-                Color::Blue,
-                Color::Green,
-                Color::Cyan,
-                Color::Red,
-                Color::Magenta,
-                Color::Yellow,
-                Color::Gray,
-            ];
-            COLORS[usize::from(r > 100) * 4 + usize::from(g > 100) * 2 + usize::from(b > 100)]
-        }
-    };
-    for row in 0..height.div_ceil(2) {
-        for col in 0..width {
-            if let Some(cell) = frame.buffer_mut().cell_mut((area.x + col, area.y + row)) {
-                let x = u32::from(col);
-                let y = u32::from(row * 2);
-                cell.set_char('▀')
-                    .set_fg(color(x, y))
-                    .set_bg(color(x, (y + 1).min(pic.height() - 1)));
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn narrow_footer_preserves_every_shortcut() {
+        let hint = "↑↓ Выбор   F3 Снимок   Enter Далее   Esc Назад   F1 Справка   F2 Консоль";
+        for width in [58, 66, 78, 118] {
+            let lines = shortcuts(hint, width);
+            assert!(lines.iter().all(|line| line.width() <= width.into()));
+            for item in hint.split("   ") {
+                assert!(lines.iter().any(|line| line.to_string().contains(item)));
             }
         }
     }

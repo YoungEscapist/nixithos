@@ -109,6 +109,32 @@ let
       };
     };
 
+  # NixOS generates these swap units at boot with zram-generator. Our unit
+  # database is static. Keep the upstream setup template and its config for
+  # the size, compression algorithm and writeback device.
+  zram = config.zramSwap;
+  zramDevices = lib.optionals (zram.enable && !config.boot.isContainer) (
+    map (i: "zram${toString i}") (lib.range 0 (zram.swapDevices - 1))
+  );
+  zramUnit = name: {
+    name = "dev-${name}.swap";
+    value = {
+      wantedBy = [ "swap.target" ];
+      text = ''
+        [Unit]
+        Description=Compressed swap on /dev/${name}
+        DefaultDependencies=no
+        Requires=systemd-zram-setup@${name}.service
+        After=systemd-zram-setup@${name}.service
+        Before=swap.target
+
+        [Swap]
+        What=/dev/${name}
+        Priority=${toString zram.priority}
+      '';
+    };
+  };
+
   swapUnit = sw: {
     name = "${escapeSystemdPath sw.realDevice}.swap";
     value = {
@@ -139,7 +165,14 @@ in
   config = {
     systemd.mounts = map mountUnit mountedLater;
     systemd.automounts = map automountUnit (lib.filter isAutomount mountedLater);
-    systemd.units = lib.listToAttrs (map swapUnit config.swapDevices);
-    boot.kernelModules = lib.optional (config.systemd.automounts != [ ]) "autofs";
+    systemd.units = lib.listToAttrs (
+      map swapUnit config.swapDevices ++ map zramUnit zramDevices
+    );
+    boot.kernelModules =
+      lib.optional (config.systemd.automounts != [ ]) "autofs"
+      ++ lib.optional (zramDevices != [ ]) "zram";
+    boot.extraModprobeConfig = lib.mkIf (lib.length zramDevices > 1) ''
+      options zram num_devices=${toString zram.swapDevices}
+    '';
   };
 }

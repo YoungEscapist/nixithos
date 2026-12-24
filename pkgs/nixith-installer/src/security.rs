@@ -68,7 +68,7 @@ impl Selection {
             .collect();
         let mut checked = self.checked.clone();
         let result = ui.checklist(
-            l.t("Cybersecurity · RedNix", "Кибербезопасность · RedNix"),
+            l.t("cybersecurity", "кибербезопасность"),
             &items,
             &mut checked,
             &sizes,
@@ -99,7 +99,7 @@ impl Selection {
             .filter_map(|(group, &checked)| checked.then_some(group.tools.len()))
             .sum();
         let groups = self.ids("cybersecurity").replace(',', ", ");
-        let label = l.t("Cybersecurity", "Кибербезопасность");
+        let label = l.t("cybersecurity", "кибербезопасность");
         format!("{label} · {count} ({groups})")
     }
 }

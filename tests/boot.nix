@@ -95,7 +95,9 @@
         out = machine.succeed("fastfetch --pipe 2>&1")
         print(out)
         assert "OS: NixithOS" in out, out
-        assert "___|___" in out and "------<" in out, out
+        logo = machine.succeed("cat /etc/nixithos/logo.txt").splitlines()
+        assert len(logo) == 23 and max(map(len, logo)) == 49, logo
+        assert [line[:49].rstrip() for line in out.splitlines()[1:24]] == logo, out
 
     with subtest("link settings and the host name agent"):
         machine.succeed("test -s /etc/systemd/network/40-eth1.link")

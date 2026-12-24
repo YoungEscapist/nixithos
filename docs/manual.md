@@ -12,7 +12,14 @@ The console image logs in as `nixith` and opens the installer on tty1. Close it
 with F10 to get a console, and start it again with `sudo nixith-installer`.
 `nixith-net` opens the network screen, and `nmtui` opens NetworkManager's
 own interface. F1 opens this manual and F2 starts a shell. Type `exit` to
-return from the shell.
+return from the shell. **F3** enlarges the screenshot in the desktop,
+login, shell and loader menus or the logo in the init system menu.
+Press **F3**, **Esc** or **Enter** to close the preview. In either live
+image, run `fastfetch` in a terminal to see the NixithOS mark.
+
+After selecting a desktop, choose **SDDM** for a graphical
+Wayland session picker, ly or greetd with tuigreet for a text greeter,
+or console login.
 
 ### Userspace
 
@@ -41,9 +48,9 @@ opens fuzzel in both sessions. In IWC, Super+D switches between tiling and
 the canvas. With console login, DWR Rattle starts on tty1. Start IWC with
 `nixithos-iwc-session`.
 
-Choose an optional profile before disk setup. Developer adds Git, ripgrep, jq, Make, GCC and Python. Gaming adds MangoHud, Gamescope and SuperTuxKart. The rednix profile provides tools for reading local logs, checking file metadata and watching processes. Packages may require a download.
+Choose an optional profile before disk setup. Developer adds Git, ripgrep, jq, Make, GCC and Python. Gaming adds MangoHud, Gamescope and SuperTuxKart. Packages may require a download.
 
-Choose **Cybersecurity** for the extended RedNix-based profile. All 11 groups
+Choose **cybersecurity** for local diagnostics and incident response. All 11 groups
 start selected. Use the arrow keys to see their commands, Space to toggle a
 group and A to select or clear all. Confirm at least one group with Enter.
 Esc discards pending changes and returns to the profile picker. Review the
@@ -51,16 +58,30 @@ selected groups before confirming the disk.
 
 Run `nixith-security` to list installed commands, `nixith-security logs` for one
 installed group, or `nixith-security --check` to check the commands on PATH.
-On the Cybersecurity live ISO, F2 opens a shell with the full set of 75 tools.
+On the cybersecurity live ISO, F2 opens a shell with the full set of 75 tools.
 The profile starts no services. Supply ClamAV signatures separately.
 
-The summary shows the target disk before confirmation. Automatic
-partitioning erases the entire selected disk. On UEFI it creates the EFI
-system partition at `/boot` and an ext4 or btrfs root. The optional LUKS2
-container encrypts the system partition. The EFI partition stays readable
-by the firmware. BIOS boots with GRUB and the automatic layout uses an
-unencrypted root. The btrfs layout separates root, home, Nix store, logs
-and snapshots into subvolumes.
+### Disk layout
+
+In the full installer, select a disk and a layout. Check the paths, sizes,
+file systems and format actions in Summary. The editor keeps the plan in
+memory until the final confirmation.
+
+- **Use entire disk** erases all partitions. On UEFI you can put the
+  system in LUKS2 and keep the EFI partition readable. Btrfs creates
+  subvolumes for root, home, the Nix store, logs and snapshots.
+- **Partition sizes** replaces the disk with a new GPT and erases its data.
+  Press Enter on a row, enter a size, then use Left and Right to select
+  ext4 or Btrfs. For example, leave `*` on `/`, enter `16` for `/home` and
+  `2` for swap. Root receives the rest. You can also split off `/nix`.
+  Ctrl+U clears a size. An empty optional row removes that partition.
+  These partitions are unencrypted.
+- **Use existing partitions** requires GPT and UEFI. Assign a FAT EFI
+  partition to `/boot` and a partition to format as `/`. Choose **keep
+  contents** to reuse an ext4 or Btrfs `/home` without formatting it.
+  Check every row. The boot loader will update files on the EFI partition.
+- For other layouts, go back to the disk list and choose manual mounts.
+  BIOS installations use GRUB.
 
 Preview an install and inspect its generated configuration from the end
 screen by running `nixith-installer --dry`. Add `--firmware=uefi` or
@@ -232,7 +253,7 @@ substitution disabled and can take considerably longer.
 
 ## Boot animation
 
-On a full NixithOS installation the animation is off by default. To enable it,
+The live ISO shows the snowflake by default. On a full NixithOS installation the animation is off by default. To enable it,
 add this line inside the configuration block in `/etc/nixith/configuration.nix`.
 
 ```nix

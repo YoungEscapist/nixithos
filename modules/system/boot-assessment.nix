@@ -59,9 +59,37 @@ let
     efibootmgr = if loader == "limine" then pkgs.efibootmgr else null;
   };
 
+  # rEFInd in 26.11 selects item 2 (or 3) by position. Other EFI
+  # applications can occupy those slots, including old kernels with no
+  # initrd. Match the generated title instead. Put our default before
+  # extraConfig so an explicit default_selection can still override it.
+  installer =
+    if loader == "refind" then
+      let
+        name =
+          if config.nixithos.branding.enable && config.system.nixos.distroName == "NixithOS" then
+            "NixithOS"
+          else
+            "NixOS";
+      in
+      pkgs.runCommand "nixith-refind-install"
+        {
+          title = "${name} {group_name} Generation {gen}";
+          selection = ''config_file = f'default_selection "${name} default profile Generation {last_gen}"\n' + str(config('extraConfig'))'';
+        }
+        ''
+          substitute ${config.system.build.installBootLoader} "$out" \
+            --replace-fail 'NixOS {group_name} Generation {gen}' "$title" \
+            --replace-fail "config_file = str(config('extraConfig'))" "$selection" \
+            --replace-fail 'default_selection {3 if len(last_gen_boot_spec.specialisations.items()) > 0 else 2}' ""
+          chmod +x "$out"
+        ''
+    else
+      config.system.build.installBootLoader;
+
   # what the boot loader installer is followed by
   assessed = pkgs.writeShellScript "install-boot-loader-assessed" ''
-    ${config.system.build.installBootLoader} "$@" || exit $?
+    ${installer} "$@" || exit $?
     ${assess}/bin/nixith-boot-assess arm "$1" ||
       echo "warning: the boot assessment could not be set up" >&2
     exit 0
@@ -139,7 +167,7 @@ in
   config = lib.mkMerge [
     {
       nixithos.bootAssessment.installer =
-        if cfg.enable then assessed else config.system.build.installBootLoader;
+        if cfg.enable then assessed else installer;
     }
 
     (lib.mkIf cfg.enable {

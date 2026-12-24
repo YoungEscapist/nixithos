@@ -47,7 +47,6 @@
       nixosModules.default = import ./modules/default.nix;
       nixosModules.s6 = self.nixosModules.default;
       nixosModules.cybersecurity = import ./profiles/cybersecurity;
-      nixosModules.rednix = import ./profiles/rednix;
 
       overlays.default = import ./pkgs/overlay.nix;
       overlays.no-systemd = import ./pkgs/no-systemd.nix;
@@ -75,8 +74,7 @@
       devShells = forAllSystems (system:
         let
           shells = prefix: lib.mapAttrs' (name: shell: lib.nameValuePair "${prefix}-${name}" shell);
-        in shells "rednix" (tree system).rednix
-          // shells "cybersecurity" (tree system).cybersecurity);
+        in shells "cybersecurity" (tree system).cybersecurity);
 
       checks = forAllSystems (system: (tree system).tests);
     };

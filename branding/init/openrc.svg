@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560">
+  <title>OpenRC</title>
+  <!-- Vector version of the OpenRC team's mark on a dark background.
+       Source and BSD-2-Clause terms in README.md and LICENSE-openrc. -->
+  <g fill="none" stroke="#e8eef0" stroke-width="11" stroke-linecap="round"
+     transform="translate(106 -217) scale(2.2)">
+    <path d="M90 294C66 270 70 224 104 207L202 153Q215 146 222 162L254 226
+             M76 151L104 207
+             M111 228L133 272Q160 317 211 296L312 241Q328 231 346 233
+             M175 261C193 264 201 259 217 250L301 203Q322 192 346 194
+             M264 248L283 287Q289 301 309 301H373"/>
+  </g>
+</svg>

@@ -53,12 +53,12 @@ in
     "exfat"
   ];
 
-  # NixithOS's mark in the boot menus, in place of NixOS's artwork: the
-  # backgrounds (../modules/branding.nix), no GRUB theme of NixOS's, and the
-  # menu of the BIOS boot in the mark's black and white.
+  # Use the installed GRUB theme in UEFI mode, including any user
+  # override. Keep the background for configurations without a theme.
+  # BIOS uses the matching syslinux menu below.
   isoImage.splashImage = "${config.nixithos.branding.artwork}/share/nixithos/splash-bios.png";
   isoImage.efiSplashImage = "${config.nixithos.branding.artwork}/share/nixithos/splash-efi.png";
-  isoImage.grubTheme = null;
+  isoImage.grubTheme = config.boot.loader.grub.theme;
   isoImage.syslinuxTheme = lib.mkForce ''
     MENU TITLE ${config.system.nixos.distroName}
     MENU RESOLUTION 800 600
@@ -69,7 +69,8 @@ in
     MENU TABMSGROW  -2
     MENU HELPMSGROW -1
     MENU HELPMSGENDROW -1
-    MENU MARGIN 0
+    MENU VSHIFT 18
+    MENU MARGIN 22
     #                                FG:AARRGGBB  BG:AARRGGBB   shadow
     MENU COLOR BORDER       30;44      #00000000    #00000000   none
     MENU COLOR SCREEN       37;40      #FF000000    #00000000   none
@@ -114,6 +115,12 @@ in
   };
   # Use the Rattle restart table on live media only.
   nixithos.verifiedRestart = true;
+  nixithos.bootSplash.enable = lib.mkDefault true;
+  # Show the same terminal mark on the live console and desktop.
+  nixithos.branding.fastfetch.install = lib.mkDefault true;
+  # BIOS guests have no EFI framebuffer. Bring virtio graphics up before
+  # switch_root so the snowflake covers init on both firmware paths.
+  boot.initrd.kernelModules = lib.mkIf config.nixithos.bootSplash.enable [ "virtio_gpu" ];
   environment.systemPackages = [
     config.system.build.nixithInstaller
     pkgs.nixithos.verified
@@ -128,10 +135,9 @@ in
     fi
   '';
 
-  # A console font with Cyrillic and the box-drawing characters of the
-  # installer.
-  console.font = "ter-v16n";
-  console.packages = [ pkgs.terminus_font ];
+  # Cyrillic, borders, block graphics and the installer check mark.
+  console.font = "nixith-8x16";
+  console.packages = [ pkgs.nixithos.consoleFont pkgs.terminus_font ];
   console.earlySetup = true;
 
   # Carry the IWC and DWR closures for installation from the live store.

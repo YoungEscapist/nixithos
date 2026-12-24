@@ -10,12 +10,14 @@ Item {
     required property color accent
     readonly property var song: Mpris.players.values.find(p => p.isPlaying && p.trackTitle.length > 0) ?? null
     readonly property date today: clock.date
-    readonly property int days: Math.ceil((Date.UTC(today.getFullYear()+1,0,1)-Date.UTC(today.getFullYear(),today.getMonth(),today.getDate()))/86400000)
-    readonly property string unit: days === 1 ? "day" : "days"
     readonly property string dayLabel: Qt.locale("en_US").toString(today, "dddd, MMMM d")
-    readonly property var names: ["clock","countdown","music","calendar","system","uptime","year"]
-    readonly property var sizes: [155,78,78,256,123,78,90]
-    readonly property real yearPart: 1 - days/((Date.UTC(today.getFullYear()+1,0,1)-Date.UTC(today.getFullYear(),0,1))/86400000)
+    required property var names
+    readonly property var sizes: ({clock: 155, music: 78, calendar: 256, system: 123, uptime: 78, year: 90})
+    readonly property real yearPart: {
+        const y = today.getFullYear()
+        const start = Date.UTC(y, 0, 1)
+        return (Date.UTC(y, today.getMonth(), today.getDate()) - start) / (Date.UTC(y+1, 0, 1) - start)
+    }
     readonly property int firstDay: (new Date(today.getFullYear(),today.getMonth(),1).getDay()+6)%7
     readonly property int monthDays: new Date(today.getFullYear(),today.getMonth()+1,0).getDate()
     property real cpu: 0
@@ -30,7 +32,7 @@ Item {
         let v = 0
         for (let i=0; i<end; ++i) {
             const k = names[i]
-            if (prefs[k] && (k!=="music" || song) && corner(k)===pos) v+=sizes[i]+10
+            if (prefs[k] && (k!=="music" || song) && corner(k)===pos) v+=sizes[k]+10
         }
         return v
     }
@@ -82,7 +84,6 @@ Item {
         Behavior on x { Spring {} }
         Behavior on y { Spring {} }
         transformOrigin: Item.TopLeft
-        required property int fullHeight
         id: glass
         property real reveal: 0
         Component.onCompleted: reveal = Qt.binding(() => glass.shown ? 1 : 0)
@@ -90,7 +91,7 @@ Item {
         visible: reveal > 0
         opacity: Math.min(1, reveal * 1.5)
         scale: factor * (0.90 + 0.10 * reveal)
-        height: fullHeight
+        height: widgets.sizes[key]
         width: 312
         clip: true
         color: "#a1202133"
@@ -101,7 +102,6 @@ Item {
 
         Glass {
             key: "clock"
-            fullHeight: 155
             Label {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 1
@@ -119,24 +119,7 @@ Item {
             }
         }
         Glass {
-            key: "countdown"
-            fullHeight: 78
-            Rectangle {
-                x: 17; y: 15; width: 48; height: 48; radius: 24
-                color: widgets.accent
-                Label {
-                    anchors.centerIn: parent
-                    text: "❄"
-                    font.pixelSize: 29
-                    color: "#252139"
-                }
-            }
-            Label { x: 81; y: 14; text: "Until New Year"; font.pixelSize: 14; color: widgets.accent }
-            Label { x: 81; y: 32; text: widgets.days + " " + widgets.unit; font.pixelSize: 22; font.weight: Font.DemiBold }
-        }
-        Glass {
             key: "music"
-            fullHeight: 78
             Row {
                 x: 22; y: 21; height: 36; spacing: 4
                 Repeater {
@@ -153,7 +136,6 @@ Item {
         }
         Glass {
             key: "calendar"
-            fullHeight: 256
             Label {
                 x: 23; y: 15
                 text: Qt.locale("en_US").toString(widgets.today, "MMMM yyyy")
@@ -188,7 +170,6 @@ Item {
         }
         Glass {
             key: "system"
-            fullHeight: 123
             Column {
                 x: 22; y: 15; spacing: 10
                 Repeater {
@@ -214,13 +195,11 @@ Item {
         }
         Glass {
             key: "uptime"
-            fullHeight: 78
             Label { x: 22; y: 26; text: "Uptime"; color: widgets.accent }
             Label { anchors.right: parent.right; anchors.rightMargin: 22; y: 20; text: widgets.uptime; font.pixelSize: 23; font.weight: Font.DemiBold }
         }
         Glass {
             key: "year"
-            fullHeight: 90
             Label { x: 22; y: 17; text: widgets.today.getFullYear()+" in progress" }
             Label { anchors.right: parent.right; anchors.rightMargin: 22; y: 17; color: widgets.accent; text: (widgets.yearPart*100).toFixed(1)+"%" }
             Row {

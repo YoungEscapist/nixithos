@@ -6,7 +6,7 @@
 #
 #   nixithos.theme.enable = false;   # their own looks, as nixpkgs has them
 #
-# systemd-boot has no look to set: its menu is text on the firmware's console.
+# systemd-boot draws its text menu on the firmware console.
 {
   config,
   options,
@@ -51,6 +51,9 @@ in
     environment.systemPackages = [ theme ];
     environment.pathsToLink = [ "/share/backgrounds" ];
 
+    # Let the firmware pick a legible text mode for the NixithOS entries.
+    boot.loader.systemd-boot.consoleMode = over "auto";
+
     boot.loader.limine.style = {
       wallpapers = over [ "${share}/limine/background.png" ];
       # (centred: stretched, a 21:9 screen would flatten the mark)
@@ -63,6 +66,7 @@ in
         helpColorBright = over "F0F0F2";
       };
       graphicalTerminal = {
+        background = over "FF0A0A0B";
         foreground = over "C8C8CC";
         brightForeground = over "F0F0F2";
         # black, red, green, brown, blue, magenta, cyan, grey: the greys of
@@ -82,8 +86,10 @@ in
     boot.loader.refind = lib.mkIf (options.boot.loader.refind ? enable) {
       extraConfig = lib.mkBefore ''
         # NixithOS: the mark, white on black
+        # List configured generations first, followed by discovered loaders.
+        scanfor manual,internal,external,optical
         banner nixithos/background.png
-        banner_scale fillscreen
+        banner_scale noscale
         selection_big nixithos/selection_big.png
         selection_small nixithos/selection_small.png
         icons_dir nixithos/icons
@@ -97,6 +103,11 @@ in
         "icons/os_linux.png" = null;
         "icons/os_nixos.png" = null;
         "icons/os_unknown.png" = null;
+        "icons/func_shutdown.png" = null;
+        "icons/func_reset.png" = null;
+        "icons/func_firmware.png" = null;
+        "icons/arrow_left.png" = null;
+        "icons/arrow_right.png" = null;
       };
     };
 

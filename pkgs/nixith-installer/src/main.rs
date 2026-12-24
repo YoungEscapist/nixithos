@@ -3,6 +3,7 @@ mod choices;
 mod disk;
 mod network;
 mod plan;
+mod preview;
 mod security;
 mod ui;
 
@@ -123,10 +124,10 @@ fn profile_choice(name: &'static str, lang: Lang) -> Choice<'static> {
     if builtin {
         choice.detail = match name {
             "cybersecurity" => {
-                choice.label = lang.t("Cybersecurity", "Кибербезопасность");
+                choice.label = lang.t("cybersecurity", "кибербезопасность");
                 lang.t(
-                    "Incident response tools based on RedNix. Choose groups for detection, logs, file integrity, backups and more. No services are started.",
-                    "Профиль на основе RedNix для реагирования на инциденты. Выберите группы для анализа событий, проверки файлов и восстановления данных. Службы не запускаются.",
+                    "Incident response and local diagnostics. Choose groups for detection, logs, file integrity, backups and more. No services are started.",
+                    "Локальная диагностика и реагирование на инциденты. Выберите группы для анализа событий, проверки файлов и восстановления данных. Службы не запускаются.",
                 )
             }
             "developer" => lang.t(
@@ -136,10 +137,6 @@ fn profile_choice(name: &'static str, lang: Lang) -> Choice<'static> {
             "gaming" => lang.t(
                 "MangoHud, Gamescope and SuperTuxKart. Steam is optional and installed separately.",
                 "MangoHud, Gamescope и SuperTuxKart. Steam можно установить отдельно.",
-            ),
-            "rednix" => lang.t(
-                "Local diagnostics. Read logs with lnav and jq, inspect files with Exiv2 and watch processes with htop.",
-                "Локальная диагностика. Читайте журналы в lnav и jq, изучайте файлы в Exiv2 и следите за процессами в htop.",
             ),
             _ => "",
         };
@@ -249,21 +246,21 @@ impl Plan {
         let title = l.t(en, ru);
         match ui.step {
             0 => {
-                let langs = [Choice::from("English"), Choice::from("Русский")];
+                let langs = ["English", "Русский"].map(|label| Choice {
+                    label,
+                    detail: "",
+                    preview: "logo",
+                });
                 let intro = format!(
-                    "NixithOS {STABLE}\n{}",
-                    l.t(
-                        "Choose the installer language.",
-                        "Выберите язык установщика."
-                    )
+                    "NixithOS {STABLE}\nChoose the installer language.\nВыберите язык установщика."
                 );
                 let language = ui.menu(title, &intro, &langs, usize::from(l == Lang::Ru))??;
                 ui.lang = if language == 1 { Lang::Ru } else { Lang::En };
             }
             1 => {
                 let intro = l.t(
-                    "Review the target in Summary. Partitioning starts only after your final confirmation.\nF1 opens the NixithOS manual, and F2 opens a shell. Type exit to return.",
-                    "Проверьте выбранный диск на экране «Итог». Разметка начнётся после окончательного подтверждения.\nF1 открывает руководство NixithOS, F2 — консоль. Введите exit для возврата.");
+                    "Review the target in Summary. Partitioning starts only after your final confirmation.\nF3 enlarges screenshots. F1 opens the manual, and F2 opens a shell. Type exit to return.",
+                    "Проверьте выбранный диск на экране «Итог». Разметка начнётся после окончательного подтверждения.\nF3 увеличивает снимки. F1 открывает руководство, F2 открывает консоль. Введите exit для возврата.");
                 ui.menu(title, intro, &[l.t("Continue", "Продолжить").into()], 0)??;
             }
             2 => self.network.screen(ui, false, self.dry)??,
@@ -386,7 +383,17 @@ impl Plan {
                     .collect();
                 self.desktop = ui.menu(title, "", &items, self.desktop)??;
             }
-            10 => self.login = choose(ui, title, "", LOGINS, self.login)??,
+            10 => {
+                let mut options: Vec<_> = LOGINS.iter().map(|item| item.choice(l)).collect();
+                if DESKTOPS[self.desktop].id == "plasma" {
+                    for choice in &mut options {
+                        if choice.preview == "dm-sddm" {
+                            choice.preview = "dm-sddm-plasma";
+                        }
+                    }
+                }
+                self.login = ui.menu(title, "", &options, self.login)??;
+            }
             11 => self.shell = choose(ui, title, "", SHELLS, self.shell)??,
             12 => {
                 if self.efi {
@@ -408,7 +415,10 @@ impl Plan {
                             "The image booted in BIOS mode. NixithOS will use GRUB.",
                             "Образ загружен в режиме BIOS. NixithOS использует GRUB.",
                         ),
-                        &[Choice::from("GRUB")],
+                        &[Choice {
+                            preview: "boot-grub-bios",
+                            ..Choice::from("GRUB")
+                        }],
                         0,
                     )??;
                 }
@@ -592,7 +602,10 @@ impl Plan {
         let warning = if self.dry {
             l.t("Run the dry installation plan?", "Показать план установки?")
                 .to_owned()
-        } else if target.manual {
+        } else if matches!(target.layout, disk::Layout::Existing(_)) {
+            format!("{}\n{}", l.t("Format only the marked partitions and install? The EFI partition will be updated.",
+                    "Форматировать указанные разделы и установить систему? Файлы загрузчика на EFI будут обновлены."),target.description(l))
+        } else if matches!(target.layout, disk::Layout::Manual) {
             l.t(
                 "Install into the file systems mounted at /mnt?",
                 "Установить систему на файловые системы, смонтированные в /mnt?",
@@ -662,9 +675,15 @@ impl Plan {
         }
         let desktop = DESKTOPS[self.desktop].id;
         Ok(vec![
+            ("NI_MODE", target.layout.mode().into()),
+            ("NI_LAYOUT", target.layout.encode(target.disk.as_ref())?),
             (
-                "NI_MODE",
-                if target.manual { "manual" } else { "erase" }.into(),
+                "NI_DISK_BYTES",
+                target
+                    .disk
+                    .as_ref()
+                    .map(|d| d.size.to_string())
+                    .unwrap_or_default(),
             ),
             (
                 "NI_DISK",

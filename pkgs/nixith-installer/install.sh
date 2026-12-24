@@ -21,7 +21,9 @@
 set -euo pipefail
 
 : "${NI_USERSPACE:=glibc}"    # glibc + GNU | musl + BusyBox
-: "${NI_MODE:=erase}"        # erase | manual (the user mounted /mnt)
+: "${NI_MODE:=erase}"        # erase | split | existing | manual (pre-mounted /mnt)
+: "${NI_LAYOUT:=}"           # split: role:fs:MiB, existing: role:fs:partn:partuuid:bytes
+: "${NI_DISK_BYTES:=}"       # capacity seen by the UI before confirmation
 : "${NI_DISK:=}"             # /dev/sdX: erased, or the BIOS boot disk
 : "${NI_FS:=ext4}"           # ext4 | btrfs (with subvolumes and snapshots)
 : "${NI_ENCRYPT:=0}"         # 1: LUKS2 around the system partition
@@ -40,7 +42,7 @@ set -euo pipefail
 : "${NI_HOST:=nixith}"
 : "${NI_AUTOLOGIN:=0}"
 : "${NI_DESKTOP:=none}"      # iwc dwr gnome plasma hyprland niri | none
-: "${NI_DM:=ly}"             # ly | greetd | none
+: "${NI_DM:=ly}"             # ly | greetd | sddm | none
 : "${NI_SHELL:=bash}"        # bash zsh fish nushell
 : "${NI_LOADER:=systemd-boot}"  # systemd-boot limine grub refind (UEFI)
 : "${NI_KERNEL:=linuxPackages}"  # pkgs.<this>: linuxPackages_latest, _zen...
@@ -99,6 +101,14 @@ if [ -n "$NI_SECURITY_GROUPS" ]; then
 fi
 
 # (goes into configuration.nix as it is)
+case $NI_DM in
+    ly | greetd | sddm | none) ;;
+    *) fail "Unknown display manager: $NI_DM" ;;
+esac
+case $NI_DESKTOP in
+    iwc | iwc-caelestia | dwr | gnome | plasma | hyprland | niri | none) ;;
+    *) fail "Unknown desktop: $NI_DESKTOP" ;;
+esac
 case $NI_KERNEL in
     linuxPackages | linuxPackages_[a-z0-9_]*) ;;
     *) fail "NI_KERNEL: $NI_KERNEL is not a kernel of nixpkgs" ;;
@@ -127,7 +137,7 @@ case $NI_FS in
     *) fail "NI_FS: $NI_FS is not a file system the installer makes (ext4, btrfs)" ;;
 esac
 case $NI_FIRMWARE in efi | bios) ;; *) fail "invalid NI_FIRMWARE: $NI_FIRMWARE" ;; esac
-case $NI_MODE in erase | manual) ;; *) fail "invalid NI_MODE: $NI_MODE" ;; esac
+case $NI_MODE in erase | split | existing | manual) ;; *) fail "invalid NI_MODE: $NI_MODE" ;; esac
 case $NI_ENCRYPT in 0 | 1) ;; *) fail "invalid NI_ENCRYPT: $NI_ENCRYPT" ;; esac
 if [ "$NI_ENCRYPT" = 1 ]; then
     [ "$NI_MODE" = erase ] || fail "disk encryption is for a disk the installer erases and partitions itself"
@@ -291,9 +301,9 @@ EOF
 EOF
     if [ "$NI_CYRILLIC" = 1 ]; then
         cat << 'EOF'
-  # A console font with Cyrillic (set from the start, in the initrd).
-  console.font = "ter-v16n";
-  console.packages = [ pkgs.terminus_font ];
+  # Cyrillic and block drawing from the initrd onward.
+  console.font = "nixith-8x16";
+  console.packages = [ pkgs.nixithos.consoleFont pkgs.terminus_font ];
   console.earlySetup = true;
 
 EOF
@@ -313,7 +323,12 @@ EOF
 
 EOF
     fi
-    # swap in compressed memory: no partition or file to size
+    if [ -n "$swap_uuid" ]; then
+        cat << EOF
+  swapDevices = [ { device = "/dev/disk/by-uuid/$swap_uuid"; } ];
+
+EOF
+    fi
     cat << 'EOF'
   # Swap in compressed memory.
   zramSwap.enable = true;
@@ -324,6 +339,7 @@ EOF
         case $NI_DM in
             greetd) dmname="greetd (tuigreet)" ;;
             none) dmname="the console (no display manager)" ;;
+            sddm) dmname=SDDM ;;
             *) dmname=$NI_DM ;;
         esac
         cat << EOF
@@ -443,14 +459,24 @@ version() {
     printf '%s\n' "${v:0:5}"
 }
 
+# --- 1. the disk -------------------------------------------------------------
+
+swap_uuid=
+if [[ $NI_MODE == split || $NI_MODE == existing ]]; then
+    source "$(dirname "${BASH_SOURCE[0]}")/layout.sh"
+    layout_validate
+elif [[ -n $NI_LAYOUT ]]; then
+    fail "Unexpected partition plan"
+fi
+
 if [ "$NI_DRY" = 1 ]; then
     echo "== the plan"
 fi
 
-# --- 1. the disk -------------------------------------------------------------
-
 step 1 "Preparing the disk"
-if [ "$NI_MODE" = erase ]; then
+if [[ $NI_MODE == split || $NI_MODE == existing ]]; then
+    layout_prepare
+elif [ "$NI_MODE" = erase ]; then
     [ -b "$NI_DISK" ] || [ "$NI_DRY" = 1 ] || fail "$NI_DISK is not a disk"
     if [ "$NI_DRY" != 1 ]; then
         # nothing of the disk may stay mounted or in use

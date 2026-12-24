@@ -78,6 +78,7 @@ in
         };
         elogind = if config.services.elogind.enable then config.services.elogind.package else null;
         inherit (config.nixithos) init;
+        zramSwap = config.zramSwap.enable && !config.boot.isContainer;
         # The shim appears in each service's PATH. A change to the template
         # compiler alone must not change the environment of every service.
         instanceCompiler = "/run/current-system/s6-db/bin/unitc";

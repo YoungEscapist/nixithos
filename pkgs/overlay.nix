@@ -107,6 +107,7 @@ final: prev: {
     snapshots = self.callPackage ./snapshots { };
     # the installer in the console, and nixith-net
     installer = self.callPackage ./nixith-installer { };
+    consoleFont = self.callPackage ./nixith-console-font { };
   });
 
   # s6-linux-init-maker gives the catch-all log directory the setgid bit.  The

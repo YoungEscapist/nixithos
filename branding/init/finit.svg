@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560">
+  <title>Finit</title>
+  <!-- Vector version of Finit's doc/img/logo.png. Slightly brighter red for the console.
+       Source and MIT terms in README.md and LICENSE-finit. -->
+  <g transform="translate(211 155) scale(3.05)" fill="#f53148">
+    <path d="M4 79L12 36L29 21H83L79 40H60L62 31H37L31 36L28 50H77L75 60H26L23 79Z
+             M78 79L85 40H104L97 79ZM87 31L89 21H108L106 31Z
+             M104 79L114 21H168L180 36L172 79H153L160 36L156 31H132L123 79Z
+             M178 79L185 40H204L197 79ZM187 31L189 21H208L206 31Z
+             M207 65L218 2H237L234 21H253L251 31H232L226 65L230 70H245L243 79H219Z"/>
+  </g>
+</svg>

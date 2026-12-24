@@ -89,6 +89,16 @@ in
             failed = machine.succeed("systemctl list-units --failed --no-legend").strip()
             assert failed == "", f"failed units:\n{failed}"
 
+        if machine.name == "refind":
+            with subtest("rEFInd shows NixithOS generations and all three tool icons"):
+                machine.succeed("grep -F 'menuentry \"NixithOS ' /boot/EFI/refind/refind.conf")
+                machine.succeed(
+                    "grep -Fx 'default_selection \"NixithOS default profile Generation 1\"' "
+                    "/boot/EFI/refind/refind.conf"
+                )
+                for name in ("shutdown", "reset", "firmware"):
+                    machine.succeed(f"test -s /boot/EFI/refind/nixithos/icons/func_{name}.png")
+
         if machine.name == "sdboot":
             with subtest("sdboot: bootctl finds the loader and the entry of this generation"):
                 machine.succeed("test -e /boot/EFI/systemd/systemd-bootx64.efi")

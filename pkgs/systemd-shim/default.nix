@@ -51,6 +51,7 @@
   # linked into bin/, `systemd-analyze` hands that subcommand to the second.
   clientTools ? null,
   containerTool ? null,
+  zramSwap ? false,
 }:
 
 let
@@ -188,6 +189,27 @@ runCommand "systemd-shim"
     # tmpfiles.d and sysusers.d are implemented by sd-tools
     ln -s ${nixithos.sd-tools}/bin/sd-tmpfiles $out/bin/systemd-tmpfiles
     ln -s ${nixithos.sd-tools}/bin/sd-sysusers $out/bin/systemd-sysusers
+
+    # zram-generator calls this helper after allocating a compressed swap
+    # device. No other file system or device is supported by this shim.
+    ${lib.optionalString zramSwap ''
+      cat > $out/lib/systemd/systemd-makefs <<'EOF'
+      #!${bash}/bin/bash
+      set -eu
+      [[ $# == 2 && $1 == swap && $2 =~ ^/dev/zram[0-9]+$ && -b $2 && ! -L $2 ]] || exit 1
+      name=''${2##*/}
+      read -r major minor < <(${coreutils}/bin/stat -c '%t %T' -- "$2")
+      [[ $(<"/sys/block/$name/dev") == "$((16#$major)):$((16#$minor))" ]] || exit 1
+      # Preserve an existing swap signature, reject any other signature.
+      type=$(${lib.getExe' util-linux "wipefs"} --noheadings --output TYPE -- "$2")
+      case "$type" in
+        swap) exit 0 ;;
+        "") exec ${lib.getExe' util-linux "mkswap"} -- "$2" ;;
+        *) exit 1 ;;
+      esac
+      EOF
+      chmod +x $out/lib/systemd/systemd-makefs
+    ''}
 
     # udev is eudev
     ln -s ${eudev}/bin/udevadm $out/bin/udevadm

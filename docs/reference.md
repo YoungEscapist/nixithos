@@ -438,7 +438,7 @@ everything else that reads that file. A machine without a name is called
 is `nixith-system-…`, the ISO's live user is `nixith`, the commands are
 `nixith …`. Only `ID_LIKE=nixos` remains: it is not a name but information
 for programs ("behaves like NixOS"), which tells them the layout of the
-system. The mark is [branding/nixithos.png](../branding/nixithos.png), also drawn
+system. The mark is [branding/nixithos-symbolic.svg](../branding/nixithos-symbolic.svg), also drawn
 in characters in [branding/logo.txt](../branding/logo.txt):
 
 ```
@@ -446,6 +446,7 @@ in characters in [branding/logo.txt](../branding/logo.txt):
                         :
              _____      |      _____
                   \     |     /
+                   \    |    /
                     \   |   /
         ______       \     /       ______
               \        \ /        /
@@ -459,6 +460,7 @@ in characters in [branding/logo.txt](../branding/logo.txt):
         ______/        / \        \______
                      /     \
                     /   |   \
+                   /    |    \
              _____/     |     \_____
                         |
                         :
@@ -472,11 +474,20 @@ installed with `nixithos.branding.fastfetch.install = true;` (a build
 without optional dependencies) or any other way you like.
 `nixithos.branding.enable = false;` brings back the NixOS name.
 
+The fastfetch snowflake is an ASCII drawing 49 columns wide and 23 rows high.
+
 The mark also exists as pictures (`nixithos.branding.artwork`): the
 `nixithos` icon in `share/icons/hicolor` and `share/pixmaps` (referred to by
 `LOGO=nixithos` in os-release) and the backgrounds of the ISO's boot menu.
 
-Set `nixithos.bootSplash.enable = true;` to [animate the snowflake at boot](manual.md#boot-animation).
+Press **F3** on the boot loader page to enlarge a screenshot of the menu.
+GRUB has separate BIOS and UEFI screenshots. GRUB, Limine and rEFInd use
+the snowflake theme. The systemd-boot text menu uses the NixithOS name
+and automatic console mode selection. Set `nixithos.theme.enable = false;`
+to disable theming for boot loaders and display managers. Your own theme
+settings take precedence.
+
+The live ISO enables the snowflake by default. On an installed system set `nixithos.bootSplash.enable = true;` to [animate the snowflake at boot](manual.md#boot-animation).
 The animation runs in the scripted initrd without Plymouth.
 
 ## ISO: live system and installation
@@ -530,7 +541,7 @@ what the system will have:
 | step | choice | in the configuration |
 |---|---|---|
 | Desktop | IWC, IWC + Caelestia, DWR Rattle, GNOME, KDE Plasma, Hyprland, niri or no desktop | `nixithos.desktop.<name>.enable` |
-| Login | ly, greetd (tuigreet) or the console | `nixithos.desktop.displayManager` |
+| Login | ly, greetd (tuigreet), SDDM or the console | `nixithos.desktop.displayManager` |
 | Shell | Bash, Zsh, fish, Nushell | `users.users.<name>.shell` |
 | Bootloader | systemd-boot, Limine, GRUB, rEFInd | `boot.loader.*` |
 
@@ -541,15 +552,17 @@ started with `nixithos-iwc-session`. The installer writes the configuration to
 `/etc/nixith` and installs it with `nixith install`. The image carries the
 IWC and DWR Rattle packages. Other desktops need network access during installation.
 
-Several choices on these steps come with a screenshot of a real NixithOS
-([branding/screenshots](../branding/screenshots)): desktops with open windows,
-shells in a terminal, ly/greetd/console, boot loader menus. They were taken
-in QEMU (desktops and shells from a configuration like `configs.desktops`,
-menus by a test like `tests/bootloader.nix` with a long menu timeout); niri
-as a nested window filling the screen, since it does not draw by itself with
-software rendering. While the installation runs, the Rust installer displays tips about
-`nixith`, generations, services and logs, packages, desktops, shells);
-the arrow keys show the next one.
+For a graphical session picker, choose SDDM or set
+`nixithos.desktop.displayManager = "sddm";`. Selecting Plasma shows its
+Breeze variant in the login preview.
+
+The [menu previews](../branding/screenshots) come from QEMU. Desktops,
+shells and login screens were captured at 1600×1000. The niri capture
+uses a nested fullscreen Wayland session. On a Linux text console the
+installer uses `/dev/fb0` on its own active VT. It uses SIXEL in foot
+and a lower resolution colour preview in other terminals. **F3** enlarges
+a screenshot. Press **F3**, **Esc** or **Enter** to return to the menu.
+See [Disk layout](installer-disk.md) for partitioning options.
 
 The desktops were checked as a whole in QEMU
 (`nix-build -A configs.desktops.vm`, login `yarik`/`yarik`): ly on tty1;

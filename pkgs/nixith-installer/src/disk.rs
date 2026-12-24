@@ -1,3 +1,6 @@
+mod layout;
+pub use layout::Layout;
+
 use std::{collections::HashSet, fs, path::Path, process::Command};
 
 use serde_json::Value;
@@ -12,7 +15,7 @@ pub struct Disk {
     transport: String,
     serial: String,
     number: String,
-    size: u64,
+    pub size: u64,
 }
 
 impl Disk {
@@ -23,7 +26,11 @@ impl Disk {
         } else {
             format!("{:.1} TiB", gib / 1024.0)
         };
-        format!("{} · {size} · {}", self.path, self.model)
+        if self.model.is_empty() {
+            format!("{} · {size}", self.path)
+        } else {
+            format!("{} · {size} · {}", self.path, self.model)
+        }
     }
 
     fn detail(&self) -> String {
@@ -37,14 +44,14 @@ impl Disk {
 
 pub struct Target {
     pub disk: Option<Disk>,
-    pub manual: bool,
+    pub layout: Layout,
     pub btrfs: bool,
     pub key: Zeroizing<String>,
 }
 
 impl Target {
     pub fn description(&self, lang: Lang) -> String {
-        if self.manual {
+        if matches!(self.layout, Layout::Manual) {
             let mount = lang.t("Manual mounts at /mnt", "Ручное монтирование в /mnt");
             return self
                 .disk
@@ -52,6 +59,9 @@ impl Target {
                 .map_or_else(|| mount.into(), |d| format!("{mount} · GRUB: {}", d.path));
         }
         let disk = self.disk.as_ref().expect("automatic target has a disk");
+        if !matches!(self.layout, Layout::Whole) {
+            return self.layout.description(lang, disk);
+        }
         format!(
             "{} · {}{}",
             disk.label(),
@@ -66,10 +76,14 @@ impl Target {
         {
             return Err("The selected disk changed or is no longer available.".into());
         }
-        let root = self.manual && mountpoint("/mnt");
-        let esp = self.manual && efi && mountpoint("/mnt/boot");
+        if let Some(disk) = &self.disk {
+            self.layout.verify(disk)?;
+        }
+        let manual = matches!(self.layout, Layout::Manual);
+        let root = manual && mountpoint("/mnt");
+        let esp = manual && efi && mountpoint("/mnt/boot");
         if !crate::plan::valid_layout(
-            !self.manual,
+            !manual,
             efi,
             !self.key.is_empty(),
             self.disk.is_some(),
@@ -232,7 +246,7 @@ pub fn select(
     let l = ui.lang;
     let title = l.t("Disk", "Диск");
     loop {
-        let mut disks = match available() {
+        let mut disks = match if dry { Ok(Vec::new()) } else { available() } {
             Ok(disks) => disks,
             Err(error) => {
                 if !dry {
@@ -270,7 +284,7 @@ pub fn select(
         }
         let index = previous
             .and_then(|m| {
-                if m.manual {
+                if matches!(m.layout, Layout::Manual) {
                     Some(disks.len())
                 } else {
                     m.disk
@@ -288,8 +302,8 @@ pub fn select(
                 )
             } else {
                 l.t(
-                    "Choose a disk to erase or mount your own layout at /mnt.",
-                    "Выберите диск для очистки или смонтируйте свои разделы в /mnt.",
+                    "Choose a disk to plan partitions or use manual mounts at /mnt.",
+                    "Выберите диск для разметки или смонтируйте разделы вручную в /mnt.",
                 )
             },
             &items,
@@ -302,56 +316,79 @@ pub fn select(
             if musl {
                 return Ok(Ok(Target {
                     disk: Some(disk.clone()),
-                    manual: false,
+                    layout: Layout::Whole,
                     btrfs: false,
                     key: Zeroizing::new(String::new()),
                 }));
             }
-            let filesystems = [
-                Choice {
-                    label: "ext4",
-                    detail: l.t(
-                        "Standard Linux file system.",
-                        "Стандартная файловая система Linux.",
-                    ),
-                    preview: "",
-                },
-                Choice {
-                    label: "btrfs",
-                    detail: l.t(
-                        "Compression, subvolumes and snapshots.",
-                        "Сжатие, подтома и снимки.",
-                    ),
-                    preview: "",
-                },
-            ];
-            let result = ui.menu(
-                l.t("File system", "Файловая система"),
-                "",
-                &filesystems,
-                usize::from(previous.is_some_and(|target| target.btrfs)),
-            )?;
-            let btrfs = match result {
-                Ok(i) => i == 1,
-                Err(Nav::Back) => continue,
-                Err(nav) => return Ok(Err(nav)),
-            };
-            let key = if efi {
-                let key = encryption(ui, previous.map_or("", |target| &target.key))?;
-                match key {
-                    Ok(key) => key,
+            let previous = previous.filter(|target| target.disk.as_ref() == Some(disk));
+            loop {
+                let layout = match layout::choose(
+                    ui,
+                    disk,
+                    efi,
+                    dry,
+                    previous.map(|target| &target.layout),
+                )? {
+                    Ok(value) => value,
+                    Err(Nav::Back) => break,
+                    Err(nav) => return Ok(Err(nav)),
+                };
+                if !matches!(layout, Layout::Whole) {
+                    return Ok(Ok(Target {
+                        disk: Some(disk.clone()),
+                        layout,
+                        btrfs: false,
+                        key: Zeroizing::new(String::new()),
+                    }));
+                }
+                let filesystems = [
+                    Choice {
+                        label: "ext4",
+                        detail: l.t(
+                            "Standard Linux file system.",
+                            "Стандартная файловая система Linux.",
+                        ),
+                        preview: "",
+                    },
+                    Choice {
+                        label: "btrfs",
+                        detail: l.t(
+                            "Compression, subvolumes and snapshots.",
+                            "Сжатие, подтома и снимки.",
+                        ),
+                        preview: "",
+                    },
+                ];
+                let result = ui.menu(
+                    l.t("File system", "Файловая система"),
+                    "",
+                    &filesystems,
+                    usize::from(previous.is_some_and(|target| target.btrfs)),
+                )?;
+                let btrfs = match result {
+                    Ok(i) => i == 1,
                     Err(Nav::Back) => continue,
                     Err(nav) => return Ok(Err(nav)),
-                }
-            } else {
-                Zeroizing::new(String::new())
-            };
-            return Ok(Ok(Target {
-                disk: Some(disk.clone()),
-                manual: false,
-                btrfs,
-                key,
-            }));
+                };
+                let key = if efi {
+                    let key = encryption(ui, previous.map_or("", |target| &target.key))?;
+                    match key {
+                        Ok(key) => key,
+                        Err(Nav::Back) => continue,
+                        Err(nav) => return Ok(Err(nav)),
+                    }
+                } else {
+                    Zeroizing::new(String::new())
+                };
+                return Ok(Ok(Target {
+                    disk: Some(disk.clone()),
+                    layout: Layout::Whole,
+                    btrfs,
+                    key,
+                }));
+            }
+            continue;
         }
         let manual = [
             Choice::from(l.t("Open a shell", "Открыть консоль")),
@@ -394,7 +431,7 @@ pub fn select(
                     };
                     return Ok(Ok(Target {
                         disk,
-                        manual: true,
+                        layout: Layout::Manual,
                         btrfs: false,
                         key: Zeroizing::new(String::new()),
                     }));

@@ -3,7 +3,7 @@
 # The name is NixOS's own setting (system.nixos.distroName/distroId), so it is
 # what /etc/os-release, the boot menu, the greeting of the consoles and every
 # tool that reads those say; ID_LIKE stays "nixos".  The mark is
-# ../branding/nixithos.png, drawn in characters in ../branding/logo.txt, and
+# ../branding/nixithos-symbolic.svg, drawn in characters in ../branding/logo.txt, and
 # that is what fastfetch shows: its configuration for the whole system names
 # the drawing (with colour markers, ../branding/logo-fastfetch.txt) as the
 # logo.  A user's own ~/.config/fastfetch/config.jsonc still comes first.
@@ -22,29 +22,29 @@ let
   artwork =
     pkgs.runCommand "nixithos-artwork"
       {
-        nativeBuildInputs = [ pkgs.buildPackages.imagemagick ];
+        nativeBuildInputs = [ pkgs.buildPackages.imagemagick pkgs.buildPackages.librsvg ];
         font = "${pkgs.dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf";
       }
       ''
-        # the mark alone, square, out of the 1536x1024 picture
-        # (the picture's black is not quite black: compression noise, which a
-        # dimmed copy behind GRUB's menu showed in colour; levelled away)
-        magick ${../branding/nixithos.png} -crop 680x680+428+154 +repage \
-          -colorspace Gray -level 35%,75% -type Grayscale logo.png
+        # Share the vector mark with Caelestia and the installer.
+        rsvg-convert -b black -w 1024 -h 1024 ${../branding/nixithos-symbolic.svg} -o logo.png
+        install -Dm644 ${../branding/nixithos-symbolic.svg} "$out/share/icons/hicolor/scalable/apps/nixithos.svg"
         for size in 16 24 32 48 64 128 256 512; do
           mkdir -p $out/share/icons/hicolor/''${size}x''${size}/apps
           magick logo.png -resize ''${size}x''${size} $out/share/icons/hicolor/''${size}x''${size}/apps/nixithos.png
         done
         mkdir -p $out/share/pixmaps $out/share/nixithos
         cp $out/share/icons/hicolor/256x256/apps/nixithos.png $out/share/pixmaps/nixithos.png
+        # Firmware menus need 8-bit RGB. In particular, GRUB misreads the
+        # antialiasing on the edges of a 16-bit snowflake.
         # BIOS boot menu (syslinux, 800x600): the mark and the name above the menu
         magick -size 800x600 xc:black \( logo.png -resize 230x230 \) -gravity north -geometry +0+28 -composite \
           -font "$font" -pointsize 30 -fill white -gravity north -annotate +0+268 NixithOS \
-          -type TrueColor -define png:color-type=2 $out/share/nixithos/splash-bios.png
+          PNG24:$out/share/nixithos/splash-bios.png
         # UEFI boot menu (GRUB): the mark dimmed behind the menu
         magick -size 1920x1080 xc:black \( logo.png -resize 760x760 -evaluate multiply 0.35 \) -gravity center -composite \
           -font "$font" -pointsize 44 -fill '#9a9a9a' -gravity south -annotate +0+70 NixithOS \
-          -type TrueColor -define png:color-type=2 $out/share/nixithos/splash-efi.png
+          PNG24:$out/share/nixithos/splash-efi.png
       '';
 
   fastfetchConfig = {
@@ -177,11 +177,11 @@ in
     environment.etc = {
       "nixithos/logo.txt".source = ../branding/logo.txt;
       "nixithos/logo-fastfetch.txt".source = ../branding/logo-fastfetch.txt;
-      "nixithos/nixithos.png".source = ../branding/nixithos.png;
+      "nixithos/nixithos.png".source = "${artwork}/share/icons/hicolor/512x512/apps/nixithos.png";
       "xdg/fastfetch/config.jsonc".text = builtins.toJSON fastfetchConfig;
     };
 
-    environment.systemPackages = [ artwork ] ++ lib.optional cfg.fastfetch.install pkgs.fastfetch.minimal;
+    environment.systemPackages = [ artwork ] ++ lib.optional cfg.fastfetch.install pkgs.fastfetch-unwrapped;
     nixithos.branding.artwork = artwork;
     # (so that the icon os-release names is found without a desktop's icon
     # themes as well: <data dir>/pixmaps/nixithos.png)

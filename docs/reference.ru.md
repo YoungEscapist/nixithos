@@ -430,7 +430,7 @@ OpenVPN в initrd. Сам образ собирается только из ст
 пользователь ISO — `nixith`, команды — `nixith …`. Осталось только
 `ID_LIKE=nixos`: это не имя, а сведения для программ («ведёт себя как NixOS»),
 по ним они узнают раскладку системы. Знак —
-[branding/nixithos.png](../branding/nixithos.png), он же символами в
+[branding/nixithos-symbolic.svg](../branding/nixithos-symbolic.svg), он же символами в
 [branding/logo.txt](../branding/logo.txt):
 
 ```
@@ -438,6 +438,7 @@ OpenVPN в initrd. Сам образ собирается только из ст
                         :
              _____      |      _____
                   \     |     /
+                   \    |    /
                     \   |   /
         ______       \     /       ______
               \        \ /        /
@@ -451,6 +452,7 @@ OpenVPN в initrd. Сам образ собирается только из ст
         ______/        / \        \______
                      /     \
                     /   |   \
+                   /    |    \
              _____/     |     \_____
                         |
                         :
@@ -464,11 +466,20 @@ OpenVPN в initrd. Сам образ собирается только из ст
 необязательных зависимостей) или как угодно иначе. `nixithos.branding.enable =
 false;` возвращает имя NixOS.
 
+Для fastfetch используется символьная снежинка шириной 49 столбцов и высотой 23 строки.
+
 Знак есть и картинками (`nixithos.branding.artwork`): значок `nixithos` в
 `share/icons/hicolor` и `share/pixmaps` (на него ссылается `LOGO=nixithos` в
 os-release) и фоны меню загрузки ISO.
 
-Чтобы включить [анимацию снежинки при загрузке](ru/manual.md#снежинка-при-загрузке),
+На экране выбора загрузчика нажмите **F3**, чтобы развернуть снимок меню.
+Для GRUB есть отдельные снимки в режимах BIOS и UEFI. GRUB, Limine и rEFInd
+используют тему со снежинкой. В systemd-boot остаётся текстовое меню
+с названием NixithOS и автоматическим выбором режима консоли.
+Параметр `nixithos.theme.enable = false;` отключает оформление загрузчиков
+и менеджеров входа. Свои настройки темы имеют приоритет.
+
+На live-образе снежинка включена по умолчанию. Чтобы включить на установленной системе [анимацию снежинки при загрузке](ru/manual.md#снежинка-при-загрузке),
 задайте `nixithos.bootSplash.enable = true;`. Заставка работает в скриптовом
 initrd без Plymouth.
 
@@ -523,7 +534,7 @@ systemd-boot, загрузка установленной системы.
 | шаг | выбор | в конфигурации |
 |---|---|---|
 | Desktop | IWC, IWC + Caelestia, DWR Rattle, GNOME, KDE Plasma, Hyprland, niri или без стола | `nixithos.desktop.<имя>.enable` |
-| Login | ly, greetd (tuigreet) или консоль | `nixithos.desktop.displayManager` |
+| Login | ly, greetd (tuigreet), SDDM или консоль | `nixithos.desktop.displayManager` |
 | Shell | Bash, Zsh, fish, Nushell | `users.users.<имя>.shell` |
 | Bootloader | systemd-boot, Limine, GRUB, rEFInd | `boot.loader.*` |
 
@@ -534,14 +545,17 @@ DWR Rattle стартует при входе на tty1, IWC можно запу
 ставит через `nixith install`. Пакеты IWC и DWR Rattle входят в образ.
 Для остальных столов при установке нужна сеть.
 
-Для некоторых вариантов на этих шагах есть снимки настоящей NixithOS
-([branding/screenshots](../branding/screenshots)): столы с открытыми окнами,
-оболочки в терминале, ly/greetd/консоль, меню загрузчиков. Сняты в QEMU
-(столы и оболочки — с конфигурации вроде `configs.desktops`, меню — тестом
-вроде `tests/bootloader.nix` с долгой паузой меню); niri — вложенным окном во
-весь экран, раз на программном рендере он сам не рисует. Пока идёт
-установка, Rust-установщик показывает советы о `nixith`, поколениях,
-службах, журналах, пакетах, столах и оболочках. Советы листаются стрелками.
+Для графического входа выберите SDDM или укажите
+`nixithos.desktop.displayManager = "sddm";`. При установке Plasma
+установщик покажет вариант SDDM с темой Breeze.
+
+[Снимки меню](../branding/screenshots) сделаны в QEMU. Рабочие столы,
+оболочки и экраны входа сняты в разрешении 1600×1000. Для niri использован
+вложенный полноэкранный сеанс Wayland. На активной виртуальной консоли
+Linux установщик выводит изображения через `/dev/fb0`, в foot использует
+SIXEL. В остальных терминалах доступен упрощённый цветной просмотр.
+**F3** разворачивает снимок, **F3**, **Esc** или **Enter** возвращают
+к списку. Подробности разметки есть в [руководстве](ru/installer-disk.md).
 
 Столы целиком проверены в QEMU (`nix-build -A configs.desktops.vm`, вход
 `yarik`/`yarik`): ly на tty1; GNOME, Plasma (Wayland) и Hyprland

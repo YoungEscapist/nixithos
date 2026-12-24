@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="512" height="512" viewBox="-256 -256 512 512">
+  <title>ninit</title>
+  <defs>
+    <linearGradient id="ice" gradientUnits="userSpaceOnUse" x1="-140" y1="-210" x2="165" y2="200">
+      <stop stop-color="#d5fbff"/>
+      <stop offset=".48" stop-color="#87ebe8"/>
+      <stop offset="1" stop-color="#68acff"/>
+    </linearGradient>
+    <g id="arm">
+      <path d="M0 -82V-225 M-57 -166L0 -110L57 -166 M-31 -192L0 -161L31 -192"/>
+      <circle cy="-226" r="12" stroke="none" fill="#e1feff"/>
+    </g>
+  </defs>
+  <g fill="none" stroke="url(#ice)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#a8f3fa">
+      <use xlink:href="#arm"/>
+      <use xlink:href="#arm" stroke="#93eaf3" transform="rotate(60)"/>
+      <use xlink:href="#arm" stroke="#78cbff" transform="rotate(120)"/>
+      <use xlink:href="#arm" stroke="#6fb9ff" transform="rotate(180)"/>
+      <use xlink:href="#arm" stroke="#82dbff" transform="rotate(240)"/>
+      <use xlink:href="#arm" stroke="#b4f7ff" transform="rotate(300)"/>
+    </g>
+    <path d="M0 -82L71 -41V41L0 82L-71 41V-41Z"/>
+    <path stroke="#ecffff" stroke-width="20" d="M-25 29V-30M-25 2C-25 -35 25 -38 25 -3V29"/>
+  </g>
+</svg>
