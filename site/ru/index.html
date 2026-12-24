@@ -141,7 +141,7 @@
     <section id="install">
       <div class="sec-head">
         <h2>Установщик</h2>
-        <p>В обоих образах от 21 декабря для x86-64 с UEFI можно выбрать окружение сразу после настройки сети.</p>
+        <p>В обоих образах для x86-64 с UEFI можно выбрать окружение после настройки сети. В режиме BIOS доступен вариант glibc + GNU.</p>
       </div>
       <div class="split">
         <div>
@@ -154,20 +154,24 @@
           <p class="resources"><a href="https://github.com/YoungEscapist/nixithos/blob/main/docs/ru/manual.md#выбор-окружения">Условия установки</a></p>
         </div>
       </div>
-      <p class="note">Оба образа используют один установщик на русском и английском языках. Для glibc + GNU выбери профиль developer с инструментами разработки, gaming с играми или пропусти этот шаг. Автоматическая разметка сотрёт выбранный диск после подтверждения.</p>
+      <p class="note">Нажми <kbd>F3</kbd>, чтобы увеличить снимок или логотип. В установщике glibc + GNU можно выбрать профиль «кибербезопасность», developer или gaming. На UEFI можно назначить существующие разделы GPT и сохранить <code>/home</code>. Автоматическая разметка и ввод размеров вручную стирают весь диск после подтверждения. <a href="https://github.com/YoungEscapist/nixithos/blob/main/docs/ru/installer-disk.md">Руководство по разметке диска</a></p>
       <div class="shots">
         <figure>
           <a id="screenshot" href="../img/live.webp"><img src="../img/live.webp" width="1280" height="800" loading="lazy" alt="IWC + Caelestia"></a>
         </figure>
         <div class="gallery">
           <a href="../img/live.webp" aria-current="true">IWC + Caelestia</a>
-          <a href="../img/iwc.webp" aria-current="false">Рабочий стол live</a>
+          <a href="../img/iwc.webp" aria-current="false">Панель</a>
           <a href="../img/welcome.webp" aria-current="false">Приветствие</a>
-          <a href="../img/tui-channel.webp" aria-current="false">Канал обновлений</a>
-          <a href="../img/tui-desktop.webp" aria-current="false">Рабочий стол</a>
-          <a href="../img/tui-kernel.webp" aria-current="false">Ядро</a>
-          <a href="../img/tui-init.webp" aria-current="false">Система инициализации</a>
-          <a href="../img/tui-profile.webp" aria-current="false">Профиль пакетов</a>
+          <a href="../img/ru/tui-channel.webp" aria-current="false">Канал</a>
+          <a href="../img/ru/tui-desktop.webp" aria-current="false">Рабочий стол</a>
+          <a href="../img/ru/tui-sddm.webp" aria-current="false">Вход с SDDM</a>
+          <a href="../img/ru/tui-grub.webp" aria-current="false">Загрузчик</a>
+          <a href="../img/ru/tui-kernel.webp" aria-current="false">Ядро</a>
+          <a href="../img/ru/tui-init.webp" aria-current="false">Выбор init</a>
+          <a href="../img/ru/tui-profile.webp" aria-current="false">Профиль</a>
+          <a href="../img/ru/tui-custom.webp" aria-current="false">Разделы</a>
+          <a href="../img/ru/tui-assigned.webp" aria-current="false">Разметка GPT</a>
           <a class="tour" href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261220/nixithos-tour.mp4">Обзор от 20 декабря · MP4</a>
         </div>
       </div>
@@ -189,6 +193,7 @@
           <ul>
             <li>ly</li>
             <li>greetd <span>tuigreet</span></li>
+            <li>SDDM <span>Wayland</span></li>
             <li>консоль</li>
           </ul>
         </div>
@@ -240,19 +245,19 @@
     <section id="download">
       <div class="sec-head">
         <h2>Скачать NixithOS</h2>
-        <p>Выпуск 26.11-20261222. В установщике видны версии ядер и рабочих столов. Для Linux 7.4 может потребоваться долгая сборка из исходников. Оба образа поддерживают UEFI и BIOS. Для musl загрузи образ в режиме UEFI. В полной установке доступны 26.11 stable и 27.05 unstable. Для второго канала нужен интернет.</p>
+        <p>Выпуск 26.11-20261225. Оба образа поддерживают UEFI и BIOS и показывают снежинку при загрузке. Для musl выбери UEFI. В полной установке доступны 26.11 stable и 27.05 unstable. Для второго канала и недостающих пакетов нужен интернет. Сборка Linux 7.4 из исходников может занять много времени.</p>
       </div>
       <div class="edition">
         <div><h3>Консольный образ</h3><p>Сразу открывает установщик</p></div>
-        <a class="btn primary" href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261222/nixithos-26.11-x86_64-linux.iso">Скачать ISO · 1,55 ГиБ</a>
+        <a class="btn primary" href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261225/nixithos-26.11-x86_64-linux.iso">Скачать ISO · 1,55 ГиБ</a>
       </div>
       <div class="edition">
         <div><h3>IWC + Caelestia</h3><p>Экспериментальный рабочий стол · прямая загрузка</p></div>
-        <a class="btn primary" href="https://download.nixithos.org/nixithos/26.11-20261222/nixithos-graphical-26.11-x86_64-linux.iso">Скачать ISO · 2,16 ГиБ</a>
+        <a class="btn primary" href="https://download.nixithos.org/nixithos/26.11-20261225/nixithos-graphical-26.11-x86_64-linux.iso">Скачать ISO · 2,16 ГиБ</a>
       </div>
       <details>
         <summary>Графический ISO с GitHub по частям</summary>
-        <p>Если зеркало недоступно, скачай <a href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261222/nixithos-graphical-26.11-x86_64-linux.iso.part00">part00</a> и <a href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261222/nixithos-graphical-26.11-x86_64-linux.iso.part01">part01</a> в один каталог. Объедини их в указанном порядке и проверь SHA-256 готового ISO.</p>
+        <p>Если зеркало недоступно, скачай <a href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261225/nixithos-graphical-26.11-x86_64-linux.iso.part00">part00</a> и <a href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261225/nixithos-graphical-26.11-x86_64-linux.iso.part01">part01</a> в один каталог. Объедини их в указанном порядке и проверь SHA-256 готового ISO.</p>
         <pre class="term">cat nixithos-graphical-26.11-x86_64-linux.iso.part00 nixithos-graphical-26.11-x86_64-linux.iso.part01 &gt; nixithos-graphical-26.11-x86_64-linux.iso</pre>
       </details>
       <details>
@@ -260,8 +265,8 @@
         <p>Сохрани образ и SHA256SUMS в отдельный каталог. В Linux выполни в нём команду ниже. Рядом с именем ISO должна появиться отметка OK.</p>
         <pre class="term">sha256sum --ignore-missing -c SHA256SUMS</pre>
         <dl class="checksums">
-          <dt>Консольный ISO</dt><dd><code>4232fc51924ec7f487bf59eeec638487a2bf3ea998151b313c1be9f90c1b2bf3</code></dd>
-          <dt>Графический ISO</dt><dd><code>cfd755697819e4a69743273dd16927d648bd0b29a9ab54d81e3569920b53a312</code></dd>
+          <dt>Консольный ISO</dt><dd><code>c307062ab59c07caa7e387b0eaba81f37505eadc41d7eba5eed3080fffb14b81</code></dd>
+          <dt>Графический ISO</dt><dd><code>c77bf49c81446f115634ba04cc1d8e2f14b78323862cddd94130d69979c41c52</code></dd>
         </dl>
       </details>
       <details>
@@ -270,7 +275,7 @@
         <pre class="term">nix-build -A iso
 qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 5G -vga virtio -nic none -boot d -cdrom result/iso/*.iso</pre>
       </details>
-      <p class="resources"><a href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261222/SHA256SUMS">SHA256SUMS</a><a href="https://github.com/YoungEscapist/nixithos/releases/tag/26.11-20261222">О релизе</a><a href="https://github.com/YoungEscapist/nixithos/releases">Все релизы</a></p>
+      <p class="resources"><a href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261225/SHA256SUMS">SHA256SUMS</a><a href="https://github.com/YoungEscapist/nixithos/releases/tag/26.11-20261225">О релизе</a><a href="https://github.com/YoungEscapist/nixithos/releases">Все релизы</a></p>
     </section>
     <section id="tests">
       <div class="sec-head">

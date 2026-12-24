@@ -1,10 +1,10 @@
 # Compatibility and test coverage
 
-The [December 22 release checks](https://github.com/YoungEscapist/nixithos/actions/runs/51115811951) tested commit [5672019](https://github.com/YoungEscapist/nixithos/commit/567201963d25442a4655b27b667f8eee4b81fb48) on x86_64 Linux with QEMU and KVM. [Current jobs](https://github.com/YoungEscapist/nixithos/actions/workflows/boot.yml) may cover newer code.
+The [26.11-20261225 release checks](https://github.com/YoungEscapist/nixithos/actions/runs/51683796522) tested commit [871ff1e](https://github.com/YoungEscapist/nixithos/commit/871ff1e4e36be1c3aefd7c729f1f3974c309c7be) on x86_64 Linux with QEMU and KVM. [Current jobs](https://github.com/YoungEscapist/nixithos/actions/workflows/boot.yml) may cover newer code.
 
-| Check | [26.11 stable](https://github.com/YoungEscapist/nixithos/actions/runs/51115811951/job/157847973707) | [27.05 unstable](https://github.com/YoungEscapist/nixithos/actions/runs/51115811951/job/157847972421) | Local attribute on stable |
+| Check | [26.11 stable](https://github.com/YoungEscapist/nixithos/actions/runs/51683796522/job/159765343505) | [27.05 unstable](https://github.com/YoungEscapist/nixithos/actions/runs/51683796522/job/159765343867) | Local attribute on stable |
 | --- | --- | --- | --- |
-| Installer, encrypted dry run | Pass | Pass | `tests.installer-ui` |
+| Installer, profiles, SDDM, BIOS and UEFI disk plans | Pass | Pass | `tests.installer-ui` |
 | s6 | Pass | Pass | `tests.boot` |
 | dinit | Pass | Pass | `dinit.boot` |
 | runit | Pass | Pass | `runit.boot` |
@@ -18,23 +18,31 @@ Run `nix-build -A tests.boot` or prepend `unstable.` to the attribute for the ot
 
 | Feature | Scope |
 | --- | --- |
-| Console and IWC + Caelestia | Both [26.11-20261222 images](https://github.com/YoungEscapist/nixithos/releases/tag/26.11-20261222) reached the installer in BIOS-mode KVM with virtio graphics. The console ISO also booted with UEFI. The graphical session opened the Caelestia dashboard and a terminal. |
-| glibc + GNU with ninit | The console ISO installed 26.11 stable with networking, UEFI, ext4 and systemd-boot on a blank virtual disk. After rebooting without the ISO, a user logged in on tty1. PID 1 was `ninit`, the kernel was 6.18.70 and `systemctl --failed` listed no failed units. |
-| musl + BusyBox | The console ISO installed the minimal system onto a fresh UEFI virtual disk without networking. It reached the login prompt with the ISO removed. |
-| rEFInd | 26.11 on UEFI only. GRUB is the BIOS option. |
+| [Console and graphical ISOs](https://github.com/YoungEscapist/nixithos/releases/tag/26.11-20261225) | Both booted to the installer under BIOS and UEFI in QEMU with virtio graphics. On the IWC + Caelestia desktop, the welcome terminal, dashboard and installer opened. |
+| Screenshots and logos | `tests.installer-previews` checked console rendering, F3 and the Fastfetch logo in the F2 shell. The live desktop showed the same assets in foot. The niri preview was taken in a nested session inside IWC. |
+| Partition editor | `tests.installer-disk` created a new GPT and tested reuse on disposable drives. Markers survived on EFI, home and a skipped partition. The installer rejected stale or mounted partitions. [Disk layout guide](installer-disk.md) |
+| Swap | `tests.installer-swap` checked two zram devices. A separate installed VM used both disk swap and zram. |
+| Boot loaders | On 26.11, `tests.bootloader` installed, reinstalled and rebooted GRUB under BIOS and UEFI, plus Limine, systemd-boot and rEFInd under UEFI. All four UEFI options also reached SDDM in the desktop VM. |
+| Updates | Using a local release feed, `nixith update --check` from 26.11-20261222 found the new revision. The same check on 26.11-20261225 kept the bundled tree. Both stable and unstable pins were tested. |
 | LUKS2 | Automatic encryption on UEFI with ext4 or btrfs. Partitioning can erase the target disk. |
 | Profiles | Optional Nix modules. Packages missing from the image need a cache or a local build. |
 | Hardware | This run covers virtual machines. GPU acceleration, suspend, Wi-Fi hardware and installation on physical disks require additional testing. |
+
+At 800×600 some long Fastfetch fields wrap. The Wayland greeter can show `zz` in the keyboard indicator. The English layout worked for login in the test VM.
+
+The [26.11-20261222 release](https://github.com/YoungEscapist/nixithos/releases/tag/26.11-20261222) also covered full installs of glibc + GNU with ninit and musl + BusyBox with dinit. Those results refer to the earlier ISOs.
 
 Use [the hardware thread](https://github.com/YoungEscapist/nixithos/discussions/3) for results. The [detailed support list](status.md) distinguishes historical checks and unsupported unit features.
 
 ## Что именно проверено
 
-На коммите релиза 26.11-20261222 все шесть систем инициализации загрузились на обоих каналах. Установщик отдельно проверялся в псевдотерминале с имитацией диска. Обе live-системы загрузились в KVM в режиме BIOS до экрана установщика. В графической сессии открылись панель Caelestia и терминал.
+В выпуске 26.11-20261225 все шесть систем инициализации загрузились на обоих каналах. В GitHub Actions установщик прошёл проверку в псевдотерминале с имитацией диска.
 
-Консольный ISO также проверили в режиме UEFI с двумя чистыми виртуальными дисками. После установки образ отключали.
+* Оба ISO дошли до установщика в QEMU с BIOS и UEFI. Проверили полноэкранный просмотр по F3 и Fastfetch в консоли по F2. Для снимка niri запустили вложенный сеанс внутри IWC.
+* На временных дисках создали GPT и назначили существующие разделы. После разметки сохранились контрольные файлы в EFI, на отдельном разделе `/home` и на пропущенном разделе. Проверили отказ при изменении разметки или занятом разделе. [Руководство по разметке](ru/installer-disk.md)
+* Проверили переустановку и повторную загрузку через GRUB с BIOS и UEFI, а также через Limine, systemd-boot и rEFInd с UEFI. Все четыре варианта UEFI дошли до SDDM. Вошли в IWC и проверили подкачку на диске и в zram.
+* На локальной копии репозитория `nixith update --check` из выпуска 26.11-20261222 обнаружил новую версию. Повторная проверка из 26.11-20261225 показала, что обновление не требуется.
 
-* **glibc + GNU**. Установили 26.11 stable с сетью, ninit, ext4 и systemd-boot. Удалось войти на tty1. Ядро 6.18.70, PID 1 — `ninit`, список `systemctl --failed` пуст.
-* **musl + BusyBox**. Без сети установили минимальную систему с dinit и Limine. После загрузки появилось приглашение входа.
+При разрешении 800×600 длинные строки Fastfetch могут переноситься. В сеансе Wayland индикатор раскладки SDDM может показывать `zz`. В тестовой ВМ пароль вводился в английской раскладке.
 
-Для установки 27.05 нужна сеть. Проверки в виртуальной машине не охватывают физическое оборудование. [Результаты на реальных устройствах](https://github.com/YoungEscapist/nixithos/discussions/3).
+Для канала 27.05 нужна сеть. Проверки в виртуальной машине не охватывают физическое оборудование. [Результаты на реальных устройствах](https://github.com/YoungEscapist/nixithos/discussions/3).
