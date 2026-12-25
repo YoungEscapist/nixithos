@@ -215,8 +215,7 @@ let
   native = variant pkgs;
   inherit (native) cleanPkgs libsystemdShim;
 
-  # Both checks need only the paths. The plain reference graph avoids
-  # materialising the NAR metadata for every path in the structured export.
+  # The final check only needs paths. Avoid materialising all NAR metadata.
   withClosure = root: attrs: attrs // {
     exportReferencesGraph = [ "graph" root ];
     preferLocalBuild = true;
@@ -239,10 +238,30 @@ let
   # Every symbol a program imports from libsystemd or libudev has to exist in
   # what takes their place: such programs are linked with immediate binding
   # and would not even start otherwise.  The text is empty if all is well.
-  symbolCheck =
-    unreplaced:
-    pkgs.runCommand "systemd-library-replacement-check"
-      (withClosure unreplaced {
+  # A package-only rebuild changes the generated units and profiles, but
+  # seldom most libraries. Group immutable store paths, not whole closures,
+  # so a changed path invalidates its own group only. The version heuristic
+  # only decides which cache entry to use. No path is exempt from the scan.
+  graph = pkgs.callPackage ../pkgs/reference-graph.nix { };
+  symbolGroup = path:
+    let
+      name = builtins.substring 33 (-1) (baseNameOf path);
+      version = (builtins.parseDrvName name).version;
+    in
+    # The unversioned nixpkgs and locale trees can have over 100k files.
+    if lib.elem name [ "source" "nixithos" "system-locales" ] then
+      "trees"
+    else if lib.hasPrefix "nixith-system-" name || version == "" then
+      "generated"
+    else
+      "packages-" + builtins.substring 0 1 (builtins.hashString "sha256" path);
+  scanGroup = name: paths:
+    pkgs.runCommandLocal "systemd-library-replacement-check-${name}"
+      {
+        # The graph was built from the original closure, so these paths are
+        # already allowed even in pure evaluation (as in replaceDependencies).
+        roots = lib.concatMapStrings (p: builtins.appendContext p { ${p}.path = true; } + "\n") paths;
+        passAsFile = [ "roots" ];
         nativeBuildInputs = [
           pkgs.buildPackages.binutils-unwrapped
           pkgs.buildPackages.findutils
@@ -252,9 +271,8 @@ let
         elogindLib = "${lib.getLib cleanPkgs.elogind}/lib/libelogind.so.0";
         shimLib = "${libsystemdShim}/lib/libsystemd.so.0";
         eudevLib = "${cleanPkgs.eudev}/lib/libudev.so.1";
-      })
+      }
       ''
-        ${readClosure}
         { nm -D --defined-only --with-symbol-versions "$elogindLib"
           nm -D --defined-only --with-symbol-versions "$shimLib"; } \
           | awk 'NF == 3 { sub(/@@/, "@", $3); print $3; sub(/@.*/, "", $3); print $3 }' | sort -u > have-sd
@@ -282,25 +300,33 @@ let
         # Store paths have no newlines. Below the roots arbitrary filenames
         # are allowed, so keep NUL delimiters through the entire pipeline.
         set -o pipefail
-        tr '\n' '\0' < store-paths |
+        tr '\n' '\0' < "$rootsPath" |
           find -files0-from - -type f \( -perm -u+x -o -name '*.so*' \) -print0 |
           xargs -0 -r -n 128 -P 8 bash -c '
           set -eo pipefail
           sh ${../pkgs/filter-libraries.sh} "$@" | xargs -0 -r bash scan
-        ' scan-batch > problems
-
-        if [ -s problems ]; then
-          {
-            echo "These programs need symbols that elogind's libsystemd and eudev's libudev do not provide:"
-            sort -u problems | sed -n '1,100p'
-            echo
-            echo "Build those packages without systemd (s6.systemdPackages = \"rebuild\", or an"
-            echo "overlay for just them), or keep the systemd libraries (\"keep\")."
-          } > $out
-        else
-          : > $out
-        fi
+        ' scan-batch > "$out"
       '';
+
+  symbolCheck = unreplaced:
+    let
+      paths = builtins.attrNames (import (graph unreplaced));
+      reports = lib.mapAttrsToList scanGroup (builtins.groupBy symbolGroup paths);
+    in
+    pkgs.runCommandLocal "systemd-library-replacement-check" { inherit reports; } ''
+      cat $reports > problems
+      if [ -s problems ]; then
+        {
+          echo "These programs need symbols that elogind's libsystemd and eudev's libudev do not provide:"
+          sort -u problems | sed -n '1,100p'
+          echo
+          echo "Build those packages without systemd (s6.systemdPackages = \"rebuild\", or an"
+          echo "overlay for just them), or keep the systemd libraries (\"keep\")."
+        } > $out
+      else
+        : > $out
+      fi
+    '';
 
   # With replacements the closure that must be free of systemd is the
   # replaced one, so system.forbiddenDependenciesRegexes is enforced here.

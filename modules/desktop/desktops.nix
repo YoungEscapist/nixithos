@@ -90,7 +90,7 @@ let
         prog=$(sed -n "s/^$key=\([^ ]*\).*/\1/p" "$d" | head -n1)
         case $prog in /nix/store/*/bin/*) ;; *) continue ;; esac
         name=''${prog##*/}
-        if [ "$(readlink -f ${config.system.path}/bin/$name)" = "$(readlink -f "$prog")" ]; then
+        if [ "$(readlink -f ${config.system.build.serviceProfile}/bin/$name)" = "$(readlink -f "$prog")" ]; then
           sed -i "s|^$key=$prog|$key=/run/current-system/sw/bin/$name|" "$d"
         fi
       done

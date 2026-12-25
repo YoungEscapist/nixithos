@@ -149,6 +149,41 @@ under s6, build with `sudo nixith boot` and reboot so the new s6-rc loads
 its own service database. Preserve the existing `system.stateVersion`
 when upgrading. It selects compatibility defaults for existing data.
 
+### Preview a configuration
+
+Run `nixith preview` as a regular user on x86_64 Linux to boot your
+configuration in QEMU while the host keeps running. The default window
+uses 4 GiB of RAM and two virtual CPUs. QEMU uses software emulation
+when KVM is unavailable.
+
+```sh
+nixith preview
+nixith preview --headless --file ./my-system/configuration.nix
+nixith preview --flake .#laptop --memory 6144 --cpus 4
+nixith preview --only environment.systemPackages
+```
+
+Source selection follows `nixith build`. The current generation needs
+source metadata for `--only`. Use trusted configurations only. Nix can
+download dependencies and copy the configuration directory to its store.
+Keep secrets outside that directory.
+
+The VM boots the kernel directly with your chosen init. It has a memory-backed
+root, a fresh home and no network, host disks or shared directories.
+Test boot loaders, partitioning and LUKS unlock separately.
+Preview logs into the configured automatic account or the sole normal account.
+Otherwise it creates a temporary `nixith-preview` user in the guest.
+Choose a specific normal account with `--user NAME`.
+
+Close the window or press Ctrl+A then X in `--headless` mode to discard
+the guest and its temporary store image. Large desktops need several GiB
+of temporary space. Use `TMPDIR=/path/to/larger/disk nixith preview`
+to select a directory. Build outputs remain in the Nix store. The host
+profile, boot menu and `./result` stay unchanged.
+
+The [community collection](https://github.com/YoungEscapist/nixithos-configs)
+provides example modules to import into your configuration.
+
 ### Updating an installed NixithOS system
 
 With a file configuration, run `nixith update --check`, then

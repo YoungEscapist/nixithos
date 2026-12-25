@@ -46,9 +46,12 @@ jobs:
           echo "PREFIX=$prefix" >> "$GITHUB_ENV"
       - name: Installer
         run: cd "$RUNNER_TEMP/src" && nix-build -A "${PREFIX}tests.installer-ui" --no-out-link
-      - name: Check dependency replacement and unit links
+      - name: Check rebuild inputs, dependency replacement and unit links
         if: ${{ !cancelled() }}
-        run: cd "$RUNNER_TEMP/src" && nix-build -A "${PREFIX}tests.replacement-checks" -A "${PREFIX}tests.unit-links" --no-out-link
+        run: cd "$RUNNER_TEMP/src" && nix-build -A "${PREFIX}tests.rebuild-inputs" -A "${PREFIX}tests.replacement-checks" -A "${PREFIX}tests.unit-links" --no-out-link
+      - name: Boot a disposable preview
+        if: ${{ !cancelled() }}
+        run: cd "$RUNNER_TEMP/src" && nix-build -A "${PREFIX}tests.preview" --no-out-link
       - name: Boot s6
         if: ${{ !cancelled() }}
         run: cd "$RUNNER_TEMP/src" && nix-build -A "${PREFIX}tests.boot" --no-out-link

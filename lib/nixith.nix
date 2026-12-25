@@ -32,6 +32,8 @@
   previous ? null,
   # Re-evaluate the exact sources and partial layers of a saved system.
   replay ? null,
+  previewHeadless ? false,
+  previewUser ? null,
   # this tree and the nixpkgs under it, as the running system has them
   tree,
   nixpkgs,
@@ -159,7 +161,9 @@ let
       }
     else
       let
-        f = builtins.getFlake src.ref;
+        # getFlake accepts a plain URL. Keep the store context on meta (so
+        # source.json pins the locked flake) and strip it only at this call.
+        f = builtins.getFlake (builtins.unsafeDiscardStringContext src.ref);
         sys =
           f.nixithConfigurations.${src.name} or f.nixosConfigurations.${src.name}
             or (throw "nixith: the flake has no nixithConfigurations.${src.name} (nor nixosConfigurations.${src.name})");
@@ -293,4 +297,11 @@ in
   inherit (final) config options pkgs;
   inherit meta;
   system = final.config.system.build.toplevel;
+  # Keep the host's source.json and configuration snapshot out of the guest.
+  preview = import ./preview.nix {
+    base = evalSource meta.base (imap0 layerModule meta.layers);
+    hostPkgs = import nixpkgs { inherit system; };
+    headless = previewHeadless;
+    user = previewUser;
+  };
 }

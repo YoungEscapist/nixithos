@@ -42,6 +42,8 @@ Building the system:
                     --rollback: what the previous generation would do;
                     --system PATH: a built system instead of building one;
                     --full: all the package lines
+  preview           try the configuration in an offline, disposable QEMU VM
+                    (no sudo, see nixith preview --help)
   build-vm          a script that boots it in QEMU (./result/bin/run-*-vm)
   rollback          switch back to the previous generation
 
@@ -188,10 +190,85 @@ flake_ref() {
     esac
     case $ref in
         *:*) ;;
-        *) ref="path:$(realpath "$ref")" ;;
+        *)
+            # path: takes a URL, including when a local path has spaces or %.
+            ref=$(realpath -- "$ref" | jq -Rr '@uri | gsub("%2F"; "/")') || return 1
+            ref="path:$ref"
+            ;;
     esac
     echo "$ref#$name"
 }
+
+# Restrict preview to configuration selection and build options. In particular
+# it must never update a channel, select a profile, or invoke a switch action.
+preview_system() (
+    local headless=false memory=4096 cpus=2 login="" work source_kind=""
+    local build_args=()
+    while (( $# )); do
+        case $1 in
+            --file | -f | --no-flake)
+                [[ $source_kind != flake ]] || die "choose either --file or --flake"
+                source_kind=file ;;
+            --flake | --flake=*)
+                [[ $source_kind != file ]] || die "choose either --file or --flake"
+                source_kind=flake ;;
+        esac
+        case $1 in
+            -h | --help)
+                cat <<'HELP'
+Usage: nixith preview [--file FILE | --flake REF[#NAME]] [--only PATH]
+                      [--headless] [--memory MiB] [--cpus N] [--user NAME]
+
+Boot a trusted NixithOS configuration in a disposable x86_64 QEMU VM.
+Run as a regular user. The guest has no network or host directory shares.
+It boots the kernel directly and uses a temporary read-only store image.
+The build uses the usual Nix store and may download dependencies.
+
+  --headless    use the serial terminal (Ctrl+A then X to quit)
+  --memory MiB  guest RAM in MiB (default 4096)
+  --cpus N      virtual CPUs (default 2)
+  --user NAME   auto-login as a normal user in the guest only
+
+By default use the configured automatic login or the sole normal account.
+Otherwise create a temporary nixith-preview account inside the VM.
+Set TMPDIR to a filesystem with room for the guest's packages.
+HELP
+                return 0
+                ;;
+            --headless) headless=true; shift ;;
+            --memory | --cpus | --user)
+                [[ $# -ge 2 && -n $2 ]] || die "$1 needs a value"
+                case $1 in
+                    --memory) memory=$2 ;;
+                    --cpus) cpus=$2 ;;
+                    --user) login=$2 ;;
+                esac
+                shift 2
+                ;;
+            --file | -f | --flake | --only | -I | -j | --max-jobs | --cores)
+                [[ $# -ge 2 && -n $2 ]] || die "$1 needs a value"
+                build_args+=("$1" "$2")
+                shift 2
+                ;;
+            --flake= | --only=) die "$1 needs a value" ;;
+            --flake=* | --only=* | --no-flake | --show-trace | --keep-going | --fallback | -v | -L)
+                build_args+=("$1")
+                shift
+                ;;
+            *) die "unsupported preview option $1 (see nixith preview --help)" ;;
+        esac
+    done
+    [[ $memory =~ ^[1-9][0-9]*$ ]] || die "--memory needs a positive number of MiB"
+    [[ $cpus =~ ^[1-9][0-9]*$ ]] || die "--cpus needs a positive number"
+    (( EUID != 0 )) || die "run nixith preview as your normal user, without sudo"
+    if [[ $headless == false && -z ${DISPLAY:-} && -z ${WAYLAND_DISPLAY:-} ]]; then
+        die "no graphical session found, use nixith preview --headless"
+    fi
+    umask 077
+    work=$(mktemp -d -t nixith-preview.XXXXXXXX)
+    trap 'rm -rf -- "$work"' EXIT
+    build_system preview "${build_args[@]}"
+)
 
 build_system() {
     local action=$1
@@ -363,6 +440,15 @@ build_system() {
         fi
 
         case $action in
+            preview)
+                args+=(--arg previewHeadless "$headless")
+                if [[ -n $login ]]; then args+=(--argstr previewUser "$login"); fi
+                # Protect the launcher and its closure from GC until QEMU exits.
+                nix-build --out-link "$work/launcher" "$tree/lib/nixith.nix" -A preview \
+                    "${args[@]}" "${nixArgs[@]}" >/dev/null
+                "$work/launcher/bin/nixith-preview" "$memory" "$cpus"
+                return
+                ;;
             nixtui-candidate)
                 nix-build --out-link "$nixtui_build_link" "$tree/lib/nixith.nix" -A system "${args[@]}" "${nixArgs[@]}"
                 return
@@ -609,6 +695,7 @@ case $command in
         [ "$command" = dry-run ] && command=dry-build
         build_system "$command" "$@"
         ;;
+    preview) preview_system "$@" ;;
     why) why_unit "$@" ;;
     graph) service_graph "$@" ;;
     services) exec "$services_tui" "$@" ;;

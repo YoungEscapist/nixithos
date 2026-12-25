@@ -6,6 +6,7 @@
   <a href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261220/nixithos-tour.mp4">Демо от 20 декабря</a> ·
   <a href="https://nixithos.org/ru/">Сайт</a> ·
   <a href="docs/ru/manual.md">Руководство</a> ·
+  <a href="https://github.com/YoungEscapist/nixithos-configs/blob/main/README.ru.md">Конфигурации сообщества</a> ·
   <a href="https://github.com/YoungEscapist/nixithos/discussions">Обсуждения</a> ·
   <a href="README.md">English</a>
 </p>
@@ -38,6 +39,8 @@ qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 5G -vga virtio \
 В обоих ISO при установке glibc + GNU доступен [профиль «кибербезопасность»](docs/profiles.md#кибербезопасность).
 Выбери нужные группы для установленной системы. Для загрузки недостающих пакетов понадобится сеть.
 Для live-образа со всеми 75 инструментами выполни `nix-build -A cybersecurity-iso`.
+
+Чтобы проверить свою конфигурацию во временной ВМ, запусти [`nixith preview`](docs/ru/manual.md#проверка-конфигурации-в-вм) без sudo. Из каталога исходников можно выполнить `"$(nix-build -A nixith --no-out-link)/bin/nixith" preview`.
 
 ## Как это работает
 

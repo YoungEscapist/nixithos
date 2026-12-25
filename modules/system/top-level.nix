@@ -83,6 +83,19 @@ let
     cat $after </dev/null > "$out/after"
   '';
 
+  # ninit uses the native rewriter throughout. On other systems that
+  # already build the Rust-based nixtui, use it for the large system profile.
+  # Keep the identities of all other rewritten packages (and their caches).
+  rewriteWith = narRewriter: pkgs.callPackage ../../pkgs/replace-direct-dependencies.nix {
+    inherit narRewriter;
+    # A system with nix.enable = false still needs nix-store in the builder.
+    nix =
+      if config.nix.enable then config.nix.package
+      else (import pkgs.path { inherit (pkgs.stdenv.buildPlatform) system; }).nix;
+  };
+  nativeRewrite = rewriteWith (pkgs.buildPackages.callPackage ../../pkgs/rewrite-references.nix { });
+  shellRewrite = rewriteWith null;
+
   # replaceDependencies already filters absent outputs using its reference
   # graph. Suppress its warnings for optional outputs (e.g. 32-bit libraries)
   # so we don't have to materialize and read a second closure just to prefilter.
@@ -91,23 +104,21 @@ let
       baseSystemAssertWarn
     else
       (pkgs.replaceDependencies.override {
-        replaceDirectDependencies = pkgs.callPackage ../../pkgs/replace-direct-dependencies.nix {
-          # ninit already builds with Rust. Keep the existing toolchain for
-          # the other backends, especially on first install.
-          narRewriter =
-            if config.nixithos.init == "ninit" then
-              pkgs.buildPackages.callPackage ../../pkgs/rewrite-references.nix { }
-            else
-              null;
-          # (the build uses nix-store; a system without Nix - nix.enable =
-          # false, pkgs.nix taken away, as in the without-nix test - still
-          # gets one, from nixpkgs without the system's overlays)
-          nix =
-            if config.nix.enable then
-              config.nix.package
-            else
-              (import pkgs.path { inherit (pkgs.stdenv.buildPlatform) system; }).nix;
-        };
+        # Reuse the reference graph from the symbol check. Leave other
+        # runCommandLocal calls (including deferred realisation) alone.
+        runCommandLocal = name: attrs: script:
+          if name == "references.nix" && attrs ? exportReferencesGraph
+            && builtins.isList attrs.exportReferencesGraph
+            && builtins.length attrs.exportReferencesGraph == 2
+            && builtins.head attrs.exportReferencesGraph == "graph"
+          then pkgs.callPackage ../../pkgs/reference-graph.nix { }
+            (builtins.elemAt attrs.exportReferencesGraph 1)
+          else pkgs.runCommandLocal name attrs script;
+        replaceDirectDependencies = args:
+          if config.nixithos.init == "ninit" ||
+             (config.nixith.enable && toString args.drv == toString config.system.path)
+          then nativeRewrite args
+          else shellRewrite args;
       })
         {
           drv = baseSystemAssertWarn;

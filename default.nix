@@ -245,6 +245,7 @@ in
     rollback-limine = ./tests/rollback-limine.nix;
   }
   // {
+    rebuild-inputs = import ./tests/rebuild-inputs.nix { inherit eval; };
     replacement-checks = import ./tests/replacement-checks.nix { inherit eval; };
     unit-links = import ./tests/unit-links.nix { pkgs = hostPkgs; };
     s6-rescan = import ./tests/s6-rescan.nix { inherit nixpkgs system; };
@@ -268,6 +269,7 @@ in
     # without systemd (hours on a desktop, so not part of a quick run)
     rebuild = runRebuild ./tests/boot.nix;
   } // lib.optionalAttrs (system == "x86_64-linux") {
+    preview = import ./tests/preview.nix { inherit eval hostPkgs; };
     verified-units = runTest ./tests/verified-units.nix;
     musl = (import ./tests/musl.nix { inherit nixpkgs system; }).test;
     musl-disk = (import ./tests/musl.nix { inherit nixpkgs system; }).diskTest;

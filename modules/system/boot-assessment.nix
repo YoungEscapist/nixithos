@@ -16,6 +16,7 @@
 # (dinit).  Both call the program that /etc/units/boot-hook names.
 {
   config,
+  options,
   lib,
   pkgs,
   ...
@@ -30,7 +31,8 @@ let
       "systemd-boot"
     else if bl.limine.enable then
       "limine"
-    else if bl.refind.enable or false then
+    # Some nixpkgs revisions keep a removed-option stub that throws on read.
+    else if options.boot.loader ? refind.enable && bl.refind.enable then
       "refind"
     else if bl.grub.enable then
       "grub"

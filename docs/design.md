@@ -419,9 +419,20 @@ Two checks run when the system is built:
 - **after**: `system.forbiddenDependenciesRegexes` on the closure of the
   swapped system.
 
-The checks work through import-from-derivation: evaluating the configuration
-builds the system first. That is the price of the mode; in exchange nothing
-is compiled.
+The checks use import-from-derivation. Evaluation builds the original
+system and reads its reference graph. The symbol checker groups the
+immutable paths into separate Nix builds. Changing a package invalidates the
+group containing its path. Every path still belongs to a check, and the final
+forbidden dependency check still covers the full replaced system.
+
+For repeated builds in `replace` mode, desktop profiles that link all of
+`/share` can reuse a separate `buildEnv` for translations. Explicitly
+listing `/share/locale` in `environment.pathsToLink` keeps the conventional
+directory layout. A smaller profile records the selected links for D-Bus,
+polkit, AccountsService, user units and session executables. Generated files
+or non-store links in these directories select the full profile instead.
+The native Rust filter rewrites references in the system profile when
+`nixith` is enabled. ninit also uses it for the rest of the closure.
 
 Three more subtleties:
 

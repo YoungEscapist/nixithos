@@ -185,7 +185,7 @@ let
     pkgs.runCommand "user-units-all"
       {
         generated = config.system.build.userUnits;
-        profile = config.system.path;
+        profile = config.system.build.serviceProfile;
         preferLocalBuild = true;
         allowSubstitutes = false;
       }

@@ -130,6 +130,8 @@ let
     ./compat/package-units.nix
     ./compat/user-units.nix
     ./system/top-level.nix
+    ./system/service-profile.nix
+    ./system/profile-locales.nix
     ./system/early.nix
     ./system/switch.nix
     ./system/boot-assessment.nix

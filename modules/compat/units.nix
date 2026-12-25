@@ -38,6 +38,24 @@ let
   # it in XDG_DATA_DIRS. Stopping either in a live desktop session can
   # leave clients waiting for D-Bus activation while we switch databases.
   # Narrow just those defaults at build time, before unitc hashes them.
+  profile = config.system.build.serviceProfile;
+
+  # Substitute only the two exact upstream defaults, before serviceToUnit
+  # serialises them. Custom triggers and environments keep their meanings.
+  profileService = name: def:
+    if name == "polkit" && (def.unitConfig.X-Restart-Triggers or null)
+      == "${pkgs.writeText "X-Restart-Triggers-polkit" "${config.system.path}"}"
+    then def // {
+      unitConfig = def.unitConfig // {
+        X-Restart-Triggers = "${pkgs.writeText "X-Restart-Triggers-polkit" "${profile}"}";
+      };
+    }
+    else if name == "accounts-daemon" && (def.environment.XDG_DATA_DIRS or null)
+      == "${config.system.path}/share"
+    then def // {
+      environment = def.environment // { XDG_DATA_DIRS = "${profile}/share"; };
+    }
+    else def;
   profileUnit = name: unit:
     let
       dataDir = {
@@ -48,7 +66,7 @@ let
     if dataDir == null || !unit.enable then unit else unit // {
       unit = pkgs.runCommand "unit-${name}" {
         original = unit.unit;
-        profile = config.system.path;
+        inherit profile;
         preferLocalBuild = true;
         allowSubstitutes = false;
       } ''
@@ -156,7 +174,7 @@ in
         withName = cfgToUnit: cfg: lib.nameValuePair cfg.name (cfgToUnit cfg);
       in
       lib.mapAttrs' (_: withName pathToUnit) cfg.paths
-      // lib.mapAttrs' (_: withName serviceToUnit) cfg.services
+      // lib.mapAttrs' (name: withName (s: serviceToUnit (profileService name s))) cfg.services
       // lib.mapAttrs' (_: withName sliceToUnit) cfg.slices
       // lib.mapAttrs' (_: withName socketToUnit) cfg.sockets
       // lib.mapAttrs' (_: withName targetToUnit) cfg.targets

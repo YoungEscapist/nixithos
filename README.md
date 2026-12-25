@@ -6,6 +6,7 @@
   <a href="https://github.com/YoungEscapist/nixithos/releases/download/26.11-20261220/nixithos-tour.mp4">December 20 demo</a> ·
   <a href="https://nixithos.org/">Website</a> ·
   <a href="docs/manual.md">Handbook</a> ·
+  <a href="https://github.com/YoungEscapist/nixithos-configs">Community configurations</a> ·
   <a href="https://github.com/YoungEscapist/nixithos/discussions">Discussions</a> ·
   <a href="README.ru.md">Русский</a>
 </p>
@@ -38,6 +39,8 @@ On UEFI, you can reuse GPT partitions and keep `/home`. [Disk layout, LUKS2 and 
 Both ISOs offer a [cybersecurity profile](docs/profiles.md#cybersecurity) for glibc + GNU.
 Choose groups for the installed system. Packages missing from the image require a download.
 Build a live image with all 75 tools using `nix-build -A cybersecurity-iso`.
+
+To try your own configuration in a disposable VM, run [`nixith preview`](docs/manual.md#preview-a-configuration) as a regular user. From a checkout, use `"$(nix-build -A nixith --no-out-link)/bin/nixith" preview`.
 
 ## How it works
 
