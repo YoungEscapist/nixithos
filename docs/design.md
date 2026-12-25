@@ -816,12 +816,16 @@ polkit, `libseat` and desktops talk to. The options are the stock ones,
   and the session hung in `closing`. `logind-session.c` is patched in
   elogind: for a session that is already stopping the leader is not
   checked.
-- When the last session closes, elogind removes `/run/user/UID`. The user
-  service manager (below) must be stopped by that moment, so while it runs
-  `user-manager` turns on a *temporary* linger for the user and turns it off
-  afterwards. An explicit `loginctl enable-linger` refreshes the linger
-  file. The manager checks its timestamp after logout and again at the
-  end of cleanup so a later request survives the temporary session.
+- After the last logout, elogind watches the manager's state directory
+  under `/run/user-managers/.state` with inotify. Removal of that directory
+  queues the user for cleanup again. This keeps `/run/user/UID` mounted
+  until the manager has finished stopping services. An ordinary login
+  leaves the persistent linger setting untouched.
+- The manager and its services run in
+  `/user.slice/user-UID.slice/user@UID.service`. libelogind recognises the
+  owner of this exact cgroup when both UIDs match. polkit can then check
+  the owner's current display, seat and activity even for a service that
+  started before login. A service has no session of its own.
 
 ## User services
 
@@ -862,13 +866,10 @@ user-manager session  (as the user)
 - The databases live in the store, and s6-rc copies service directories out
   of them where supervisors need to write: so the manager copies the
   database to `/run/user-managers/.state/UID/db` and opens it for writing.
-- The manager keeps its own files (the scan directory, s6-rc, the database
-  copy, unit state) in `/run/user-managers/.state/UID`, not in
-  `$XDG_RUNTIME_DIR`: the login manager removes `/run/user/UID` as soon as
-  the user has no sessions and no linger, while the manager has to stay
-  reachable until its services are stopped. `systemctl --user` finds it
-  there too (`UNIT_USER_STATE`); `--machine=USER@` runs the same program
-  again as the user.
+- The manager keeps the scan directory, s6-rc, database copy and unit
+  state in `/run/user-managers/.state/UID`. Only root can create or remove
+  a manager's directory. `systemctl --user` finds it via `UNIT_USER_STATE`.
+  `--machine=USER@` runs the same program again as the user.
 - Users with linger (`loginctl enable-linger`,
   `users.users.<name>.linger`) get a manager without a session, from boot;
   `disable-linger` stops it a few seconds later. The linger files are

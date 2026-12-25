@@ -429,6 +429,18 @@
           };
         };
 
+        t-nofile-infinity = {
+          wantedBy = [ "multi-user.target" ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            LimitNOFILE = "infinity";
+            ExecStart = sh "t-nofile" ''
+              echo "$(ulimit -Sn) $(ulimit -Hn)" > /run/t-nofile.out
+            '';
+          };
+        };
+
         t-creds = {
           wantedBy = [ "multi-user.target" ];
           serviceConfig = {
@@ -835,6 +847,8 @@
         assert "NoNewPrivs:\t1" in out, out
         assert "nofile=4321" in out, out
         assert "cwd=/tmp" in out, out
+        nr_open = read("/proc/sys/fs/nr_open")
+        assert read("/run/t-nofile.out") == f"{nr_open} {nr_open}"
 
     with subtest("credentials"):
         assert read("/tmp/t-creds.out") == "s3cret"

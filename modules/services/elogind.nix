@@ -26,6 +26,9 @@ let
   # now and then.  Once a session is stopping, it has no more use for its
   # leader.
   patched = pkgs.elogind.overrideAttrs (old: {
+    # Let the user manager finish shutting down before removing its runtime
+    # directory, without enabling persistent linger for a normal login.
+    patches = (old.patches or [ ]) ++ [ ../../pkgs/elogind/manager-runtime.patch ];
     postPatch = (old.postPatch or "") + ''
       ${pkgs.perl}/bin/perl -0pi -e \
         's/(Unable to determine if leader PID[^\n]*\n\s*)if \(r > 0\)/$1if (r > 0 \&\& !s->stopping)/' \
@@ -76,7 +79,7 @@ in
     package = lib.mkOption {
       type = lib.types.package;
       default = patched;
-      defaultText = lib.literalMD "`pkgs.elogind` with a fix for sessions that never finish closing";
+      defaultText = lib.literalMD "`pkgs.elogind` with fixes for session cleanup and user manager shutdown";
       description = "The elogind package to use.";
     };
   };

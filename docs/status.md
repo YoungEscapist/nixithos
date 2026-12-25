@@ -46,6 +46,7 @@ is separate from the normal suite.
 | network time (`services.timesyncd`), `timedatectl` | `timesync` |
 | console keymap (`console.keyMap`) | `boot` |
 | `RootDirectory=` (tor), `MountAPIVFS=`, `RootDirectoryStartOnly=` | `sandbox`, `upstream.transmission` |
+| polkit and AccountsService across switches, power requests from user services before login and on active and inactive seats | `desktop-switch` |
 | the user manager for linger without a session, `systemctl --user --machine=USER@` | `user-services` |
 | `systemd-analyze security`: systemd's real analyzer in `--offline` mode (a copy without systemd in the closure, `client-tools.nix`), with its weights and `--threshold=`; `busctl`; `journalctl -o cat`, `timedatectl` | `upstream.radicale`, `upstream.pdudaemon`, `upstream.dovecot`, `upstream.systemd-escaping` |
 | `DynamicUser=`: the user and group are in `/etc/passwd`, `/etc/group` from the first start | `sandbox`, `upstream.dex-oidc`, `upstream.glance` |
@@ -169,11 +170,6 @@ managed namespaces for user services remain open.
 - `systemctl stop` does not change the state in s6-rc: the service is
   stopped, but `s6-rc -a list` still shows it (`s6-rc diff` sees this).
 - Logs are text files; there are no structured journal fields.
-- With elogind the user service manager lives in the cgroup of the user's
-  session (elogind's hierarchy is flat, and it knows who owns a process only
-  through the session); without a session it is in
-  `user.slice/user-UID.slice/user@UID.service`, as with systemd. While it is
-  there, the session may stay `closing` after logout (with linger).
 - User service logs are in `~/.local/state/s6`; for a user without a home
   directory, in the state directory of their manager.
 - Under load (several VMs on one machine) kubo and emacs-daemon sometimes do

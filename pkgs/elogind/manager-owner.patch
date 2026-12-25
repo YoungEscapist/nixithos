@@ -1,0 +1,25 @@
+--- a/src/basic/cgroup-util.c
++++ b/src/basic/cgroup-util.c
+@@ -1614,6 +1614,22 @@
+
+         assert(path);
+
++        /* A NixithOS user manager can predate the first login. Only its
++         * exact, root-managed cgroup identifies an owner. There is no
++         * implicit session: callers still have to look up that user's
++         * display and check the seat and active state. */
++        const char *id = startswith(path, "/user.slice/user-");
++        if (id) {
++                size_t len = strspn(id, DIGITS);
++                const char *service = startswith(id + len, ".slice/user@");
++
++                if (len == 0 || len > DECIMAL_STR_MAX(uid_t) || !service ||
++                    strncmp(id, service, len) != 0 || !streq(service + len, ".service"))
++                        return -ENXIO;
++
++                return parse_uid(strndupa(id, len), ret_uid) < 0 ? -ENXIO : 0;
++        }
++
+         r = cg_path_get_slice(path, &slice);
+         if (r < 0)
+                 return r;

@@ -45,6 +45,12 @@
         t-change = {
           wantedBy = [ "multi-user.target" ];
           serviceConfig.ExecStart = "${daemon "v1"} t-change";
+          serviceConfig.ExecStartPre = lib.mkIf isDinit (pkgs.writeShellScript "t-change-pre" ''
+            if test -e /run/fail-start; then
+              echo attempt >> /run/start-attempts
+              exit 7
+            fi
+          '');
         };
         t-remove = {
           wantedBy = [ "multi-user.target" ];
@@ -69,6 +75,34 @@
             Type = "oneshot";
             RemainAfterExit = true;
             ExecStart = "${pkgs.writeShellScript "t-oneshot" "echo v1 > /run/t-oneshot.version"}";
+          };
+        };
+        # At shutdown After= must hold through the end of ExecStop. A late
+        # activation from the next rank must not revive the finished job.
+        t-last = lib.mkIf isDinit {
+          after = [ "basic.target" ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            ExecStart = "${pkgs.coreutils}/bin/true";
+            ExecStop = pkgs.writeShellScript "t-last-stop" ''
+              if ${pkgs.dinit}/bin/dinitctl --no-wait start t-first; then
+                echo restarted >> /tmp/shared/order
+              fi
+              echo last >> /tmp/shared/order
+            '';
+          };
+        };
+        t-first = lib.mkIf isDinit {
+          after = [ "t-last.service" ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            ExecStart = "${pkgs.coreutils}/bin/true";
+            ExecStop = pkgs.writeShellScript "t-first-stop" ''
+              ${pkgs.coreutils}/bin/sleep 0.5
+              echo first >> /tmp/shared/order
+            '';
           };
         };
         # (started by hand in the test, to have something for `nixith why`
@@ -295,7 +329,26 @@
         for u in bystanders:
             assert pid(u) == before[u], f"{u} was restarted by switching back"
 
+    if init == "dinit":
+        with subtest("one failed start per switch, a fresh attempt on the next switch"):
+            machine.succeed("touch /run/fail-start")
+            switch = "/run/booted-system/specialisation/next/bin/switch-to-configuration test 2>&1"
+            status, out = machine.execute(switch)
+            assert status == 4 and "dinit could not start t-change.service" in out, (status, out)
+            assert machine.succeed("cat /run/start-attempts").splitlines() == ["attempt"], out
+            machine.succeed("rm /run/fail-start")
+            machine.succeed(switch)
+            machine.succeed("systemctl is-active t-change")
+            assert version("t-change") == "v2"
+
     with subtest("shutdown still works"):
+        if init == "dinit":
+            machine.succeed("systemctl start t-first")
+            machine.fail("systemctl is-active t-last")
+            machine.succeed("systemctl start t-last")
         machine.shutdown()
+        if init == "dinit":
+            order = (machine.shared_dir / "order").read_text().splitlines()
+            assert order == ["first", "last"], order
   '';
 }

@@ -1,6 +1,12 @@
 # Packages specific to this tree, exposed as `pkgs.nixithos.*`, and the few
 # adjustments to nixpkgs packages it needs.
 final: prev: {
+  # Both the libsystemd replacement and native libelogind clients ask for
+  # the owner of services started before a login (loginctl enable-linger).
+  elogind = prev.elogind.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [ ./elogind/manager-owner.patch ];
+  });
+
   # Backport nixpkgs #605308 until the channels ship Linux 7.4.
   linuxPackages_7_4 = prev.linuxPackages_7_4 or (final.linuxPackagesFor (final.buildLinux {
     version = "7.4";

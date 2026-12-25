@@ -1,0 +1,75 @@
+--- a/src/login/logind-user.c
++++ b/src/login/logind-user.c
+@@ -1,6 +1,7 @@
+ /* SPDX-License-Identifier: LGPL-2.1-or-later */
+
+ #include <errno.h>
++#include <sys/inotify.h>
+ #include <unistd.h>
+
+ #include "alloc-util.h"
+@@ -135,6 +136,7 @@
+         hashmap_remove_value(u->manager->users, UID_TO_PTR(u->user_record->uid), u);
+
+         sd_event_source_unref(u->timer_event_source);
++        sd_event_source_unref(u->manager_watch);
+
+ #if 0 /// elogind does not support services and service jobs.
+         u->service_job = mfree(u->service_job);
+@@ -703,6 +705,39 @@
+         return u->manager->user_stop_delay;
+ }
+
++static int user_manager_gone(sd_event_source *source, const struct inotify_event *event, void *userdata) {
++        User *u = ASSERT_PTR(userdata);
++
++        u->manager_watch = sd_event_source_unref(u->manager_watch);
++        user_add_to_gc_queue(u);
++        return 0;
++}
++
++/* NixithOS keeps the user manager's state until its last service stops.
++ * Keep /run/user/UID mounted until then, even if the session has ended.
++ * Only root can create or remove entries in the state directory. */
++static bool user_manager_running(User *u) {
++        char path[sizeof("/run/user-managers/.state/") + DECIMAL_STR_MAX(uid_t)];
++        int r;
++
++        if (u->manager_watch)
++                return true;
++
++        xsprintf(path, "/run/user-managers/.state/" UID_FMT, u->user_record->uid);
++        r = sd_event_add_inotify(u->manager->event, &u->manager_watch, path,
++                                 IN_ONLYDIR|IN_DELETE_SELF|IN_MOVE_SELF, user_manager_gone, u);
++        if (r < 0) {
++                if (r != -ENOENT)
++                        log_warning_errno(r, "Cannot watch %s for user manager shutdown: %m", path);
++                return false;
++        }
++
++        /* The manager could have stopped while we installed the watch. */
++        if (access(path, F_OK) < 0)
++                u->manager_watch = sd_event_source_unref(u->manager_watch);
++        return u->manager_watch != NULL;
++}
++
+ bool user_may_gc(User *u, bool drop_not_started) {
+ #if 0 /// elogind neither supports service nor slice jobs
+         int r;
+@@ -741,7 +776,7 @@
+ #if 0 /// elogind does not support systemd units
+         if (user_check_linger_file(u) > 0 && user_unit_active(u))
+ #else // 0
+-        if (user_check_linger_file(u) > 0)
++        if (user_check_linger_file(u) > 0 || user_manager_running(u))
+ #endif // 0
+                 return false;
+
+--- a/src/login/logind-user.h
++++ b/src/login/logind-user.h
+@@ -43,4 +43,5 @@
+         /* Set up when the last session of the user logs out */
+         sd_event_source *timer_event_source;
++        sd_event_source *manager_watch;
+
+         bool in_gc_queue:1;

@@ -1136,7 +1136,30 @@ child_setup() {
     pfx+=('@utilLinuxBin@/chrt' "--$U_CPUSCHED_POLICY" "$prio")
   fi
   [[ -n ${U_CPU_AFFINITY-} ]] && pfx+=('@utilLinuxBin@/taskset' -c "${U_CPU_AFFINITY// /,}")
-  (( ${#U_LIMITS[@]} )) && pfx+=('@utilLinuxBin@/prlimit' "${U_LIMITS[@]}" --)
+  if (( ${#U_LIMITS[@]} )); then
+    local limit max_files inherited soft
+    pfx+=('@utilLinuxBin@/prlimit')
+    for limit in "${U_LIMITS[@]}"; do
+      # Linux rejects RLIM_INFINITY for NOFILE even for root. A user
+      # manager is also bound by the hard limit it inherited at login.
+      case $limit in
+        --nofile=unlimited|--nofile=*:unlimited)
+          max_files=$(< /proc/sys/fs/nr_open)
+          if (( EUID != 0 )); then
+            inherited=$(ulimit -Hn)
+            if [[ $inherited != unlimited ]] && (( inherited < max_files )); then
+              max_files=$inherited
+            fi
+          fi
+          soft=${limit#--nofile=}
+          soft=${soft%%:*}
+          if [[ $soft == unlimited ]] || (( soft > max_files )); then soft=$max_files; fi
+          limit="--nofile=$soft:$max_files" ;;
+      esac
+      pfx+=("$limit")
+    done
+    pfx+=(--)
+  fi
   # PAMName=: the main process runs in a PAM session (elogind's, with its
   # XDG_RUNTIME_DIR), opened as root before the sandbox and the change of
   # user, and closed when the process is gone (unit-pam stays for that)

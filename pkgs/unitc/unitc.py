@@ -3170,7 +3170,11 @@ def main():
                 continue
             hard = other_name in u.requires
             if not hard and other_name not in boot and other_name not in closure:
-                continue
+                # dinit's after does not start the other service. Keep explicit
+                # ordering even for on-demand services: both can be running
+                # by shutdown, when their ranks determine the order of ExecStop.
+                if INIT != "dinit" or other_name not in u.after:
+                    continue
             if hard:
                 # (a requirement that is also ordered is the last to give way
                 # in a cycle: BindsTo= of cockpit's sockets on cockpit.service,

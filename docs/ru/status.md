@@ -46,6 +46,7 @@ timesync. Дополнительные тесты проверяют подкл�
 | сетевое время (`services.timesyncd`), `timedatectl` | `timesync` |
 | раскладка консоли (`console.keyMap`) | `boot` |
 | `RootDirectory=` (tor), `MountAPIVFS=`, `RootDirectoryStartOnly=` | `sandbox`, `upstream.transmission` |
+| polkit и AccountsService при переключении поколений, запросы перезагрузки до входа, в активной и неактивной сессии | `desktop-switch` |
 | менеджер пользователя для linger без сессии, `systemctl --user --machine=USER@` | `user-services` |
 | `systemd-analyze security` — настоящий анализатор systemd в режиме `--offline` (копия без systemd в замыкании, `client-tools.nix`), с его весами и `--threshold=`; `busctl`; `journalctl -o cat`, `timedatectl` | `upstream.radicale`, `upstream.pdudaemon`, `upstream.dovecot`, `upstream.systemd-escaping` |
 | `DynamicUser=`: пользователь и группа есть в `/etc/passwd`, `/etc/group` с первого старта | `sandbox`, `upstream.dex-oidc`, `upstream.glance` |
@@ -167,11 +168,6 @@ systemd.services.example.serviceConfig.PrivateUsers = "managed";
 - `systemctl stop` не меняет состояние в s6-rc: сервис остановлен, но
   `s6-rc -a list` его по-прежнему показывает (`s6-rc diff` это видит).
 - Логи — текстовые файлы; структурных полей журнала нет.
-- С elogind менеджер пользовательских сервисов живёт в cgroup сессии
-  пользователя (у elogind иерархия плоская, владельца процесса он знает только
-  через сессию); без сессии — в `user.slice/user-UID.slice/user@UID.service`,
-  как у systemd. Пока он там, сессия после выхода может оставаться `closing`
-  (при linger).
 - Логи пользовательских сервисов — в `~/.local/state/s6`; у пользователя без
   домашнего каталога — в каталоге состояния его менеджера.
 - Под нагрузкой (несколько VM на одной машине) kubo и emacs-daemon иногда не

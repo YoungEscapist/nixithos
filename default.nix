@@ -218,6 +218,7 @@ in
     boot-splash = ./tests/boot-splash.nix;
     units = ./tests/units.nix;
     switch = ./tests/switch.nix;
+    desktop-switch = ./tests/desktop-switch.nix;
     login = ./tests/login.nix;
     # what the default mode does to the closure
     replace = ./tests/replace.nix;
@@ -280,6 +281,7 @@ in
     units = ./tests/units.nix;
     unit-policies = ./tests/unit-policies.nix;
     switch = ./tests/switch.nix;
+    desktop-switch = ./tests/desktop-switch.nix;
     journal = ./tests/ninit-journal.nix;
     login = ./tests/login.nix;
     sandbox = ./tests/sandbox.nix;
@@ -309,6 +311,7 @@ in
     boot = ./tests/boot.nix;
     units = ./tests/units.nix;
     switch = ./tests/switch.nix;
+    desktop-switch = ./tests/desktop-switch.nix;
     login = ./tests/login.nix;
     elogind = ./tests/elogind.nix;
     user-services = ./tests/user-services.nix;

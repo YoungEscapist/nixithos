@@ -395,6 +395,10 @@ load_rc() {
       name=${line:11}
       if [[ ${line:2:1} == [+s] ]]; then
         rc_up+="${name%% *} "
+      elif [[ ${1-} == shutdown && $RUNIT == 0 && ( ${line:4:2} == ">>" || ${line:4:2} == "<<" ) ]]; then
+        # A rank isn't down while any of its jobs are still in flight.
+        # In particular, >> means ExecStop can still be using the next rank.
+        rc_up+="${name%% *} "
       elif [[ ${line:4:2} == "<<" ]]; then
         rc_starting+="${name%% *} "
       fi
@@ -1486,18 +1490,21 @@ list_units() {
 # (dinit) Stop the units rank by rank, last started first, as rc.shutdown does
 # for s6: dinit's own rollback follows requirements only, not After=.
 dinit_stop_ordered() {
-  local rank atom prev= batch=() d n
-  declare -A names=()
-  load_rc
+  local rank atom prev= batch=() d n pin=()
+  # A late activation can bring a stopped service and all its dependencies
+  # back up, leaving the shutdown helper waiting out the entire rank timeout.
+  # Pin until PID 1 exits. The runit controller has no such dinitctl option.
+  (( RUNIT )) || pin=(--pin)
+  load_rc shutdown
   [[ -r $DB/ranks.tsv ]] || return 0
   flush() {
     (( ${#batch[@]} )) || return 0
     for d in "${batch[@]}"; do
-      "${DINITCTL[@]}" --quiet stop --force --no-wait --ignore-unstarted "$d" 2>/dev/null
+      "${DINITCTL[@]}" --quiet stop --force --no-wait --ignore-unstarted "${pin[@]}" "$d" 2>/dev/null
     done
     # (until they have, at most a minute and a half for a rank)
     for (( n = 0; n < 900; n++ )); do
-      load_rc
+      load_rc shutdown
       local left=0
       for d in "${batch[@]}"; do [[ $rc_up == *" $d "* ]] && left=1; done
       (( left )) || break
@@ -1518,7 +1525,29 @@ dinit_stop_ordered() {
 
 power() {
   # halt | poweroff | reboot
-  local flag
+  local flag arg opts=()
+  # Never turn an unsupported request (e.g. --dry-run or --when)
+  # into an immediate local power operation.
+  (( ! opt_user )) || die "$1 is a system operation"
+  (( ${#units[@]} == 0 )) || die "unexpected argument to $1"
+  for arg in "${raw[@]}"; do
+    case $arg in
+      "$1"|--system|--no-pager|--no-block|--quiet|-q|--) ;;
+      --no-ask-password|--no-wall) opts+=("$arg") ;;
+      --force|-f) (( EUID == 0 )) || die "--force requires root" ;;
+      *) die "unsupported option for $1: $arg" ;;
+    esac
+  done
+
+  # Only root can talk to PID 1 and stop system services. In particular,
+  # detaching dinit's shutdown helper as a regular user used to return 0
+  # before the helper failed. Let login1 check the session, polkit and
+  # inhibitors, and return its actual result. elogind calls us back as root.
+  if (( EUID != 0 )); then
+    local ctl=/run/current-system/sw/bin/loginctl
+    [[ $1 != halt && -x $ctl ]] || die "$1 requires root or a login manager supporting it"
+    exec "$ctl" "${opts[@]}" "$1"
+  fi
   case $1 in halt) flag=-h ;; poweroff) flag=-p ;; reboot) flag=-r ;; esac
   if (( NINIT )); then
     exec /run/current-system/sw/bin/ninitctl "$1"

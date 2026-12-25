@@ -272,7 +272,11 @@ runCommand "systemd-shim"
             case $arg in
               -r|--reboot) action=reboot ;;
               -H|--halt) action=halt ;;
+              -h|-P|--poweroff) action=poweroff ;;
+              now|+0) ;;
               -c|-k) exit 0 ;;
+              --help) echo "Usage: shutdown [-r|-H|-P] [now]"; exit 0 ;;
+              *) echo "shutdown: unsupported argument: $arg" >&2; exit 1 ;;
             esac
           done
           exec "''${0%/*}/systemctl" "$action"

@@ -33,6 +33,58 @@ let
 
   enabledUnits = removeAttrs cfg.units cfg.suppressedSystemUnits;
 
+  # Adding a CLI package changes system.path. The upstream polkit unit
+  # uses that entire path as a restart trigger and AccountsService embeds
+  # it in XDG_DATA_DIRS. Stopping either in a live desktop session can
+  # leave clients waiting for D-Bus activation while we switch databases.
+  # Narrow just those defaults at build time, before unitc hashes them.
+  profileUnit = name: unit:
+    let
+      dataDir = {
+        "polkit.service" = "polkit-1";
+        "accounts-daemon.service" = "accountsservice";
+      }.${name} or null;
+    in
+    if dataDir == null || !unit.enable then unit else unit // {
+      unit = pkgs.runCommand "unit-${name}" {
+        original = unit.unit;
+        profile = config.system.path;
+        preferLocalBuild = true;
+        allowSubstitutes = false;
+      } ''
+        set -o pipefail
+        mkdir "$out"
+        file="$out/${name}"
+        cp --no-preserve=mode "$original/${name}" "$file"
+
+        # A profile consists of symlinks into the immutable store and
+        # occasionally generated files. Include both, in a stable order.
+        data="share/${dataDir}"
+        digest=absent
+        if [[ -e "$profile/$data" || -L "$profile/$data" ]]; then
+          digest=$(tar -C "$profile" --sort=name --format=gnu --owner=0 --group=0 \
+            --mtime=@1 -cf - "$data" | sha256sum | cut -d' ' -f1)
+        fi
+        ${if name == "polkit.service" then ''
+          # Keep additional or custom triggers and the separate rules
+          # reload trigger. Only replace the stock, path-only trigger.
+          trigger=$(sed -n 's/^X-Restart-Triggers=//p' "$file")
+          if [[ $trigger == ${builtins.storeDir}/*-X-Restart-Triggers-polkit &&
+                -f $trigger && $(< "$trigger") == "$profile" ]]; then
+            sed -i "s/^X-Restart-Triggers=.*/X-Restart-Triggers=polkit-1-$digest/" "$file"
+          fi
+        '' else ''
+          # A running daemon must not keep referring to a GC'd generation.
+          envLine="Environment=\"XDG_DATA_DIRS=$profile/share\""
+          if grep -Fqx "$envLine" "$file" && grep -Fqx '[Unit]' "$file"; then
+            substituteInPlace "$file" --replace-fail "$envLine" \
+              'Environment="XDG_DATA_DIRS=/run/current-system/sw/share"'
+            sed -i "/^\[Unit\]$/a X-AccountsService-Data=$digest" "$file"
+          fi
+        ''}
+      '';
+    };
+
   # the package as nixpkgs has it, whatever s6.systemdPackages did to `pkgs`:
   # systemd-boot's installer and `systemd-analyze security` are taken out of
   # it (see boot-tool.nix, client-tools.nix)
@@ -123,7 +175,7 @@ in
     # .wants/.requires links.  Nothing is copied from a systemd package.
     system.build.systemUnits = (generateUnits {
       type = "system";
-      units = enabledUnits;
+      units = lib.mapAttrs profileUnit enabledUnits;
       upstreamUnits = [ ];
       upstreamWants = [ ];
     }).overrideAttrs (old: {

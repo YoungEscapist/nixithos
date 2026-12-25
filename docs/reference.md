@@ -279,6 +279,12 @@ $ nixith generations              # the system's generations
 $ sudo nixith switch --flake /etc/nixith#box   # flake: nixithConfigurations.box
 ```
 
+Choosing an older generation in the boot menu loads its system packages and
+services for that boot. Edits in `/etc/nixith` and files in `/home` persist
+across generations. Restoring a [Btrfs snapshot](installer-disk.md) is a
+separate operation. Use `readlink -f /run/booted-system` to see what booted
+and `readlink -f /run/current-system` to see what is active now.
+
 **Rebuild part of the configuration without touching the rest:**
 
 ```console
@@ -328,6 +334,19 @@ change (`nix store diff-closures`; `--full` for all of the lines). It changes
 nothing; as root it also sees which units run now (`sudo nixith diff`).
 `--system PATH` compares an already built system. The same classification
 as `switch-to-configuration` uses, in `switch-to-configuration plan`.
+
+With the default service definitions, installing an unrelated command-line
+tool leaves polkit and AccountsService running. Changes under
+`share/polkit-1` or `share/accountsservice` in the system profile still
+trigger the corresponding service. If activation reports a failed start,
+check `sudo nixith why polkit.service` and `sudo nixith why accounts-daemon.service`.
+After correcting the problem, run `sudo nixith switch` again.
+
+Services started before login with `loginctl enable-linger` can request
+shutdown through polkit using the current session. When upgrading, boot
+the new generation to load the updated elogind and user manager. Check
+the saved setting with `loginctl show-user "$USER" -p Linger`. An upgrade
+preserves any existing linger setting.
 
 `nixith why UNIT` says what the service manager knows about a unit: its state
 and how it ended (exit status, or the signal), what s6 or dinit says of it,
@@ -583,6 +602,7 @@ $ nix-build -A tests.s6-rescan      # supervisor restarts in a temporary directo
 $ nix-build -A tests.boot           # the following tests boot VMs
 $ nix-build -A tests.units          #   the behaviour of units, one property at a time
 $ nix-build -A tests.switch         #   switching the configuration live
+$ nix-build -A dinit.desktop-switch # desktop services and session power management
 $ nix-build -A tests.login          #   logging in on the console and over ssh
 $ nix-build -A tests.replace        #   replace mode: the cache + swapped libraries
 $ nix-build -A tests.elogind        #   sessions and loginctl

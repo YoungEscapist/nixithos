@@ -39,6 +39,14 @@ let
     }
     scope=$1 unit=$2 name=$3
     if [ "$scope" = user ]; then ctl="systemctl --user" bus=--session; else ctl=systemctl bus=--system; fi
+    # Don't start a second readiness timeout for a job that just failed
+    # in the current switch (e.g. AccountsService asking for polkit).
+    # If the switch was killed, an unlocked file is always stale.
+    lock=/run/nixos/switch-to-configuration.lock
+    if [[ $scope == system && -s $lock ]] && grep -Fxq -- "$unit" "$lock" &&
+       ! ${pkgs.util-linux}/bin/flock -s -n "$lock" true; then
+      exit 1
+    fi
     $ctl start "$unit" || exit 1
     for i in $(seq 900); do
       if dbus-send $bus --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus \

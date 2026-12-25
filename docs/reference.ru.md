@@ -275,6 +275,12 @@ $ nixith generations              # поколения системы
 $ sudo nixith switch --flake /etc/nixith#box   # flake: nixithConfigurations.box
 ```
 
+Если выбрать в меню загрузчика старое поколение, на этот раз загрузятся его
+системные пакеты и службы. Правки в `/etc/nixith` и файлы в `/home` сохранятся.
+[Снимок Btrfs](ru/installer-disk.md) восстанавливают отдельно.
+Команда `readlink -f /run/booted-system` покажет, что загрузилось,
+а `readlink -f /run/current-system` — какая система активна сейчас.
+
 **Пересобрать часть конфигурации, не трогая остальное:**
 
 ```console
@@ -322,6 +328,20 @@ $ sudo nixith services            # список юнитов в консоли
 меняет; от root ещё видит, какие юниты работают сейчас (`sudo nixith diff`).
 `--system ПУТЬ` сравнивает уже собранную систему. Классификация та же, что у
 `switch-to-configuration`: `switch-to-configuration plan`.
+
+При стандартных настройках установка обычной консольной утилиты оставляет
+polkit и AccountsService запущенными. Изменения в `share/polkit-1` или
+`share/accountsservice` системного профиля по-прежнему вызывают перезапуск
+соответствующей службы. При ошибке запуска проверьте `sudo nixith why polkit.service`
+и `sudo nixith why accounts-daemon.service`. После устранения причины повторите
+`sudo nixith switch`.
+
+Службы, запущенные до входа пользователя с помощью `loginctl enable-linger`,
+могут запрашивать выключение через polkit с учётом текущего сеанса.
+При обновлении с предыдущей версии перезагрузитесь в новое поколение,
+чтобы обновились elogind и менеджер пользователя. Проверить настройку
+автозапуска можно командой `loginctl show-user "$USER" -p Linger`.
+Обновление сохраняет уже включённый автозапуск.
 
 `nixith why ЮНИТ` говорит всё, что знает менеджер служб: состояние и чем
 кончил (код выхода или сигнал), что о нём говорит s6 или dinit, цепочку
@@ -576,6 +596,7 @@ $ nix-build -A tests.s6-rescan      # перезапуск наблюдател�
 $ nix-build -A tests.boot           # следующие тесты запускают ВМ
 $ nix-build -A tests.units          #   поведение юнитов по одному свойству
 $ nix-build -A tests.switch         #   переключение конфигурации на лету
+$ nix-build -A dinit.desktop-switch # службы рабочего стола и выключение из сеанса
 $ nix-build -A tests.login          #   вход с консоли и по ssh
 $ nix-build -A tests.replace        #   режим replace: кэш + подменённые библиотеки
 $ nix-build -A tests.elogind        #   сессии и loginctl

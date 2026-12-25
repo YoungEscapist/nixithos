@@ -287,7 +287,7 @@
 
     with subtest("enable-linger during cleanup survives the old session"):
         base = "/run/user-managers"
-        marker = f"{base}/.sessions/1000.templinger"
+        runtime = "/run/user/1000"
         stopping = f"{base}/.sessions/1000.stopping"
         gone = f"{base}/.gone-1000"
         manager = f"{base}/user-1000"
@@ -297,7 +297,9 @@
         machine.send_chars("alice\n")
         machine.wait_until_tty_matches("3", "Password: ")
         machine.send_chars("wonderland\n")
-        machine.wait_until_succeeds(f"test -e {marker} && test -s /run/user/1000/hello.out", timeout=60)
+        machine.wait_until_succeeds(f"test -s {runtime}/hello.out", timeout=60)
+        machine.succeed("loginctl show-user alice -p Linger | grep -Fx Linger=no")
+        machine.fail("test -e /var/lib/elogind/linger/alice")
         # Hold teardown open while the directory is already out of the scan.
         child = machine.succeed(f"s6-svstat -o pid {manager}").strip()
         assert int(child) > 1
@@ -308,11 +310,16 @@
         try:
             machine.send_chars("exit\n")
             machine.wait_until_succeeds(f"test -e {stopping} && test -d {gone}", timeout=30)
+            # Even with no sessions left, elogind must wait for the user
+            # manager. A normal login must never write a persistent flag.
+            machine.wait_until_fails("loginctl list-sessions --no-legend | grep -w alice", timeout=15)
+            machine.succeed(f"test -s {runtime}/hello.out && mountpoint -q {runtime}")
+            machine.fail("test -e /var/lib/elogind/linger/alice")
             machine.succeed("loginctl enable-linger alice")
         finally:
             machine.succeed(f"kill -CONT {supervisor}")
         machine.wait_until_fails(f"test -e {stopping}", timeout=60)
-        machine.succeed(f"test -e /var/lib/elogind/linger/alice && test ! -e {marker}")
+        machine.succeed("test -e /var/lib/elogind/linger/alice")
         machine.wait_until_succeeds(f"test -d {manager} && pgrep -u alice -f 'sleep infinity'", timeout=40)
         machine.succeed("loginctl disable-linger alice")
         machine.wait_until_fails(f"test -d {manager} || test -e {stopping} || pgrep -u alice", timeout=90)

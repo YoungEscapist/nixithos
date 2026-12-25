@@ -54,8 +54,13 @@ SCAN=/run/service
 
 if [[ $action != plan ]]; then
   mkdir -p /run/nixos
-  exec 9> /run/nixos/switch-to-configuration.lock
+  # While locked, the file lists the system units that failed this
+  # transaction. A competing switch must not truncate it while waiting.
+  switch_lock=/run/nixos/switch-to-configuration.lock
+  exec 9>> "$switch_lock"
   flock 9 || { echo "could not acquire the switch lock" >&2; exit 1; }
+  : > "$switch_lock"
+  trap ': > "$switch_lock"' EXIT
 fi
 
 if [[ $action != plan && -z ${NIXOS_NO_CHECK-} && -n ${PRE_SWITCH_CHECK-} ]]; then
@@ -551,7 +556,23 @@ rm -f "$conv"
 # --------------------------------------------------------------------------
 # 4. start what is new (in the order ranks give), reload what asked for it
 
+declare -A failed_jobs=()
 if [[ $running_init == dinit ]]; then
+  switch_job() {
+    local unit=$1 status
+    shift
+    "${DINITCTL[@]}" --quiet "$@" && return 0
+    status=$?
+    rc=4
+    # A failed start already waited for readiness. Don't spend another
+    # full timeout on it in both the boot catch-up and target reactivation
+    # passes. A subsequent switch or manual start can try again.
+    if [[ $running_kind == dinit ]]; then
+      failed_jobs[$unit]=1
+      printf '%s\n' "$unit" >&9
+      echo "warning: dinit could not $1 $unit (status $status)" >&2
+    fi
+  }
   # dinit restart waits forever for a waits-for dependency explicitly
   # stopped in step 1. Bring these back in rank order with the restarts.
   # The other controllers still restart before starting new services.
@@ -585,9 +606,9 @@ if [[ $running_init == dinit ]]; then
       atom=${NEW_ATOMS[$unit]%% *}
       dname "$atom"
       if restart_is_up "$atom"; then
-        "${DINITCTL[@]}" --quiet restart --force "$DN" || rc=4
+        switch_job "$unit" restart --force "$DN"
       else
-        "${DINITCTL[@]}" --quiet start "$DN" || rc=4
+        switch_job "$unit" start "$DN"
       fi
       continue
     fi
@@ -595,7 +616,7 @@ if [[ $running_init == dinit ]]; then
     for atom in ${NEW_ATOMS[$unit]}; do
       [[ $atom == *-log ]] && continue
       dname "$atom"
-      "${DINITCTL[@]}" --quiet start "$DN" || rc=4
+      switch_job "$unit" start "$DN"
     done
   done < <(switch_actions)
   start_atoms=()
@@ -610,11 +631,12 @@ if [[ $running_init == dinit ]]; then
     up+="${line%% *} "
   done <<< "$listing"
   while read -r _ unit; do
+    [[ -z ${failed_jobs[$unit]-} ]] || continue
     for atom in ${NEW_ATOMS[$unit]}; do
       [[ $atom == *-log ]] && continue
       is_up "$atom" && continue
       dname "$atom"
-      "${DINITCTL[@]}" --quiet start "$DN" || rc=4
+      switch_job "$unit" start "$DN"
     done
   done < <(for unit in "${!NEW_BOOT[@]}"; do
              [[ ${NEW_BOOT[$unit]} == 1 ]] && printf '%s %s\n' "${NEW_UNIT_RANK[$unit]}" "$unit"
@@ -669,10 +691,11 @@ fi
 if [[ $action == switch || $action == test ]]; then
   systemctl_new=$toplevel/sw/bin/systemctl
   [[ -x $systemctl_new ]] || systemctl_new=systemctl
+  skip="${rerun[*]-} ${!failed_jobs[*]}"
   if [[ -n ${NEW_HASH[sysinit-reactivation.target]-} ]]; then
-    S6_SWITCH_SKIP="${rerun[*]-}" "$systemctl_new" start sysinit-reactivation.target >&2 || rc=4
+    S6_SWITCH_SKIP="$skip" "$systemctl_new" start sysinit-reactivation.target >&2 || rc=4
   fi
-  S6_SWITCH_SKIP="${rerun[*]-}" "$systemctl_new" start default.target >&2 || rc=4
+  S6_SWITCH_SKIP="$skip" "$systemctl_new" start default.target >&2 || rc=4
 fi
 
 # --------------------------------------------------------------------------

@@ -37,10 +37,8 @@ set -u
 SELF=$0
 SCAN=/run/user-managers
 SESSIONS=$SCAN/.sessions
-# what each manager keeps: its scan directory, s6-rc, the copy of the database,
-# the state of its units.  Not in $XDG_RUNTIME_DIR, which the login manager
-# removes as soon as the user has no session and does not linger: the
-# manager has to be there until its services are stopped.
+# The state directory lasts until the manager has stopped. elogind watches
+# it to keep /run/user/UID mounted until the last user service has exited.
 STATES=$SCAN/.state
 DEFAULT_PATH='@defaultPath@'
 
@@ -141,40 +139,11 @@ stop_manager() {
 # Users that stay around without a session (loginctl enable-linger)
 lingering() { [[ -e /var/lib/elogind/linger/$1 || -e /var/lib/systemd/linger/$1 ]]; }
 
-# The login manager takes /run/user/UID away when the last session ends.  The
-# manager of the user has to be down by then, so for as long as it runs the
-# user is made to linger, and let go again once it is not.
-templinger_on() {
+# Without a login manager we made the runtime directory ourselves. Never
+# remove a directory needed by a new explicit request to linger.
+release_runtime() {
   local user=$1 uid=$2
-  command -v loginctl > /dev/null 2>&1 || return 0
   lingering "$user" && return 0
-  if loginctl enable-linger "$user" 2> /dev/null; then
-    : > "$SESSIONS/$uid.templinger"
-  fi
-}
-
-# Both elogind and our loginctl touch the linger file on every enable,
-# even if the user already lingers. A later request belongs to the user.
-# Check again after stop_manager: the old directory and the last process
-# may both disappear before the asynchronous cleanup has finished.
-permanent_linger() {
-  local user=$1 marker=$SESSIONS/$2.templinger
-  lingering "$user" || return 1
-  [[ -e $marker ]] || return 0
-  [[ /var/lib/elogind/linger/$user -nt $marker ||
-     /var/lib/systemd/linger/$user -nt $marker ]] || return 1
-  rm -f "$marker"
-  return 0
-}
-
-templinger_off() {
-  local user=$1 uid=$2
-  permanent_linger "$user" "$uid" && return 0
-  if [[ -e $SESSIONS/$uid.templinger ]]; then
-    rm -f "$SESSIONS/$uid.templinger"
-    loginctl disable-linger "$user" 2> /dev/null
-  fi
-  # without a login manager nobody else is going to remove it
   if [[ -e $SESSIONS/$uid.createdrt ]]; then
     rm -f "$SESSIONS/$uid.createdrt"
     rm -rf "/run/user/${uid:?}"
@@ -212,7 +181,6 @@ cmd_hook() {
       fi
       local started=0
       start_manager "$uid" && started=1
-      templinger_on "$user" "$uid"
       # As pam_systemd waits for user@UID.service: the session begins with
       # the user's services up (the session bus, which the next PAM module
       # tells the session about).  Not forever, as with systemd's timeout.
@@ -314,8 +282,7 @@ cmd_supervise() {
         continue
       fi
       name=$(id -nu "$uid" 2>/dev/null) || name=
-      # Temporary lingering set up for a session does not count.
-      if permanent_linger "$name" "$uid"; then
+      if lingering "$name"; then
         [[ -e $SESSIONS/$uid.idle ]] && rm -f "$SESSIONS/$uid.idle"
         continue
       fi
@@ -330,7 +297,7 @@ cmd_supervise() {
       rm -f "$SESSIONS/$uid.idle"
       : > "$SESSIONS/$uid.stopping"
       ( stop_manager "$uid"
-        templinger_off "$name" "$uid"
+        release_runtime "$name" "$uid"
         # (not if somebody has logged in again in the meantime)
         rmdir "$SESSIONS/$uid" 2>/dev/null
         rm -f "$SESSIONS/$uid.stopping" ) &
@@ -349,27 +316,10 @@ cmd_run() {
   install -d -m 0711 "$STATES"
   rm -rf "${STATES:?}/${uid:?}"
   install -d -m 0700 -o "$uid" -g "$gid" "$STATES/$uid" || exit 1
-  # The control group.  libsystemd (here libelogind) tells whose a process is
-  # by its control group, and polkit asks it about the processes of the
-  # user's services (rtkit's test, desktop services asking for things).
-  # systemd keeps them in user-UID.slice/user@UID.service and polkit goes on
-  # from the user to their session; elogind has nothing but sessions, each a
-  # control group "/ID", and knows the user of a process only by the session
-  # it is in.  With elogind the manager joins the user's session, then, as
-  # what a session starts does on systems with elogind (a desktop's
-  # pipewire); without a session (lingering) it is systemd's place.
-  local cg=/sys/fs/cgroup/user.slice/user-$uid.slice/user@$uid.service sid=
-  if [[ -r /run/systemd/users/$uid ]]; then
-    local k v first=
-    while IFS='=' read -r k v; do
-      case $k in
-        DISPLAY) sid=$v ;;
-        SESSIONS) first=${v%% *} ;;
-      esac
-    done < "/run/systemd/users/$uid"
-    [[ -n $sid ]] || sid=$first
-  fi
-  [[ -n $sid && -d /sys/fs/cgroup/$sid ]] && cg=/sys/fs/cgroup/$sid
+  # The manager can predate a login and survive the last logout. Keep
+  # it independent of any one session. libelogind recognises the owner of
+  # this exact path so that polkit can look up the user's current display.
+  local cg=/sys/fs/cgroup/user.slice/user-$uid.slice/user@$uid.service
   if [[ -e /sys/fs/cgroup/cgroup.procs ]] && mkdir -p "$cg" 2>/dev/null; then
     echo "$$" > "$cg/cgroup.procs" 2>/dev/null || log "cannot move into $cg"
   fi
