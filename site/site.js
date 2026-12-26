@@ -26,46 +26,6 @@ document.addEventListener("keydown", event => {
   }
 });
 
-const demo = document.querySelector(".hero video");
-const playback = document.querySelector(".playback");
-const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-let playDemo = !motion.matches;
-let onScreen = false;
-
-function updateDemo() {
-  if (!onScreen || !playDemo || document.hidden) {
-    demo.pause();
-    return;
-  }
-  demo.play().catch(error => {
-    if (error.name !== "AbortError") playDemo = false;
-  });
-}
-function updatePlaybackButton() {
-  const label = demo.paused ? playback.dataset.play : playback.dataset.pause;
-  playback.setAttribute("aria-label", label);
-  playback.title = label;
-  playback.classList.toggle("playing", !demo.paused);
-}
-demo.addEventListener("play", updatePlaybackButton);
-demo.addEventListener("pause", updatePlaybackButton);
-demo.addEventListener("error", () => { playback.hidden = true; });
-playback.addEventListener("click", () => {
-  playDemo = demo.paused;
-  updateDemo();
-});
-motion.addEventListener("change", () => {
-  playDemo = !motion.matches;
-  updateDemo();
-});
-document.addEventListener("visibilitychange", updateDemo);
-new IntersectionObserver(([entry]) => {
-  onScreen = entry.intersectionRatio >= 0.25;
-  updateDemo();
-}, { threshold: 0.25 }).observe(demo);
-updatePlaybackButton();
-playback.hidden = false;
-
 const init = document.getElementById("init");
 const setting = document.querySelector("#install .setting code");
 const language = document.querySelector(".lang");
