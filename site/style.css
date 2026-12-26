@@ -106,10 +106,14 @@ nav { margin-left:auto; gap: 32px; color: var(--sub) }
 .lang svg { border-radius:2px }
 .lang:hover { background:var(--raised) }
 .hero {
+  --landscape-size:cover;
+  --landscape-image:url("img/ascii-landscape.webp");
+  --landscape-glints:url("img/ascii-glints.webp");
   isolation:isolate;
   position:relative;
   display:grid;
   align-content:center;
+  overflow:clip;
   min-height:100vh;
   min-height:100svh;
   text-align:center;
@@ -122,10 +126,29 @@ nav { margin-left:auto; gap: 32px; color: var(--sub) }
   inset:0;
   pointer-events:none;
   z-index:-1;
-  background:center / min(82vw,72svh,720px) no-repeat url("img/nixithos-symbolic.svg");
-  opacity:.12;
+  background:center bottom / var(--landscape-size) no-repeat var(--landscape-image);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .hero::before { background-image:var(--landscape-glints),var(--landscape-image) }
+}
+@media (min-aspect-ratio: 2/1) {
+  .hero { --landscape-size:contain }
+}
+@media (max-aspect-ratio: 3/4) {
+  .hero {
+    --landscape-image:url("img/ascii-landscape-portrait.webp");
+    --landscape-glints:url("img/ascii-glints-portrait.webp");
+  }
 }
 .hero .lead { color:var(--ink) }
+.ascii-detail {
+  display:block;
+  width:min(100%,360px);
+  height:auto;
+  margin-top:20px;
+}
+.comparison-notes .ascii-detail { margin-top:24px }
+.about .ascii-detail { width:min(100%,240px); margin-top:12px }
 .language-glyphs,.language-glyphs * { -webkit-text-fill-color:transparent; text-decoration-color:transparent }
 .language-canvas { position:fixed; z-index:2; inset:0; width:100%; height:100%; pointer-events:none }
 .restoring-language-position details::details-content { transition:none }
@@ -274,6 +297,8 @@ footer a { display:inline-block; min-height:44px; align-content:center; max-widt
 }
 @media (max-width:1100px) {
   section { gap:32px }
+  .download-title { display:grid; grid-template-columns:1fr minmax(0,32%); column-gap:24px }
+  .download-title .ascii-detail { grid-area:1/2/3/3; align-self:center; margin:0 }
   #download { grid-template-columns:minmax(0,1fr); gap:20px }
   #download .intro { max-width:60ch }
   #download .resources { order:1 }
@@ -311,6 +336,9 @@ footer a { display:inline-block; min-height:44px; align-content:center; max-widt
   .resources { gap:0 20px }
 }
 @media (max-width:560px) {
+  .download-title { display:block }
+  .download-title .ascii-detail { margin-top:14px }
+  .ascii-detail { margin-top:14px }
   .top { gap:12px }
   .brand { gap:8px; font-size:18px }
   .brand img { width:28px; height:28px }
