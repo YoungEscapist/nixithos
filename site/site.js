@@ -92,3 +92,81 @@ if (navigator.clipboard?.writeText) {
     wrapper.append(term, button, status);
   });
 }
+
+const toolsSection = document.querySelector(".tools");
+if (toolsSection && "ResizeObserver" in window) {
+  const walls = ["brickwork", "brickwork brickwork-right"].map(className => {
+    const wall = document.createElement("div");
+    wall.className = className;
+    wall.setAttribute("aria-hidden", "true");
+    toolsSection.append(wall);
+    return wall;
+  });
+  let wallWidth = 0;
+  let courseHeight = 0;
+  let columns = 0;
+  let slopeStart = 0;
+  let taperBricks = 0;
+  let layingUntil = 0;
+
+  const watchTopics = new MutationObserver(changes => {
+    layingUntil = changes.some(({ target }) => target.open) ? performance.now() + 700 : 0;
+  });
+  watchTopics.observe(toolsSection, { subtree: true, attributes: true, attributeFilter: ["open"] });
+
+  const watchWalls = new ResizeObserver(() => {
+    const width = walls[0].clientWidth;
+    if (!width) {
+      wallWidth = 0;
+      walls.forEach(wall => wall.replaceChildren());
+      return;
+    }
+
+    const height = toolsSection.getBoundingClientRect().height;
+    const resized = width !== wallWidth;
+    if (resized) {
+      wallWidth = width;
+      columns = Math.max(width >= 270 ? 3 : 2, Math.round(width / 125));
+      courseHeight = Math.round(width / (columns + .5) / 2);
+      taperBricks = Math.max(1, columns - Math.max(2, Math.floor(columns / 2)));
+      const visibleCourses = Math.floor(height / courseHeight);
+      slopeStart = Math.max(0, Math.floor((visibleCourses - 2 * taperBricks) / 2));
+      for (const wall of walls) {
+        wall.replaceChildren();
+        wall.style.setProperty("--course-height", `${courseHeight}px`);
+      }
+    }
+
+    const courseCount = Math.floor(height / courseHeight);
+    const animate = !resized && performance.now() < layingUntil;
+    for (const wall of walls) {
+      while (wall.childElementCount > courseCount) wall.lastElementChild.remove();
+      const firstNewRow = wall.childElementCount;
+      for (let row = firstNewRow; row < courseCount; row++) {
+        const course = document.createElement("div");
+        course.className = "brick-course";
+        const slopeRow = row - slopeStart;
+        const removed = Math.min(taperBricks, Math.max(0, Math.floor(slopeRow / 2) + 1));
+        const staggered = slopeRow % 2 === 0;
+        // The extra brick hangs past the outer edge, leaving the inside ends whole.
+        const brickCount = columns - removed + Number(staggered);
+        const brickWidthPercent = 100 / (columns + .5);
+        course.style.setProperty("--course-width", `${brickCount * brickWidthPercent}%`);
+        course.style.setProperty("--course-offset", `${staggered ? -brickWidthPercent / 2 : 0}%`);
+        for (let brickIndex = 0; brickIndex < brickCount; brickIndex++) {
+          const brick = document.createElement("span");
+          brick.className = "brick";
+          const sample = (row + brickIndex * 3) % 4;
+          brick.style.setProperty("--brick-sample", `${100 * sample / 3}%`);
+          if (animate) {
+            brick.classList.add("brick-laying");
+            brick.style.setProperty("--brick-delay", `${Math.min(180, (row - firstNewRow) * 27 + brickIndex * 24)}ms`);
+          }
+          course.append(brick);
+        }
+        wall.append(course);
+      }
+    }
+  });
+  watchWalls.observe(toolsSection);
+}
