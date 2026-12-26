@@ -1,0 +1,285 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -728 4224 926" width="4224" height="926">
+  <title>systemd</title>
+  <desc>s6, dinit, runit, OpenRC, Finit, ninit</desc>
+  <style>svg { fill:#f4f4f4 }</style>
+  <!-- Each symbol is a complete init name in Golos Text. Each use places one uncut word. -->
+  <defs>
+    <path id="s6" d="M259 14Q190 14 142 -1Q94 -15 64 -40Q34 -65 19 -97Q3 -130 0 -164H185Q189 -148 204 -135Q219 -123 259 -123Q301 -123 317 -133Q333 -143 333 -161Q333 -170 325 -177Q316 -184 293 -191Q269 -198 222 -206Q183 -212 145 -223Q108 -234 78 -252Q49 -270 32 -299Q15 -328 15 -373Q15 -424 44 -462Q73 -501 128 -522Q183 -544 259 -544Q345 -544 396 -518Q447 -491 471 -450Q495 -409 499 -366H313Q309 -386 294 -397Q280 -407 256 -407Q224 -407 212 -397Q200 -387 200 -374Q200 -358 221 -348Q243 -339 297 -332Q336 -326 375 -315Q414 -305 446 -285Q479 -265 499 -235Q519 -205 519 -162Q519 -108 488 -68Q458 -28 400 -7Q343 14 259 14ZM883 14Q737 14 660 -66Q583 -146 583 -327V-347Q583 -479 621 -559Q658 -640 728 -677Q797 -714 892 -714Q967 -714 1022 -695Q1076 -676 1108 -631Q1141 -586 1146 -508H951Q945 -528 930 -539Q915 -550 887 -550Q860 -550 840 -537Q819 -524 808 -493Q797 -462 796 -405Q817 -434 857 -448Q896 -461 948 -461Q1019 -461 1066 -433Q1113 -405 1137 -355Q1161 -305 1161 -243V-232Q1161 -157 1128 -101Q1095 -46 1032 -16Q970 14 883 14ZM872 -150Q906 -150 924 -172Q941 -194 941 -229V-239Q941 -273 924 -295Q906 -316 872 -316Q838 -316 820 -295Q803 -273 803 -239V-229Q803 -194 820 -172Q838 -150 872 -150Z"/>
+    <path id="dinit" d="M219 14Q156 14 106 -16Q57 -46 29 -106Q0 -166 0 -258V-278Q0 -365 27 -424Q54 -483 103 -514Q153 -544 220 -544Q265 -544 304 -525Q343 -506 369 -469V-700H554V0H382V-66Q363 -33 324 -10Q285 14 219 14ZM276 -137Q301 -137 322 -149Q343 -162 356 -186Q369 -211 369 -247V-288Q369 -324 356 -347Q343 -370 322 -381Q302 -393 276 -393Q239 -393 215 -365Q190 -338 190 -278V-258Q190 -196 216 -167Q242 -137 276 -137ZM653 0V-530H839V0ZM746 -580Q695 -580 669 -602Q642 -624 642 -660Q642 -696 669 -718Q695 -740 746 -740Q797 -740 824 -718Q850 -696 850 -660Q850 -624 824 -602Q798 -580 746 -580ZM939 0V-530H1110V-464Q1129 -497 1170 -521Q1210 -544 1279 -544Q1370 -544 1416 -494Q1463 -445 1463 -349V0H1278V-310Q1278 -350 1261 -371Q1244 -392 1206 -392Q1178 -392 1159 -381Q1141 -370 1133 -352Q1124 -334 1124 -310V0ZM1557 0V-530H1743V0ZM1650 -580Q1599 -580 1573 -602Q1546 -624 1546 -660Q1546 -696 1573 -718Q1599 -740 1650 -740Q1701 -740 1728 -718Q1754 -696 1754 -660Q1754 -624 1728 -602Q1702 -580 1650 -580ZM2080 6Q2010 6 1965 -13Q1920 -31 1899 -76Q1878 -121 1878 -199V-380H1816V-530H1878V-650H2063V-530H2174V-380H2063V-234Q2063 -186 2076 -165Q2088 -145 2130 -145Q2157 -145 2184 -148V-2Q2161 2 2135 4Q2109 6 2080 6Z"/>
+    <path id="runit" d="M0 0V-530H171V-464Q179 -483 196 -502Q212 -520 237 -532Q262 -544 292 -544Q306 -544 318 -542Q329 -541 339 -537V-380Q330 -385 312 -388Q294 -392 274 -392Q242 -392 223 -382Q203 -371 194 -353Q185 -334 185 -310V0ZM579 14Q491 14 444 -36Q398 -86 398 -187V-530H583V-220Q583 -181 600 -159Q616 -138 654 -138Q680 -138 698 -149Q715 -159 723 -178Q732 -197 732 -220V-530H917V0H745V-66Q726 -33 685 -9Q645 14 579 14ZM1009 0V-530H1180V-464Q1199 -497 1240 -521Q1280 -544 1349 -544Q1440 -544 1486 -494Q1533 -445 1533 -349V0H1348V-310Q1348 -350 1331 -371Q1314 -392 1276 -392Q1248 -392 1229 -381Q1211 -370 1203 -352Q1194 -334 1194 -310V0ZM1627 0V-530H1813V0ZM1720 -580Q1669 -580 1643 -602Q1616 -624 1616 -660Q1616 -696 1643 -718Q1669 -740 1720 -740Q1771 -740 1798 -718Q1824 -696 1824 -660Q1824 -624 1798 -602Q1772 -580 1720 -580ZM2150 6Q2080 6 2035 -13Q1990 -31 1969 -76Q1948 -121 1948 -199V-380H1886V-530H1948V-650H2133V-530H2244V-380H2133V-234Q2133 -186 2146 -165Q2158 -145 2200 -145Q2227 -145 2254 -148V-2Q2231 2 2205 4Q2179 6 2150 6Z"/>
+    <path id="OpenRC" d="M349 14Q279 14 215 -6Q152 -27 103 -70Q55 -113 28 -182Q0 -250 0 -345V-365Q0 -456 28 -522Q55 -588 103 -630Q152 -673 215 -693Q279 -714 349 -714Q421 -714 484 -693Q548 -673 596 -630Q644 -588 672 -522Q699 -456 699 -365V-345Q699 -251 672 -182Q644 -114 596 -71Q547 -27 484 -7Q421 14 349 14ZM349 -166Q384 -166 412 -183Q440 -199 456 -238Q473 -277 473 -345V-365Q473 -429 456 -466Q440 -502 412 -518Q384 -534 349 -534Q315 -534 287 -518Q260 -502 243 -466Q226 -429 226 -365V-345Q226 -277 243 -238Q260 -199 287 -183Q315 -166 349 -166ZM781 200V-530H952V-464Q972 -497 1011 -521Q1050 -544 1116 -544Q1219 -544 1277 -477Q1335 -410 1335 -278V-258Q1335 -166 1306 -106Q1278 -46 1229 -16Q1179 14 1116 14Q1070 14 1031 -5Q992 -24 966 -61V200ZM1059 -137Q1093 -137 1119 -167Q1144 -196 1144 -258V-278Q1144 -338 1120 -365Q1096 -393 1059 -393Q1034 -393 1012 -381Q991 -370 979 -347Q966 -323 966 -288V-247Q966 -211 979 -186Q992 -162 1013 -149Q1034 -137 1059 -137ZM1671 14Q1589 14 1525 -16Q1461 -46 1424 -106Q1387 -167 1387 -258V-278Q1387 -367 1422 -425Q1457 -484 1520 -514Q1582 -544 1661 -544Q1800 -544 1868 -476Q1936 -407 1936 -276V-218H1576Q1578 -186 1590 -165Q1603 -145 1623 -135Q1644 -125 1671 -125Q1708 -125 1727 -137Q1747 -149 1754 -167H1928Q1912 -75 1847 -31Q1781 14 1671 14ZM1666 -405Q1641 -405 1621 -396Q1602 -387 1590 -370Q1579 -353 1577 -326H1753Q1752 -354 1741 -371Q1730 -389 1711 -397Q1692 -405 1666 -405ZM2008 0V-530H2179V-464Q2198 -497 2239 -521Q2279 -544 2348 -544Q2439 -544 2485 -494Q2532 -445 2532 -349V0H2347V-310Q2347 -350 2330 -371Q2313 -392 2275 -392Q2247 -392 2228 -381Q2210 -370 2202 -352Q2193 -334 2193 -310V0ZM2632 0V-700H2942Q3041 -700 3104 -671Q3168 -642 3199 -588Q3230 -534 3230 -457Q3230 -386 3198 -334Q3166 -282 3100 -253L3250 0H3011L2893 -224H2852V0ZM2852 -383H2911Q2965 -383 2986 -403Q3008 -422 3008 -457Q3008 -492 2986 -511Q2965 -531 2911 -531H2852ZM3653 14Q3555 14 3479 -21Q3402 -57 3358 -136Q3314 -215 3314 -346V-365Q3314 -458 3341 -524Q3367 -590 3413 -632Q3460 -674 3521 -694Q3583 -714 3653 -714Q3717 -714 3773 -699Q3830 -684 3873 -652Q3917 -620 3943 -568Q3969 -516 3973 -441H3751Q3744 -493 3716 -513Q3689 -534 3653 -534Q3622 -534 3596 -517Q3570 -501 3555 -464Q3540 -428 3540 -365V-344Q3540 -296 3549 -262Q3557 -228 3573 -207Q3589 -185 3609 -176Q3629 -166 3653 -166Q3693 -166 3719 -187Q3745 -208 3751 -259H3973Q3969 -183 3944 -131Q3918 -78 3875 -47Q3832 -15 3775 0Q3718 14 3653 14Z"/>
+    <path id="Finit" d="M0 0V-700H509V-536H220V-404H479V-248H220V0ZM588 0V-530H774V0ZM681 -580Q630 -580 604 -602Q577 -624 577 -660Q577 -696 604 -718Q630 -740 681 -740Q732 -740 759 -718Q785 -696 785 -660Q785 -624 759 -602Q733 -580 681 -580ZM874 0V-530H1045V-464Q1064 -497 1105 -521Q1145 -544 1214 -544Q1305 -544 1351 -494Q1398 -445 1398 -349V0H1213V-310Q1213 -350 1196 -371Q1179 -392 1141 -392Q1113 -392 1094 -381Q1076 -370 1068 -352Q1059 -334 1059 -310V0ZM1492 0V-530H1678V0ZM1585 -580Q1534 -580 1508 -602Q1481 -624 1481 -660Q1481 -696 1508 -718Q1534 -740 1585 -740Q1636 -740 1663 -718Q1689 -696 1689 -660Q1689 -624 1663 -602Q1637 -580 1585 -580ZM2015 6Q1945 6 1900 -13Q1855 -31 1834 -76Q1813 -121 1813 -199V-380H1751V-530H1813V-650H1998V-530H2109V-380H1998V-234Q1998 -186 2011 -165Q2023 -145 2065 -145Q2092 -145 2119 -148V-2Q2096 2 2070 4Q2044 6 2015 6Z"/>
+    <path id="ninit" d="M0 0V-530H171V-464Q190 -497 231 -521Q271 -544 340 -544Q431 -544 477 -494Q524 -445 524 -349V0H339V-310Q339 -350 322 -371Q305 -392 267 -392Q239 -392 220 -381Q202 -370 194 -352Q185 -334 185 -310V0ZM618 0V-530H804V0ZM711 -580Q660 -580 634 -602Q607 -624 607 -660Q607 -696 634 -718Q660 -740 711 -740Q762 -740 789 -718Q815 -696 815 -660Q815 -624 789 -602Q763 -580 711 -580ZM904 0V-530H1075V-464Q1094 -497 1135 -521Q1175 -544 1244 -544Q1335 -544 1381 -494Q1428 -445 1428 -349V0H1243V-310Q1243 -350 1226 -371Q1209 -392 1171 -392Q1143 -392 1124 -381Q1106 -370 1098 -352Q1089 -334 1089 -310V0ZM1522 0V-530H1708V0ZM1615 -580Q1564 -580 1538 -602Q1511 -624 1511 -660Q1511 -696 1538 -718Q1564 -740 1615 -740Q1666 -740 1693 -718Q1719 -696 1719 -660Q1719 -624 1693 -602Q1667 -580 1615 -580ZM2045 6Q1975 6 1930 -13Q1885 -31 1864 -76Q1843 -121 1843 -199V-380H1781V-530H1843V-650H2028V-530H2139V-380H2028V-234Q2028 -186 2041 -165Q2053 -145 2095 -145Q2122 -145 2149 -148V-2Q2126 2 2100 4Q2074 6 2045 6Z"/>
+  </defs>
+  <g aria-label="s">
+    <use href="#OpenRC" transform="translate(93.5 -493.3) scale(0.05922 0.04941)"/>
+    <use href="#s6" transform="translate(343.7 -484.2) scale(0.05922 0.05989)"/>
+    <use href="#ninit" transform="translate(40.3 -436.0) scale(0.05949 0.05989)"/>
+    <use href="#runit" transform="translate(183.1 -436.0) scale(0.05949 0.05989)"/>
+    <use href="#dinit" transform="translate(332.1 -436.0) scale(0.05949 0.05989)"/>
+    <use href="#s6" transform="translate(18.9 -387.9) scale(0.05796 0.05989)"/>
+    <use href="#dinit" transform="translate(101.1 -387.9) scale(0.05796 0.05989)"/>
+    <use href="#s6" transform="translate(274.2 -387.9) scale(0.05916 0.05989)"/>
+    <use href="#ninit" transform="translate(357.8 -387.9) scale(0.05916 0.05989)"/>
+    <use href="#s6" transform="translate(15.4 -339.7) scale(0.05046 0.05989)"/>
+    <use href="#Finit" transform="translate(88.9 -339.7) scale(0.05046 0.05989)"/>
+    <use href="#OpenRC" transform="translate(25.7 -300.5) scale(0.05491 0.04941)"/>
+    <use href="#Finit" transform="translate(258.8 -291.5) scale(0.05491 0.05989)"/>
+    <use href="#dinit" transform="translate(62.0 -243.3) scale(0.05710 0.05989)"/>
+    <use href="#ninit" transform="translate(201.6 -243.3) scale(0.05710 0.05989)"/>
+    <use href="#runit" transform="translate(339.3 -243.3) scale(0.05710 0.05989)"/>
+    <use href="#s6" transform="translate(174.2 -195.1) scale(0.05449 0.05989)"/>
+    <use href="#ninit" transform="translate(252.4 -195.1) scale(0.05449 0.05989)"/>
+    <use href="#dinit" transform="translate(384.4 -195.1) scale(0.05449 0.05989)"/>
+    <use href="#Finit" transform="translate(334.1 -147.0) scale(0.05015 0.05989)"/>
+    <use href="#s6" transform="translate(455.4 -147.0) scale(0.05015 0.05989)"/>
+    <use href="#OpenRC" transform="translate(8.7 -107.8) scale(0.05498 0.04941)"/>
+    <use href="#ninit" transform="translate(289.8 -98.8) scale(0.06169 0.05989)"/>
+    <use href="#s6" transform="translate(437.3 -98.8) scale(0.06169 0.05989)"/>
+    <use href="#s6" transform="translate(32.2 -50.6) scale(0.05747 0.05989)"/>
+    <use href="#runit" transform="translate(113.9 -50.6) scale(0.05747 0.05989)"/>
+    <use href="#OpenRC" transform="translate(258.4 -59.6) scale(0.05747 0.04941)"/>
+    <use href="#Finit" transform="translate(85.5 -2.4) scale(0.05453 0.05989)"/>
+    <use href="#OpenRC" transform="translate(216.0 -11.5) scale(0.05453 0.04941)"/>
+  </g>
+  <g aria-label="y">
+    <use href="#Finit" transform="translate(581.7 -484.2) scale(0.05377 0.05989)"/>
+    <use href="#s6" transform="translate(710.6 -484.2) scale(0.05377 0.05989)"/>
+    <use href="#ninit" transform="translate(986.0 -484.2) scale(0.04702 0.05989)"/>
+    <use href="#s6" transform="translate(1102.0 -484.2) scale(0.04702 0.05989)"/>
+    <use href="#s6" transform="translate(601.6 -436.0) scale(0.05254 0.05989)"/>
+    <use href="#ninit" transform="translate(677.6 -436.0) scale(0.05254 0.05989)"/>
+    <use href="#dinit" transform="translate(969.6 -436.0) scale(0.04603 0.05989)"/>
+    <use href="#s6" transform="translate(1085.1 -436.0) scale(0.04603 0.05989)"/>
+    <use href="#s6" transform="translate(621.5 -387.9) scale(0.05021 0.05989)"/>
+    <use href="#runit" transform="translate(694.8 -387.9) scale(0.05021 0.05989)"/>
+    <use href="#Finit" transform="translate(953.3 -387.9) scale(0.04643 0.05989)"/>
+    <use href="#s6" transform="translate(1066.6 -387.9) scale(0.04643 0.05989)"/>
+    <use href="#s6" transform="translate(641.4 -339.7) scale(0.05153 0.05989)"/>
+    <use href="#Finit" transform="translate(716.2 -339.7) scale(0.05153 0.05989)"/>
+    <use href="#s6" transform="translate(937.0 -339.7) scale(0.04550 0.05989)"/>
+    <use href="#ninit" transform="translate(1004.7 -339.7) scale(0.04550 0.05989)"/>
+    <use href="#dinit" transform="translate(661.3 -291.5) scale(0.04979 0.05989)"/>
+    <use href="#s6" transform="translate(785.1 -291.5) scale(0.04979 0.05989)"/>
+    <use href="#Finit" transform="translate(920.6 -291.5) scale(0.04541 0.05989)"/>
+    <use href="#s6" transform="translate(1031.8 -291.5) scale(0.04541 0.05989)"/>
+    <use href="#s6" transform="translate(681.3 -243.3) scale(0.05003 0.05989)"/>
+    <use href="#Finit" transform="translate(754.3 -243.3) scale(0.05003 0.05989)"/>
+    <use href="#runit" transform="translate(904.3 -243.3) scale(0.07198 0.05989)"/>
+    <use href="#s6" transform="translate(701.2 -195.1) scale(0.04884 0.05989)"/>
+    <use href="#ninit" transform="translate(772.8 -195.1) scale(0.04884 0.05989)"/>
+    <use href="#ninit" transform="translate(887.9 -195.1) scale(0.04399 0.05989)"/>
+    <use href="#s6" transform="translate(997.4 -195.1) scale(0.04399 0.05989)"/>
+    <use href="#OpenRC" transform="translate(721.1 -156.0) scale(0.05736 0.04941)"/>
+    <use href="#s6" transform="translate(963.9 -147.0) scale(0.05736 0.05989)"/>
+    <use href="#dinit" transform="translate(741.0 -98.8) scale(0.05781 0.05989)"/>
+    <use href="#runit" transform="translate(882.2 -98.8) scale(0.05781 0.05989)"/>
+    <use href="#OpenRC" transform="translate(760.9 -59.6) scale(0.05880 0.04941)"/>
+    <use href="#Finit" transform="translate(780.8 -2.4) scale(0.05510 0.05989)"/>
+    <use href="#s6" transform="translate(912.5 -2.4) scale(0.05510 0.05989)"/>
+    <use href="#s6" transform="translate(779.8 45.8) scale(0.04930 0.05989)"/>
+    <use href="#ninit" transform="translate(852.0 45.8) scale(0.04930 0.05989)"/>
+    <use href="#ninit" transform="translate(688.2 94.0) scale(0.05467 0.05989)"/>
+    <use href="#Finit" transform="translate(820.6 94.0) scale(0.05467 0.05989)"/>
+    <use href="#OpenRC" transform="translate(688.2 133.1) scale(0.05584 0.04941)"/>
+    <use href="#dinit" transform="translate(688.2 190.3) scale(0.04970 0.05989)"/>
+    <use href="#s6" transform="translate(811.7 190.3) scale(0.04970 0.05989)"/>
+  </g>
+  <g aria-label="s">
+    <use href="#OpenRC" transform="translate(1317.1 -493.3) scale(0.05922 0.04941)"/>
+    <use href="#s6" transform="translate(1567.3 -484.2) scale(0.05922 0.05989)"/>
+    <use href="#ninit" transform="translate(1263.9 -436.0) scale(0.05949 0.05989)"/>
+    <use href="#dinit" transform="translate(1406.7 -436.0) scale(0.05949 0.05989)"/>
+    <use href="#runit" transform="translate(1551.6 -436.0) scale(0.05949 0.05989)"/>
+    <use href="#OpenRC" transform="translate(1242.5 -396.9) scale(0.05257 0.04941)"/>
+    <use href="#dinit" transform="translate(1497.8 -387.9) scale(0.05854 0.05989)"/>
+    <use href="#s6" transform="translate(1640.6 -387.9) scale(0.05854 0.05989)"/>
+    <use href="#ninit" transform="translate(1239.0 -339.7) scale(0.05000 0.05989)"/>
+    <use href="#s6" transform="translate(1361.4 -339.7) scale(0.05000 0.05989)"/>
+    <use href="#Finit" transform="translate(1249.2 -291.5) scale(0.05491 0.05989)"/>
+    <use href="#OpenRC" transform="translate(1380.6 -300.5) scale(0.05491 0.04941)"/>
+    <use href="#runit" transform="translate(1285.5 -243.3) scale(0.05736 0.05989)"/>
+    <use href="#Finit" transform="translate(1429.8 -243.3) scale(0.05736 0.05989)"/>
+    <use href="#dinit" transform="translate(1566.3 -243.3) scale(0.05736 0.05989)"/>
+    <use href="#Finit" transform="translate(1397.7 -195.1) scale(0.05479 0.05989)"/>
+    <use href="#dinit" transform="translate(1528.8 -195.1) scale(0.05479 0.05989)"/>
+    <use href="#s6" transform="translate(1663.4 -195.1) scale(0.05479 0.05989)"/>
+    <use href="#Finit" transform="translate(1557.7 -147.0) scale(0.05015 0.05989)"/>
+    <use href="#s6" transform="translate(1678.9 -147.0) scale(0.05015 0.05989)"/>
+    <use href="#OpenRC" transform="translate(1232.3 -107.8) scale(0.05498 0.04941)"/>
+    <use href="#OpenRC" transform="translate(1513.4 -107.8) scale(0.05516 0.04941)"/>
+    <use href="#s6" transform="translate(1255.7 -50.6) scale(0.05747 0.05989)"/>
+    <use href="#OpenRC" transform="translate(1337.4 -59.6) scale(0.05747 0.04941)"/>
+    <use href="#runit" transform="translate(1580.7 -50.6) scale(0.05747 0.05989)"/>
+    <use href="#OpenRC" transform="translate(1309.1 -11.5) scale(0.05426 0.04941)"/>
+    <use href="#ninit" transform="translate(1539.6 -2.4) scale(0.05426 0.05989)"/>
+  </g>
+  <g aria-label="t">
+    <use href="#s6" transform="translate(1858.3 -580.6) scale(0.04899 0.05989)"/>
+    <use href="#ninit" transform="translate(1930.1 -580.6) scale(0.04899 0.05989)"/>
+    <use href="#s6" transform="translate(1858.3 -532.4) scale(0.04943 0.05989)"/>
+    <use href="#Finit" transform="translate(1930.6 -532.4) scale(0.04943 0.05989)"/>
+    <use href="#dinit" transform="translate(1795.4 -484.2) scale(0.05496 0.05989)"/>
+    <use href="#OpenRC" transform="translate(1930.4 -493.3) scale(0.05496 0.04941)"/>
+    <use href="#ninit" transform="translate(1795.4 -436.0) scale(0.05527 0.05989)"/>
+    <use href="#OpenRC" transform="translate(1929.1 -445.1) scale(0.05527 0.04941)"/>
+    <use href="#OpenRC" transform="translate(1795.4 -396.9) scale(0.05527 0.04941)"/>
+    <use href="#ninit" transform="translate(2029.9 -387.9) scale(0.05527 0.05989)"/>
+    <use href="#Finit" transform="translate(1858.3 -339.7) scale(0.04943 0.05989)"/>
+    <use href="#s6" transform="translate(1978.0 -339.7) scale(0.04943 0.05989)"/>
+    <use href="#s6" transform="translate(1858.3 -291.5) scale(0.04943 0.05989)"/>
+    <use href="#Finit" transform="translate(1930.6 -291.5) scale(0.04943 0.05989)"/>
+    <use href="#Finit" transform="translate(1858.3 -243.3) scale(0.04943 0.05989)"/>
+    <use href="#s6" transform="translate(1978.0 -243.3) scale(0.04943 0.05989)"/>
+    <use href="#s6" transform="translate(1858.3 -195.1) scale(0.04948 0.05989)"/>
+    <use href="#Finit" transform="translate(1930.7 -195.1) scale(0.04948 0.05989)"/>
+    <use href="#Finit" transform="translate(1858.9 -147.0) scale(0.05169 0.05989)"/>
+    <use href="#s6" transform="translate(1983.4 -147.0) scale(0.05169 0.05989)"/>
+    <use href="#runit" transform="translate(1864.6 -98.8) scale(0.06384 0.05989)"/>
+    <use href="#Finit" transform="translate(2023.4 -98.8) scale(0.06384 0.05989)"/>
+    <use href="#dinit" transform="translate(1880.2 -50.6) scale(0.05938 0.05989)"/>
+    <use href="#runit" transform="translate(2024.9 -50.6) scale(0.05938 0.05989)"/>
+    <use href="#dinit" transform="translate(1922.0 -2.4) scale(0.05117 0.05989)"/>
+    <use href="#ninit" transform="translate(2048.7 -2.4) scale(0.05117 0.05989)"/>
+  </g>
+  <g aria-label="e">
+    <use href="#OpenRC" transform="translate(2333.5 -493.3) scale(0.05940 0.04941)"/>
+    <use href="#s6" transform="translate(2584.5 -484.2) scale(0.05940 0.05989)"/>
+    <use href="#runit" transform="translate(2274.9 -436.0) scale(0.06121 0.05989)"/>
+    <use href="#dinit" transform="translate(2427.9 -436.0) scale(0.06121 0.05989)"/>
+    <use href="#ninit" transform="translate(2576.5 -436.0) scale(0.06121 0.05989)"/>
+    <use href="#runit" transform="translate(2243.1 -387.9) scale(0.05507 0.05989)"/>
+    <use href="#dinit" transform="translate(2382.2 -387.9) scale(0.05507 0.05989)"/>
+    <use href="#OpenRC" transform="translate(2517.4 -396.9) scale(0.05507 0.04941)"/>
+    <use href="#s6" transform="translate(2226.0 -339.7) scale(0.05034 0.05989)"/>
+    <use href="#Finit" transform="translate(2299.4 -339.7) scale(0.05034 0.05989)"/>
+    <use href="#s6" transform="translate(2579.9 -339.7) scale(0.04682 0.05989)"/>
+    <use href="#dinit" transform="translate(2649.3 -339.7) scale(0.04682 0.05989)"/>
+    <use href="#OpenRC" transform="translate(2218.2 -300.5) scale(0.06094 0.04941)"/>
+    <use href="#runit" transform="translate(2475.3 -291.5) scale(0.06094 0.05989)"/>
+    <use href="#ninit" transform="translate(2627.6 -291.5) scale(0.06094 0.05989)"/>
+    <use href="#dinit" transform="translate(2216.7 -243.3) scale(0.06104 0.05989)"/>
+    <use href="#runit" transform="translate(2365.0 -243.3) scale(0.06104 0.05989)"/>
+    <use href="#OpenRC" transform="translate(2517.5 -252.4) scale(0.06104 0.04941)"/>
+    <use href="#s6" transform="translate(2218.8 -195.1) scale(0.04985 0.05989)"/>
+    <use href="#Finit" transform="translate(2291.6 -195.1) scale(0.04985 0.05989)"/>
+    <use href="#s6" transform="translate(2227.4 -147.0) scale(0.05059 0.05989)"/>
+    <use href="#ninit" transform="translate(2301.1 -147.0) scale(0.05059 0.05989)"/>
+    <use href="#runit" transform="translate(2245.6 -98.8) scale(0.05546 0.05989)"/>
+    <use href="#OpenRC" transform="translate(2385.6 -107.8) scale(0.05546 0.04941)"/>
+    <use href="#ninit" transform="translate(2620.9 -98.8) scale(0.05546 0.05989)"/>
+    <use href="#Finit" transform="translate(2278.4 -50.6) scale(0.06197 0.05989)"/>
+    <use href="#runit" transform="translate(2424.6 -50.6) scale(0.06197 0.05989)"/>
+    <use href="#dinit" transform="translate(2579.3 -50.6) scale(0.06197 0.05989)"/>
+    <use href="#dinit" transform="translate(2338.1 -2.4) scale(0.05008 0.05989)"/>
+    <use href="#OpenRC" transform="translate(2462.4 -11.5) scale(0.05008 0.04941)"/>
+  </g>
+  <g aria-label="m">
+    <use href="#s6" transform="translate(2818.1 -484.2) scale(0.04594 0.05989)"/>
+    <use href="#Finit" transform="translate(2886.4 -484.2) scale(0.04594 0.05989)"/>
+    <use href="#OpenRC" transform="translate(3021.6 -493.3) scale(0.05596 0.04941)"/>
+    <use href="#dinit" transform="translate(3312.2 -484.2) scale(0.05180 0.05989)"/>
+    <use href="#ninit" transform="translate(3440.3 -484.2) scale(0.05180 0.05989)"/>
+    <use href="#OpenRC" transform="translate(2818.1 -445.1) scale(0.05839 0.04941)"/>
+    <use href="#runit" transform="translate(3065.0 -436.0) scale(0.05839 0.05989)"/>
+    <use href="#OpenRC" transform="translate(3211.6 -445.1) scale(0.05839 0.04941)"/>
+    <use href="#dinit" transform="translate(3458.5 -436.0) scale(0.05839 0.05989)"/>
+    <use href="#ninit" transform="translate(2818.1 -387.9) scale(0.05971 0.05989)"/>
+    <use href="#OpenRC" transform="translate(2961.3 -396.9) scale(0.05971 0.04941)"/>
+    <use href="#runit" transform="translate(3213.5 -387.9) scale(0.05971 0.05989)"/>
+    <use href="#OpenRC" transform="translate(3363.1 -396.9) scale(0.05971 0.04941)"/>
+    <use href="#s6" transform="translate(2818.1 -339.7) scale(0.05241 0.05989)"/>
+    <use href="#Finit" transform="translate(2893.9 -339.7) scale(0.05241 0.05989)"/>
+    <use href="#s6" transform="translate(3117.3 -339.7) scale(0.05306 0.05989)"/>
+    <use href="#dinit" transform="translate(3193.9 -339.7) scale(0.05306 0.05989)"/>
+    <use href="#s6" transform="translate(3422.2 -339.7) scale(0.05063 0.05989)"/>
+    <use href="#ninit" transform="translate(3495.9 -339.7) scale(0.05063 0.05989)"/>
+    <use href="#ninit" transform="translate(2818.1 -291.5) scale(0.04899 0.05989)"/>
+    <use href="#s6" transform="translate(2938.3 -291.5) scale(0.04899 0.05989)"/>
+    <use href="#dinit" transform="translate(3123.0 -291.5) scale(0.04847 0.05989)"/>
+    <use href="#s6" transform="translate(3243.8 -291.5) scale(0.04847 0.05989)"/>
+    <use href="#Finit" transform="translate(3428.0 -291.5) scale(0.04937 0.05989)"/>
+    <use href="#s6" transform="translate(3547.5 -291.5) scale(0.04937 0.05989)"/>
+    <use href="#s6" transform="translate(2818.1 -243.3) scale(0.04943 0.05989)"/>
+    <use href="#Finit" transform="translate(2890.4 -243.3) scale(0.04943 0.05989)"/>
+    <use href="#s6" transform="translate(3123.0 -243.3) scale(0.04899 0.05989)"/>
+    <use href="#ninit" transform="translate(3194.8 -243.3) scale(0.04899 0.05989)"/>
+    <use href="#s6" transform="translate(3428.0 -243.3) scale(0.04841 0.05989)"/>
+    <use href="#dinit" transform="translate(3499.1 -243.3) scale(0.04841 0.05989)"/>
+    <use href="#Finit" transform="translate(2818.1 -195.1) scale(0.04943 0.05989)"/>
+    <use href="#s6" transform="translate(2937.8 -195.1) scale(0.04943 0.05989)"/>
+    <use href="#dinit" transform="translate(3123.0 -195.1) scale(0.04847 0.05989)"/>
+    <use href="#s6" transform="translate(3243.8 -195.1) scale(0.04847 0.05989)"/>
+    <use href="#ninit" transform="translate(3428.0 -195.1) scale(0.04892 0.05989)"/>
+    <use href="#s6" transform="translate(3548.0 -195.1) scale(0.04892 0.05989)"/>
+    <use href="#s6" transform="translate(2818.1 -147.0) scale(0.04899 0.05989)"/>
+    <use href="#ninit" transform="translate(2889.9 -147.0) scale(0.04899 0.05989)"/>
+    <use href="#s6" transform="translate(3123.0 -147.0) scale(0.04847 0.05989)"/>
+    <use href="#dinit" transform="translate(3194.2 -147.0) scale(0.04847 0.05989)"/>
+    <use href="#s6" transform="translate(3428.0 -147.0) scale(0.04937 0.05989)"/>
+    <use href="#Finit" transform="translate(3500.2 -147.0) scale(0.04937 0.05989)"/>
+    <use href="#ninit" transform="translate(2818.1 -98.8) scale(0.04899 0.05989)"/>
+    <use href="#s6" transform="translate(2938.3 -98.8) scale(0.04899 0.05989)"/>
+    <use href="#Finit" transform="translate(3123.0 -98.8) scale(0.04943 0.05989)"/>
+    <use href="#s6" transform="translate(3242.7 -98.8) scale(0.04943 0.05989)"/>
+    <use href="#Finit" transform="translate(3428.0 -98.8) scale(0.04937 0.05989)"/>
+    <use href="#s6" transform="translate(3547.5 -98.8) scale(0.04937 0.05989)"/>
+    <use href="#s6" transform="translate(2818.1 -50.6) scale(0.04899 0.05989)"/>
+    <use href="#ninit" transform="translate(2889.9 -50.6) scale(0.04899 0.05989)"/>
+    <use href="#s6" transform="translate(3123.0 -50.6) scale(0.04847 0.05989)"/>
+    <use href="#dinit" transform="translate(3194.2 -50.6) scale(0.04847 0.05989)"/>
+    <use href="#s6" transform="translate(3428.0 -50.6) scale(0.04937 0.05989)"/>
+    <use href="#Finit" transform="translate(3500.2 -50.6) scale(0.04937 0.05989)"/>
+    <use href="#Finit" transform="translate(2818.1 -2.4) scale(0.04943 0.05989)"/>
+    <use href="#s6" transform="translate(2937.8 -2.4) scale(0.04943 0.05989)"/>
+    <use href="#ninit" transform="translate(3123.0 -2.4) scale(0.04899 0.05989)"/>
+    <use href="#s6" transform="translate(3243.2 -2.4) scale(0.04899 0.05989)"/>
+    <use href="#s6" transform="translate(3428.0 -2.4) scale(0.04742 0.05989)"/>
+    <use href="#runit" transform="translate(3498.0 -2.4) scale(0.04742 0.05989)"/>
+  </g>
+  <g aria-label="d">
+    <use href="#ninit" transform="translate(4034.4 -677.0) scale(0.04899 0.05989)"/>
+    <use href="#s6" transform="translate(4154.6 -677.0) scale(0.04899 0.05989)"/>
+    <use href="#s6" transform="translate(4034.4 -628.8) scale(0.04899 0.05989)"/>
+    <use href="#ninit" transform="translate(4106.3 -628.8) scale(0.04899 0.05989)"/>
+    <use href="#Finit" transform="translate(4034.4 -580.6) scale(0.04943 0.05989)"/>
+    <use href="#s6" transform="translate(4154.1 -580.6) scale(0.04943 0.05989)"/>
+    <use href="#s6" transform="translate(4034.4 -532.4) scale(0.04943 0.05989)"/>
+    <use href="#Finit" transform="translate(4106.8 -532.4) scale(0.04943 0.05989)"/>
+    <use href="#OpenRC" transform="translate(3754.8 -493.3) scale(0.06120 0.04941)"/>
+    <use href="#dinit" transform="translate(4034.4 -484.2) scale(0.04847 0.05989)"/>
+    <use href="#s6" transform="translate(4155.2 -484.2) scale(0.04847 0.05989)"/>
+    <use href="#OpenRC" transform="translate(3708.2 -445.1) scale(0.05628 0.04941)"/>
+    <use href="#dinit" transform="translate(3946.8 -436.0) scale(0.05628 0.05989)"/>
+    <use href="#runit" transform="translate(4084.7 -436.0) scale(0.05628 0.05989)"/>
+    <use href="#runit" transform="translate(3683.6 -387.9) scale(0.05921 0.05989)"/>
+    <use href="#OpenRC" transform="translate(3832.0 -396.9) scale(0.05921 0.04941)"/>
+    <use href="#dinit" transform="translate(4082.2 -387.9) scale(0.05921 0.05989)"/>
+    <use href="#OpenRC" transform="translate(3670.2 -348.7) scale(0.04879 0.04941)"/>
+    <use href="#OpenRC" transform="translate(4014.2 -348.7) scale(0.04965 0.04941)"/>
+    <use href="#s6" transform="translate(3664.0 -291.5) scale(0.05072 0.05989)"/>
+    <use href="#ninit" transform="translate(3737.9 -291.5) scale(0.05072 0.05989)"/>
+    <use href="#s6" transform="translate(4032.9 -291.5) scale(0.04893 0.05989)"/>
+    <use href="#dinit" transform="translate(4104.7 -291.5) scale(0.04893 0.05989)"/>
+    <use href="#s6" transform="translate(3662.8 -243.3) scale(0.05080 0.05989)"/>
+    <use href="#Finit" transform="translate(3736.8 -243.3) scale(0.05080 0.05989)"/>
+    <use href="#Finit" transform="translate(4034.4 -243.3) scale(0.04943 0.05989)"/>
+    <use href="#s6" transform="translate(4154.1 -243.3) scale(0.04943 0.05989)"/>
+    <use href="#ninit" transform="translate(3664.5 -195.1) scale(0.05088 0.05989)"/>
+    <use href="#s6" transform="translate(3788.8 -195.1) scale(0.05088 0.05989)"/>
+    <use href="#s6" transform="translate(4032.0 -195.1) scale(0.04919 0.05989)"/>
+    <use href="#dinit" transform="translate(4104.1 -195.1) scale(0.04919 0.05989)"/>
+    <use href="#OpenRC" transform="translate(3671.2 -156.0) scale(0.04920 0.04941)"/>
+    <use href="#dinit" transform="translate(4012.0 -147.0) scale(0.05516 0.05989)"/>
+    <use href="#s6" transform="translate(4147.5 -147.0) scale(0.05516 0.05989)"/>
+    <use href="#dinit" transform="translate(3685.3 -98.8) scale(0.05900 0.05989)"/>
+    <use href="#runit" transform="translate(3829.2 -98.8) scale(0.05900 0.05989)"/>
+    <use href="#OpenRC" transform="translate(3977.1 -107.8) scale(0.05900 0.04941)"/>
+    <use href="#OpenRC" transform="translate(3710.8 -59.6) scale(0.05641 0.04941)"/>
+    <use href="#Finit" transform="translate(3949.9 -50.6) scale(0.05641 0.05989)"/>
+    <use href="#runit" transform="translate(4084.4 -50.6) scale(0.05641 0.05989)"/>
+    <use href="#runit" transform="translate(3757.6 -2.4) scale(0.05354 0.05989)"/>
+    <use href="#ninit" transform="translate(3893.2 -2.4) scale(0.05354 0.05989)"/>
+    <use href="#runit" transform="translate(4047.6 -2.4) scale(0.07272 0.05989)"/>
+  </g>
+</svg>
