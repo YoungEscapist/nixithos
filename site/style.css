@@ -125,8 +125,7 @@ nav { margin-left:auto; gap: 32px; color: var(--sub) }
 }
 .hero video {
   z-index:-2;
-  object-fit:cover;
-  object-position:20% center;
+  object-fit:contain;
 }
 .hero::before {
   content:"";
