@@ -15,8 +15,8 @@
 <link rel="preload" href="../fonts/golostext-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../fonts/golostext-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../fonts.css?v=7">
-<link rel="stylesheet" href="../style.css?v=32">
-<script defer src="../site.js?v=27"></script>
+<link rel="stylesheet" href="../style.css?v=50">
+<script defer src="../site.js?v=40"></script>
 <script defer src="../language.js?v=27"></script>
 </head>
 <body id="top">
@@ -56,7 +56,10 @@
     <div class="download-title">
       <h2>Образы ISO</h2>
       <p class="intro">Оба образа для x86_64 можно запустить в виртуальной машине без установки.</p>
-      <img class="ascii-detail" src="../img/ascii-lake.webp" width="832" height="380" alt="" loading="lazy">
+      <picture class="ascii-detail">
+        <source media="(prefers-reduced-motion: no-preference)" srcset="../img/ascii-disc-spin.webp">
+        <img src="../img/ascii-lake.webp?v=2" width="832" height="380" alt="" loading="lazy">
+      </picture>
     </div>
     <div class="downloads">
       <div class="edition">
@@ -126,7 +129,6 @@ qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 5G -vga virtio -nic none -boo
     <div class="comparison-notes">
       <p class="note">Сеть настраивают скрипты. Модули, которым нужен <code>systemd-networkd</code>, могут потребовать изменений.</p>
       <p class="note">В <code>nixtui</code> можно управлять службами, пакетами и поколениями — сохранёнными версиями системы. NixithOS поддерживает подписанные каналы Nixpkgs.</p>
-      <img class="ascii-detail" src="../img/ascii-forest.webp" width="832" height="380" alt="" loading="lazy">
     </div>
     <div class="table-box">
       <table aria-label="Сравнение NixOS и NixithOS">
@@ -319,12 +321,11 @@ qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 5G -vga virtio -nic none -boo
     <div class="about">
       <h2>Справка</h2>
       <p class="resources"><a href="https://github.com/YoungEscapist/nixithos/blob/main/docs/ru/manual.md">Руководство <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a></p>
-      <img class="ascii-detail" src="../img/ascii-orbit.webp" width="832" height="380" alt="" loading="lazy">
     </div>
   </section>
 </main>
 
-<footer class="wrap">
+<footer class="wrap" id="footer">
   <span>NixithOS — независимый дистрибутив на базе NixOS и Nixpkgs.</span>
   <span><a href="https://github.com/YoungEscapist/nixithos/blob/main/LICENSE">MIT</a> <a href="https://github.com/YoungEscapist/nixithos">YoungEscapist/nixithos</a></span>
   <small class="credit" lang="en">by <a href="https://github.com/dlldotusha">dlldotusha</a> with ♥</small>
