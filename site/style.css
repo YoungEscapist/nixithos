@@ -109,6 +109,7 @@ nav { margin-left:auto; gap: 32px; color: var(--sub) }
   --landscape-size:cover;
   --landscape-image:url("img/ascii-landscape.webp?v=2");
   --landscape-glints:url("img/ascii-glints.webp");
+  --landscape-mask:url("img/ascii-sky-mask.svg");
   isolation:isolate;
   position:relative;
   display:grid;
@@ -127,6 +128,7 @@ nav { margin-left:auto; gap: 32px; color: var(--sub) }
   pointer-events:none;
   z-index:-1;
   background:center bottom / var(--landscape-size) no-repeat var(--landscape-image);
+  mask:var(--landscape-mask) center bottom / var(--landscape-size) no-repeat;
 }
 @media (prefers-reduced-motion:no-preference) {
   .hero::before { background-image:var(--landscape-glints),var(--landscape-image) }
@@ -138,6 +140,7 @@ nav { margin-left:auto; gap: 32px; color: var(--sub) }
   .hero {
     --landscape-image:url("img/ascii-landscape-portrait.webp?v=2");
     --landscape-glints:url("img/ascii-glints-portrait.webp");
+    --landscape-mask:url("img/ascii-sky-mask-portrait.svg");
   }
 }
 .hero .lead { color:var(--ink) }
