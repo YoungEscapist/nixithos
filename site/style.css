@@ -116,40 +116,20 @@ nav { margin-left:auto; gap: 32px; color: var(--sub) }
   padding-block:24px;
   gap:clamp(20px,4vh,44px);
 }
-.hero video,.hero::before {
-  position:absolute;
-  inset:0;
-  width:100%;
-  height:100%;
-  pointer-events:none;
-}
-.hero video {
-  z-index:-2;
-  object-fit:cover;
-  object-position:20% center;
-}
 .hero::before {
   content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
   z-index:-1;
-  background:radial-gradient(ellipse 52% 56% at center, #050505fa 30%, #050505ee 61%, #0505059e 100%);
+  background:center / min(82vw,72svh,720px) no-repeat url("img/nixithos-symbolic.svg");
+  opacity:.12;
 }
 .hero .lead { color:var(--ink) }
 .language-glyphs,.language-glyphs * { -webkit-text-fill-color:transparent; text-decoration-color:transparent }
 .language-canvas { position:fixed; z-index:2; inset:0; width:100%; height:100%; pointer-events:none }
 .restoring-language-position details::details-content { transition:none }
 .source { background:var(--bg) }
-.playback {
-  position:absolute;
-  bottom:clamp(16px,2vw,32px);
-  right:clamp(16px,2vw,32px);
-  width:44px;
-  height:44px;
-  background:#070707b3;
-  border:1px solid var(--line);
-  border-radius:50%;
-}
-.playback:hover { background:var(--raised) }
-.playback.playing .play,.playback:not(.playing) .pause { display:none }
 section { display:grid; gap:clamp(32px,5vw,80px); align-items:start }
 .lead,.intro,.note,.edition p,details p,.cmds dd,.environments p,.example { color:var(--sub) }
 details p a,.table-box a { color:var(--ink) }
