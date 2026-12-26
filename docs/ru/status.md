@@ -81,7 +81,7 @@ timesync. Дополнительные тесты проверяют подкл�
 | `.mount` с `bind` создаёт каталог-источник | `upstream.prowlarr` |
 | `switch-to-configuration` запускает `sysinit-reactivation.target` (`systemd-tmpfiles-resetup`: домашние каталоги новых пользователей) | `upstream.userborn` |
 | `Type=idle` ждёт конца загрузки (до 5 с); строки s6-rc не печатаются на консоль, пока на её терминале getty; перезапуск getty после выхода ~110 мс | `upstream.shadow`, `upstream.sssd-ldap` |
-| getty на tty2+ запускаются при переключении на консоль (как autovt у logind), `X-WaitForVT=` | `upstream.rtkit` |
+| `X-WaitForVT=` запускает getty при переходе на консоль начиная с tty2. На tty2–tty15 он пропускает консоль, уже занятую графическим сеансом. | `login`, `upstream.rtkit` |
 | активация D-Bus через юнит на сессионной шине; `Type=dbus` у пользовательских сервисов; `DBUS_SESSION_BUS_ADDRESS` у менеджера пользователя и в сессии (`pam_s6_env`) | `upstream.pass-secret-service`, `upstream.lomiri-gallery-app.*` |
 | менеджер пользователя в PAM-сессии `systemd-user` (`makeHomeDir`), вход ждёт его запуска, как pam_systemd | `upstream.sssd-ldap`, `user-services` |
 | slurm без systemd (`IgnoreSystemd=yes` в cgroup.conf) | `upstream.slurm` |

@@ -82,9 +82,10 @@ in
       default = map (n: "tty${toString n}") (lib.range 1 6);
       defaultText = lib.literalExpression ''[ "tty1" "tty2" "tty3" "tty4" "tty5" "tty6" ]'';
       description = ''
-        Virtual consoles to run a login prompt on.  A terminal used by a
-        display manager is skipped automatically if it does not exist yet;
-        remove it from this list if both would compete for it.
+        Virtual consoles to run a login prompt on. On tty2 through tty15,
+        switching to a console already open for a graphical session leaves
+        the login prompt waiting for a later switch to the free console.
+        Exclude higher consoles used by a display manager from this list.
       '';
     };
 

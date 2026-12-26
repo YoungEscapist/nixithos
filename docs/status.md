@@ -81,7 +81,7 @@ is separate from the normal suite.
 | a `.mount` with `bind` creates the source directory | `upstream.prowlarr` |
 | `switch-to-configuration` starts `sysinit-reactivation.target` (`systemd-tmpfiles-resetup`: home directories of new users) | `upstream.userborn` |
 | `Type=idle` waits for the end of boot (up to 5 s); s6-rc lines are not printed on a console while getty owns its terminal; getty restarts ~110 ms after logout | `upstream.shadow`, `upstream.sssd-ldap` |
-| getty on tty2+ starts on switching to that console (like logind's autovt), `X-WaitForVT=` | `upstream.rtkit` |
+| `X-WaitForVT=` starts getty on switch to tty2 or higher. On tty2–tty15 it skips a console already open for a graphical session. | `login`, `upstream.rtkit` |
 | D-Bus activation through a unit on the session bus; `Type=dbus` for user services; `DBUS_SESSION_BUS_ADDRESS` in the user manager and in the session (`pam_s6_env`) | `upstream.pass-secret-service`, `upstream.lomiri-gallery-app.*` |
 | the user manager in the `systemd-user` PAM session (`makeHomeDir`); login waits for it to start, like pam_systemd | `upstream.sssd-ldap`, `user-services` |
 | slurm without systemd (`IgnoreSystemd=yes` in cgroup.conf) | `upstream.slurm` |

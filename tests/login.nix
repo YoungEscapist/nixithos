@@ -72,10 +72,7 @@
             failed = m.succeed("systemctl list-units --failed --no-legend").strip()
             assert failed == "", f"failed units on {m.name}:\n{failed}"
 
-    with subtest("poweroff typed at a console"):
-        # The getty of that console is among the units stopped on the way:
-        # the session goes, and the poweroff must not go with it (under
-        # dinit, systemctl stops the units itself).
+    with subtest("a getty does not take a VT opened by the display manager"):
         # No shell remains between the supervisor and the dormant waiter.
         def tty2_pid():
             return server.succeed("systemctl show -p MainPID --value getty@tty2.service").strip()
@@ -84,6 +81,22 @@
         server.succeed(f"grep -qx unit-vt-wait /proc/{waiter}/comm")
         server.fail(f"pgrep -P {waiter}")
         server.fail("test -e /run/units/.on-console/getty@tty2.service")
+        # Hold tty2 open before activating it, like an SDDM Wayland login.
+        server.succeed("sleep 120 </dev/tty2 >/dev/null 2>&1 & echo $! >/tmp/vt-owner")
+        server.wait_until_succeeds("test /dev/tty2 = $(readlink /proc/$(cat /tmp/vt-owner)/fd/0)")
+        server.send_key("alt-f2")
+        server.wait_until_succeeds("grep -qx tty2 /sys/class/tty/tty0/active", timeout=10)
+        server.succeed(f"sleep 0.5; grep -qx unit-vt-wait /proc/{waiter}/comm")
+        server.fail("test -e /run/units/.on-console/getty@tty2.service")
+        server.send_key("alt-f1")
+        server.wait_until_succeeds("grep -qx tty1 /sys/class/tty/tty0/active", timeout=10)
+        server.succeed("kill $(cat /tmp/vt-owner)")
+        server.wait_until_fails("test -e /proc/$(cat /tmp/vt-owner)/fd/0", timeout=10)
+
+    with subtest("poweroff typed at a console"):
+        # The getty of that console is among the units stopped on the way:
+        # the session goes, and the poweroff must not go with it (under
+        # dinit, systemctl stops the units itself).
         server.send_key("alt-f2")
         server.wait_until_tty_matches("2", "login: ")
         assert tty2_pid() == waiter

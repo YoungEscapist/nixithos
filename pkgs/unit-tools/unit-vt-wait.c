@@ -9,13 +9,14 @@
  * configuration with automatic login does not log the user in six times
  * over (the session logind would pick as the user's own is then one that is
  * not on the screen, and polkit says no to it).  Returns at once if the
- * console is already on the screen, and when there are no virtual consoles
- * to wait for.
+ * console is already on the screen and available, and when there are no
+ * virtual consoles to wait for.
  */
 
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <linux/vt.h>
 #include <poll.h>
 #include <stdint.h>
@@ -65,16 +66,29 @@ static int wait_active(const char *name) {
   int fd = open("/dev/tty0", O_RDWR | O_NOCTTY | O_CLOEXEC);
   if (fd < 0) return 0;
   for (;;) {
-    if (ioctl(fd, VT_WAITACTIVE, (int)n) == 0) {
-      close(fd);
-      return 1;
-    }
-    if (errno != EINTR) {
+    if (ioctl(fd, VT_WAITACTIVE, (int)n) < 0) {
+      if (errno == EINTR) continue;
       fprintf(stderr, "unit-vt-wait: VT_WAITACTIVE %ld: %s\n", n, strerror(errno));
       close(fd);
       return 0;
     }
+
+    /* SDDM can switch to a VT it has already opened for Wayland. Starting
+     * agetty would give it the same keyboard. VT_GETSTATE uses bit n for
+     * ttyN. Keep the old behaviour outside the bitmap or without the ioctl. */
+    struct vt_stat state;
+    if (n >= (long)(sizeof state.v_state * CHAR_BIT) ||
+        ioctl(fd, VT_GETSTATE, &state) < 0) break;
+    if (state.v_active != n) continue;
+    if (!(state.v_state & (1U << n))) break;
+
+    /* Wait for another switch without polling a running desktop. If the
+     * event ioctl is unavailable, back off before checking ownership again. */
+    struct vt_event event = { .event = VT_EVENT_SWITCH };
+    if (ioctl(fd, VT_WAITEVENT, &event) < 0 && errno != EINTR) sleep(1);
   }
+  close(fd);
+  return 1;
 }
 
 int main(int argc, char **argv) {
