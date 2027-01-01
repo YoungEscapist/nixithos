@@ -1,0 +1,181 @@
+body{position:relative;isolation:isolate}
+#sky{position:absolute;inset:0;pointer-events:none;z-index:-1;overflow:hidden;user-select:none;color:#393939}
+.report.hero::before,.report.hero::after,footer::before{content:none}
+.top{background:#07070782}
+.report.hero{min-height:0;height:clamp(150px,15vw,234px);gap:10px}
+.report h1{font-size:clamp(42px,5.75vw,94px)}
+.report h1{text-shadow:0 1px 5px #000,0 0 16px #000}
+#foot{background:linear-gradient(transparent,#07070799)}
+#note,#tooltip{font:400 13px/1.5 var(--mono);color:var(--sub)}
+.dashboard{padding-inline:max(var(--page-gutter),(100% - 1460px)/2);padding-block:6px 26px}
+.sheet{border:1px solid var(--line);border-radius:12px;background:#090909;--space:clamp(18px,2.1vw,32px)}
+@supports (backdrop-filter:blur(12px)) or (-webkit-backdrop-filter:blur(12px)){
+ .sheet{background:rgb(7 7 7 / 80%);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+}
+@media (prefers-reduced-transparency:reduce){
+ .sheet{background:#090909;-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+.summary,#legend,.item,.controlHeading,.stepRow{display:flex;align-items:center}
+.summary,.controlHeading{justify-content:space-between}
+.summary{padding:var(--space) var(--space) 0;gap:16px;flex-wrap:wrap}
+#legend{gap:14px 32px;flex-wrap:wrap}
+.item{gap:9px;font-size:16px;color:var(--sub)}
+.item b{font-size:26px;line-height:1.15;letter-spacing:-.03em;color:var(--ink);font-weight:600}
+.zone{font:400 13px var(--mono);color:var(--sub)}
+.plotbox{position:relative;margin:24px var(--space) 18px}
+#plot{cursor:crosshair;touch-action:pan-y;height:clamp(228px,21vw,338px)}
+#plot svg{display:block}
+#plot text{fill:var(--dim);font:400 12px var(--mono)}
+#tooltip{position:absolute;background:var(--raised);border:1px solid #444;color:var(--ink);padding:10px 14px;border-radius:6px;pointer-events:none;white-space:pre;line-height:1.7;box-shadow:0 6px 24px #0006;max-width:100%;overflow:auto}
+.controls{display:grid;grid-template-columns:46% minmax(0,1fr);border-top:1px solid var(--line);background:#0707073b;border-radius:0 0 12px 12px}
+.timeConfig,.metricConfig{min-width:0;padding:20px var(--space) var(--space)}
+.timeConfig{border-right:1px solid var(--line)}
+.controlHeading{min-height:40px;margin-bottom:14px}
+.controlHeading h2{font-size:22px;letter-spacing:-.02em}
+#mast{position:relative}
+#mast .lang{position:absolute}
+button,input{touch-action:manipulation}
+button:disabled{opacity:.33;cursor:default}
+#zone,#add,.trackHead button,.stepFields,#unit,.kinds button,.timebar input,#cancel{
+ background:#101010;border:1px solid var(--line);border-radius:7px;min-height:44px;
+}
+#zone,#add{display:inline-flex;align-items:center;justify-content:center;gap:12px;padding:0 14px;font-size:14px}
+#add[hidden],#error[hidden]{display:none}
+#add,.kinds button[aria-pressed=true],#unit button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:transparent}
+#add{font-weight:500;white-space:nowrap}
+#zone{font:400 14px var(--mono);letter-spacing:-.03em}
+#zone:after{content:'';border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;width:6px;height:6px;transform:translateY(-2px) rotate(45deg)}
+.timebar,.stepRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.timebar label,.stepGroup{display:grid;min-width:0;gap:8px;font-size:14px;color:var(--sub)}
+.timebar input{width:100%;min-width:0;max-width:100%;padding-inline:10px;font:400 14px var(--mono);color:var(--ink);color-scheme:dark;cursor:pointer}
+.stepGroup{margin-top:20px}
+.stepFields,#unit{display:grid;align-items:stretch;min-width:0;min-height:48px}
+.stepFields{grid-template-columns:44px minmax(0,1fr) 44px}
+.stepFields button{font-size:21px;line-height:1;color:var(--ink);border-radius:6px}
+#interval{appearance:textfield;-moz-appearance:textfield;color:var(--ink);background:none;width:100%;min-width:0;border:0;border-inline:1px solid var(--line);border-radius:0;text-align:center;padding:0 2px;font:400 16px var(--mono)}
+#interval::-webkit-outer-spin-button,#interval::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+#interval[aria-invalid=true]{outline:1px dashed var(--ink);outline-offset:-3px}
+#unit{grid-template-columns:repeat(3,minmax(0,1fr));padding:3px;gap:2px}
+#unit button{border-radius:4px;font-size:14px;min-width:0}
+#note{font:400 13px/1.5 var(--sans);color:var(--dim)}
+#error{color:var(--ink);font-size:14px;margin-top:8px}
+.track{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,1.35fr);gap:14px;align-items:center}
+.trackHead{display:contents}
+.trackHead .metric{display:flex;gap:10px;align-items:center;justify-content:flex-start;text-align:left;min-width:0;font:400 15px/1.25 var(--sans);padding:9px 10px}
+.metric svg:last-child{margin-left:auto;color:var(--sub)}
+.trackHead .remove{grid-column:3;color:var(--sub);width:44px;background:transparent;border-color:transparent;display:grid;place-items:center}
+.kinds{grid-column:2;grid-row:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.kinds button{display:grid;align-content:center;justify-items:center;min-height:76px;color:var(--sub);gap:7px;font:500 13px/1.2 var(--sans)}
+.kinds button svg{width:min(54px,82%);height:27px}
+.track+.track{padding-top:14px;border-top:1px solid var(--line);margin-top:14px}
+#picker{width:min(420px,calc(100% - 24px));max-width:100%;margin:auto;padding:0;background:#111;color:var(--ink);border-radius:16px;border:1px solid #444;color-scheme:dark;box-shadow:0 14px 60px #000b}
+#picker::backdrop{background:#000a;backdrop-filter:blur(4px)}
+.pickTop{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:14px 16px 14px 20px}
+.pickTop h2{font-size:20px}
+#cancel{width:44px;font-size:24px;line-height:1}
+#choices{max-height:58vh;max-height:58dvh;overflow-y:auto;overscroll-behavior:contain;padding:7px;scroll-padding:8px}
+#choices button{display:flex;align-items:center;gap:9px;padding:0 12px;width:100%;min-height:52px;font:400 16px/1.25 var(--sans);text-align:left;border-radius:8px}
+#choices button small{margin-left:auto;color:var(--sub);font:400 13px var(--mono)}
+#choices button[aria-pressed=true]{background:#2d2d2d;font-weight:600}
+#choices .check{width:16px}
+#choices button:focus-visible{outline-offset:-2px}
+body:has(#picker[open]){overflow:hidden}
+@media (hover:hover){
+ #zone:hover,.trackHead button:enabled:hover,.kinds button[aria-pressed=false]:hover,.stepFields button:enabled:hover,#unit button[aria-pressed=false]:hover,#cancel:hover,#choices button:hover,.timebar input:hover{background:#252525;border-color:#666;color:var(--ink)}
+ #add:hover{background:#dedede}
+}
+@media(min-width:1051px) and (max-width:1290px){
+ .sheet{--space:18px}.track{grid-template-columns:minmax(0,1fr) minmax(288px,1.28fr);gap:8px}
+ .timebar input{font-size:12px;padding-inline:5px}
+ .kinds button{font-size:12px}
+ .trackHead .metric{font-size:14px;gap:6px;padding:8px}
+}
+@media(max-width:1050px){
+ .controls{grid-template-columns:minmax(0,1fr)}
+ .timeConfig{border-right:0;border-bottom:1px solid var(--line)}
+ .timeConfig,.metricConfig{padding-top:var(--space)}
+ .controlHeading{min-height:40px}
+}
+@media(max-width:740px){
+ .report.hero{height:142px}.report h1{font-size:clamp(34px,10vw,62px)}
+ .sheet{--space:16px}.dashboard{padding-inline:10px}
+ .item{font-size:14px;gap:6px}.item b{font-size:19px}
+ #legend{gap:10px 18px}.item svg{width:17px}
+ .plotbox{margin-block:14px 10px}#plot text{font-size:11px}
+ .controlHeading h2{font-size:20px}
+ .timebar input{font:400 15px var(--sans);padding-inline:8px}
+ .timebar input::-webkit-calendar-picker-indicator{padding:0;margin:0;width:16px}
+ .track{display:block}
+ .trackHead{display:flex;gap:8px;margin-bottom:10px}
+ .trackHead .metric{flex:1}
+ .trackHead .remove{border-color:var(--line)}
+ .kinds{gap:7px}
+ .kinds button{min-height:73px;gap:6px}
+ #tooltip{font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+ #picker{margin:auto 0 0;width:100%;border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+}
+@media(max-width:540px){
+ .timebar,.stepRow{grid-template-columns:minmax(0,1fr);gap:9px}
+ .timebar label{grid-template-columns:58px minmax(0,1fr);align-items:center;gap:6px}
+ .stepGroup{margin-top:14px}
+ .stepFields{grid-template-columns:54px minmax(0,1fr) 54px}
+ #unit button{min-height:42px}
+ .kinds button{font-size:12px}
+ #zone,#add{padding-inline:10px;gap:8px}
+}
+@media(max-width:380px){
+ .sheet{--space:12px}.kinds{gap:4px}
+ .controlHeading h2{font-size:18px}
+ .timebar input{padding:0 5px;font-size:14px}
+ .timebar label{grid-template-columns:54px minmax(0,1fr)}
+ .kinds button{font-size:11px;min-height:67px}
+}
+.timebar .dateField{display:flex;align-items:center;justify-content:space-between;gap:6px;border:1px solid var(--line);border-radius:7px;min-height:46px;color:var(--ink);font:400 clamp(13px,1.08vw,16px) var(--mono);padding:0 12px;background:var(--wash);white-space:nowrap;min-width:0}
+.dateField svg{color:var(--sub)}
+#calendar{width:min(416px,calc(100% - 24px));max-width:100%;max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;background:#101010;color:var(--ink);border:1px solid #404040;border-radius:16px;padding:0;box-shadow:0 14px 60px #000b}
+#calendar::backdrop{background:#000b;backdrop-filter:blur(5px)}
+body:has(#calendar[open]){overflow:hidden}
+.calInner{padding:14px 16px 16px}
+#calendar button{min-height:42px}
+#calClose{width:44px;font-size:26px}
+.calTabs,.calBtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.calTabs button,.calBtns button,.digits{border-radius:8px;border:1px solid var(--line);background:#090909}
+.calTabs button{display:grid;text-align:left;padding:8px 11px;gap:3px}
+.calTabs span{font-size:13px;color:var(--sub)}
+.calTabs b{font:500 14px var(--mono)}
+.calTabs button[aria-pressed=true]{border-color:#eee;background:#1d1d1d}
+.monthNav,.clockRow,.digits{display:flex;align-items:center;justify-content:space-between}
+.monthNav{margin:12px 0 6px}
+.monthNav button{width:44px;border-radius:8px}
+#monthText{font-weight:550;font-size:17px}
+#monthText:first-letter{text-transform:uppercase}
+#week,#days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:3px 0}
+#week{font-size:13px;color:var(--dim);margin-bottom:4px}
+#days button{position:relative;font-size:15px;line-height:1;display:grid;place-items:center}
+#days button span{width:100%;height:39px;display:grid;place-items:center}
+#days .within span{background:#2c2c2c}
+#days .cap span{background:#404040;border-radius:7px}
+#days .current span,#calApply{background:var(--ink);color:var(--bg);font-weight:600}
+#days button:focus-visible{outline-offset:-2px;border-radius:7px}
+.clockRow{margin-top:13px;gap:5px;border-top:1px solid var(--line);padding-top:16px}
+#calZone{font:400 12px var(--mono);color:var(--sub);margin-right:auto}
+.digits{flex:1;max-width:124px;min-width:0}
+.digits button{font-size:18px;flex:1;color:#ccc}
+.digits input{background:none;border:none;color:white;width:32px;text-align:center;padding:0;font:500 17px var(--mono)}
+.calBtns{margin-top:18px}
+.calBtns button{font-size:15px}
+#calError{font-size:14px;margin-top:8px}
+@media(hover:hover){.dateField:hover,.monthNav button:hover,#days button:not(:disabled,:focus-visible):hover span,.digits button:hover{background:#343434;color:white;border-radius:7px}}
+@media(max-width:740px){
+ #calendar{margin:auto 0 0;width:100%;border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+ #calendar .calInner{max-width:490px;margin:auto}
+ .timebar .dateField{font-size:14px;padding:0 9px}
+}
+@media(max-width:365px){.timebar .dateField{font-size:12px}.calTabs b{font-size:12px}.calInner{padding-inline:10px}}
+@media(max-height:700px){#calendar{max-height:97dvh}#calendar .pickTop{padding-block:3px}.calInner{padding-block:8px}.monthNav,.calBtns,.clockRow{margin-top:6px}.clockRow{padding-top:6px}#days button,#days button span{height:35px;min-height:35px}}
+@media(min-width:1051px) and (max-width:1290px){.timebar .dateField{padding-inline:6px;font-size:12px}}
+@media(max-width:345px){.timebar .dateField{padding-inline:5px}.dateField svg{width:14px}}
+
+.state{color:var(--sub);font:400 13px/1.6 var(--mono)}
+#retry{margin-left:6px;min-height:42px;text-decoration:underline;color:var(--ink)}
+#empty:not([hidden]){position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--sub)}
