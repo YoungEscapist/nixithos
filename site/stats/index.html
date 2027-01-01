@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>NixithOS — Статистика</title>
+<link rel="icon" href="../favicon.png">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="stats.css"></head>
+<body id="top">
+<div id="sky" aria-hidden="true"></div>
+<div id="mast"></div>
+<main>
+<div class="hero report"><h1 id="title"></h1></div>
+<div class="dashboard wrap">
+<div class="sheet">
+<div class="summary"><div id="legend" aria-live="polite"></div>
+<div class="state"><span id="status" role="status"></span> <button type="button" id="retry" hidden></button></div></div>
+<div class="plotbox">
+<div id="plot" tabindex="0" role="slider" aria-valuemin="1"></div>
+<div id="empty"></div>
+<div id="tooltip" hidden></div></div>
+<div class="controls">
+<div class="timeConfig" role="group" aria-labelledby="rangeName">
+<div class="controlHeading"><h2 id="rangeName"></h2><button id="zone" type="button" aria-haspopup="dialog"></button></div>
+<div class="timebar">
+<label><span id="start"></span><button type="button" class="dateField" id="from" aria-haspopup="dialog"></button></label>
+<label><span id="finish"></span><button type="button" class="dateField" id="to" aria-haspopup="dialog"></button></label>
+</div>
+<div class="stepGroup">
+<label id="stepTitle" for="interval"></label>
+<div class="stepRow"><div class="stepFields"><button id="minus" type="button">−</button>
+<input type="number" id="interval" inputmode="numeric" min="1" step="1" value="1" required aria-describedby="note error">
+<button id="plus" type="button">+</button></div><div id="unit" role="group"></div></div><span id="note"></span></div>
+<p id="error" role="alert" hidden></p>
+</div>
+<div class="metricConfig" role="group" aria-labelledby="metricName">
+<div class="controlHeading"><h2 id="metricName"></h2>
+<button id="add" type="button" aria-haspopup="dialog"></button>
+</div>
+<div id="lines"></div>
+</div>
+</div>
+</div>
+</div>
+</main><div id="foot"></div>
+<dialog id="picker" aria-labelledby="pickTitle">
+<div class="pickTop"><h2 id="pickTitle"></h2><button id="cancel" type="button">×</button></div>
+<div id="choices"></div>
+</dialog>
+<dialog id="calendar" aria-labelledby="calTitle">
+ <div class="pickTop"><h2 id="calTitle"></h2><button id="calClose" type="button">×</button></div>
+ <div class="calInner">
+  <div class="calTabs"><button id="calFrom"></button><button id="calTo"></button></div>
+  <div class="monthNav"><button id="prevMonth"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 4l-6 6 6 6"/></svg></button><strong id="monthText" aria-live="polite"></strong><button id="nextMonth"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M8 4l6 6-6 6"/></svg></button></div>
+  <div id="week"></div><div id="days"></div>
+  <div class="clockRow"><span id="calZone"></span>
+   <div class="digits"><button data-adjust="-60">−</button><input id="hours" type="text" inputmode="numeric" maxlength="2" autocomplete="off"><button data-adjust="60">+</button></div>
+   <b>:</b>
+   <div class="digits"><button data-adjust="-1">−</button><input id="minutes" type="text" inputmode="numeric" maxlength="2" autocomplete="off"><button data-adjust="1">+</button></div>
+  </div>
+  <div id="calError" role="alert" hidden></div>
+  <div class="calBtns"><button id="calCancel"></button><button id="calApply"></button></div>
+ </div>
+</dialog>
+<script defer src="history.js"></script>
+<script defer src="stats.js"></script>
+<script defer src="sky.js"></script>
+</body></html>
