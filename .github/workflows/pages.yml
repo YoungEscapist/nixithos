@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths: [site/**, .github/workflows/pages.yml]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -15,7 +16,7 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -25,6 +26,16 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Export traffic history for the dashboard
+        if: github.repository == 'YoungEscapist/nixithos'
+        # An API outage must not block an unrelated site update.
+        continue-on-error: ${{ github.workflow == 'pages' }}
+        run: python3 tools/site-stats.py --export
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

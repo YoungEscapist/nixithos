@@ -301,7 +301,8 @@ function refresh(){
  if(!measured.length){
   rows=[];$('plot').innerHTML='';$('legend').innerHTML='';
   $('empty').textContent=!samples.length?t('Нет данных для графика','No data yet'):
-    t('За этот период нет двух последовательных замеров.','No sample deltas in this range.');
+    samples.length===1?t('Первый замер готов. График появится после следующего.','First sample saved. The chart will appear after the next one.'):
+    t('За этот период нет замеров.','No samples in this range.');
   return;
  }
  const totals=metrics.map((_,i)=>measured.reduce((s,r)=>s+r.values[i],0));

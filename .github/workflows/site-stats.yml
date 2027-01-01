@@ -9,13 +9,16 @@ on:
       - '.github/workflows/site-stats.yml'
       - 'tools/site-stats.py'
       - 'site/traffic.js'
-permissions:
-  contents: write
+permissions: {}
 concurrency:
   group: site-stats
   cancel-in-progress: false
 jobs:
   sample:
+    permissions:
+      contents: write
+    outputs:
+      publish: ${{ steps.record.outputs.publish }}
     if: github.repository == 'YoungEscapist/nixithos' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 4
@@ -25,6 +28,16 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             tools
-      - run: python3 tools/site-stats.py
+      - id: record
+        run: python3 tools/site-stats.py
         env:
           GH_TOKEN: ${{ github.token }}
+
+  publish:
+    needs: sample
+    if: needs.sample.outputs.publish == 'true' || github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
