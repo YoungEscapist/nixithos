@@ -52,9 +52,15 @@ Actions patches a compressed delta series in the prerelease description.
 There are no periodic commits. Keep the tag, release description and GIF
 assets intact. A missing counter or a decrease stops the workflow.
 
-The dashboard reads release metadata from the public GitHub REST API every
-two minutes while visible. A changed live counter can appear provisionally
-before the next snapshot. The chart bins differences by the later observation
+Pages exports the saved history as `/stats/stats.json` using the workflow's
+read-only contents permission. The file is generated in the Pages artifact
+and is never committed. The sampling workflow invokes Pages for the first
+two observations, changed totals, manual runs and the first sample in each
+15-minute UTC window. A normal site deployment also exports the latest history.
+
+The visible dashboard checks that same-origin file every two minutes. It
+does not use the visitor's GitHub API quota. The range ends at the newest
+published sample. The chart bins differences by the later observation
 time. Period endpoints include the chosen minute. Missing observations leave
 gaps. A delayed observation includes changes since the previous one.
 Time zones are fixed UTC offsets without automatic daylight saving changes.

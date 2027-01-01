@@ -1,9 +1,11 @@
 """Public aggregate counters. No history commits or external dependencies."""
+import argparse
 import base64
 import datetime
 import gzip
 import json
 import os
+from pathlib import Path
 import time
 import urllib.error
 import urllib.request
@@ -14,7 +16,7 @@ FILES = ["views.gif", "visits.gif", "gui.gif", "console.gif", "daily.gif"]
 PIXEL = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
 HEADER = ("Internal counters for nixithos.org. This is not an OS build. "
           "Downloading these GIF files changes the approximate counts.\n\n"
-          "The dashboard reads aggregate snapshots through the GitHub API.")
+          "GitHub Pages publishes the aggregate snapshots for the dashboard.")
 MARKER = "<!-- nixithos-stats-v1:"
 
 
@@ -85,6 +87,9 @@ def sample(now):
             raise ValueError("Clock or cumulative counter moved backwards")
         if history[-1][0] == now:
             history.pop()
+    # Publish fresh counts right away. During idle periods batch the zeroes.
+    publish = (len(history) < 2 or row[1:] != history[-1][1:]
+               or now // 900 != history[-1][0] // 900)
     history.append(row)
     body = pack(history)
     # Archive complete blocks BEFORE pruning the live JSON. Never delete an archive.
@@ -102,8 +107,25 @@ def sample(now):
         history = history[cut:]
         body = pack(history)
     api(rid, "PATCH", {"body": body, "make_latest": "false"})
+    if os.getenv("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            print(f"publish={str(publish).lower()}", file=output)
     print(f"Recorded {len(history)} aggregate snapshots, last at {datetime.datetime.fromtimestamp(now, datetime.timezone.utc)}")
 
 
+def export_history():
+    # Only export validated numbers. The token and release metadata stay in CI.
+    rel = api("tags/" + TAG, missing=True)
+    history = unpack(rel["body"]) if rel else []
+    target = Path("site/stats/stats.json")
+    target.write_text(json.dumps(history, separators=(",", ":")), encoding="utf-8")
+    print(f"Exported {len(history)} aggregate snapshots")
+
+
 if __name__ == "__main__":
-    sample(int(time.time()))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--export", action="store_true", help="Export saved snapshots for Pages")
+    if parser.parse_args().export:
+        export_history()
+    else:
+        sample(int(time.time()))
